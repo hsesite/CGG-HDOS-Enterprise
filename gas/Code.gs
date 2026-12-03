@@ -1719,10 +1719,11 @@ function handleRoute_(
       const isHSEValidator = roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; }) && user.roleVerified === true;
       const oldStatus = String(existingRecord.status || 'OPEN').toUpperCase();
       const nextStatus = String(requestedPayload.status || oldStatus).toUpperCase();
+      const approvalAuditFields = ['foremanApprovedByUserId', 'foremanApprovedByEmail', 'foremanApprovedBy', 'foremanApprovedAt', 'spvHseApprovedByUserId', 'spvHseApprovedByEmail', 'spvHseApprovedBy', 'spvHseApprovedAt'];
       const allowedKeys = nextStatus === 'CLOSED' || (nextStatus === 'PROGRESS' && oldStatus === 'WAITING_HSE')
         ? ['status', 'rejectionReason', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedAt', 'completionDate', 'adminOverride', 'updatedAt']
         : nextStatus === 'WAITING_HSE'
-          ? ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'rejectionReason', 'approvalStages', 'updatedAt']
+          ? ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'rejectionReason', 'approvalStages', 'updatedAt'].concat(approvalAuditFields)
           : ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'updatedAt'];
       const changedKeys = Object.keys(requestedPayload).filter(function(key) {
         return JSON.stringify(requestedPayload[key]) !== JSON.stringify(existingRecord[key]);
@@ -2838,7 +2839,17 @@ function incidentActorHasInvestigationConflict_(record, user) {
 }
 
 function enforcePicaApprovalStageRules_(existingRecord, requestedPayload, user) {
-  if (!Object.prototype.hasOwnProperty.call(requestedPayload, 'approvalStages')) return null;
+  const actorFields = [
+    'foremanApprovedByUserId', 'foremanApprovedByEmail', 'foremanApprovedBy', 'foremanApprovedAt',
+    'spvHseApprovedByUserId', 'spvHseApprovedByEmail', 'spvHseApprovedBy', 'spvHseApprovedAt'
+  ];
+  if (!Object.prototype.hasOwnProperty.call(requestedPayload, 'approvalStages')) {
+    if (actorFields.some(function(field) {
+      return Object.prototype.hasOwnProperty.call(requestedPayload, field) &&
+        String(requestedPayload[field] || '') !== String(existingRecord && existingRecord[field] || '');
+    })) return error_(403, 'Identitas pemberi persetujuan PICA hanya dapat ditetapkan server saat menyetujui tahapan.');
+    return null;
+  }
   const oldStages = existingRecord && existingRecord.approvalStages || {};
   const nextStages = requestedPayload.approvalStages;
   if (!isObject_(nextStages)) return error_(400, 'Data tahapan persetujuan PICA tidak valid.');
@@ -2849,15 +2860,11 @@ function enforcePicaApprovalStageRules_(existingRecord, requestedPayload, user) 
   const changedStages = stageKeys.filter(function(stage) {
     return nextStages[stage] !== undefined && nextStages[stage] !== (oldStages[stage] === true);
   });
-  const actorFields = [
-    'foremanApprovedByUserId', 'foremanApprovedByEmail', 'foremanApprovedBy', 'foremanApprovedAt',
-    'spvHseApprovedByUserId', 'spvHseApprovedByEmail', 'spvHseApprovedBy', 'spvHseApprovedAt'
-  ];
-  const submittedActorFields = actorFields.filter(function(field) {
-    return Object.prototype.hasOwnProperty.call(requestedPayload, field);
-  });
   if (changedStages.length === 0) {
-    if (submittedActorFields.length > 0) return error_(403, 'Identitas pemberi persetujuan PICA hanya dapat ditetapkan server saat menyetujui tahapan.');
+    if (actorFields.some(function(field) {
+      return Object.prototype.hasOwnProperty.call(requestedPayload, field) &&
+        String(requestedPayload[field] || '') !== String(existingRecord && existingRecord[field] || '');
+    })) return error_(403, 'Identitas pemberi persetujuan PICA hanya dapat ditetapkan server saat menyetujui tahapan.');
     return null;
   }
   if (changedStages.length !== 1) return error_(403, 'Satu tahapan persetujuan PICA harus diproses dalam satu tindakan.');
@@ -2880,9 +2887,10 @@ function enforcePicaApprovalStageRules_(existingRecord, requestedPayload, user) 
     return error_(409, 'Urutan persetujuan PICA harus Foreman Safety kemudian SPV HSE.');
   }
   const otherStageFields = stageKey === 'foreman' ? actorFields.slice(4) : actorFields.slice(0, 4);
-  if (otherStageFields.some(function(field) { return Object.prototype.hasOwnProperty.call(requestedPayload, field); })) {
-    return error_(403, 'Identitas persetujuan tahapan lain tidak boleh diubah oleh pemohon.');
-  }
+  if (otherStageFields.some(function(field) {
+    return Object.prototype.hasOwnProperty.call(requestedPayload, field) &&
+      String(requestedPayload[field] || '') !== String(existingRecord && existingRecord[field] || '');
+  })) return error_(403, 'Identitas persetujuan tahapan lain tidak boleh diubah oleh pemohon.');
   if (stageKey === 'spvHse') {
     const foremanId = String(existingRecord.foremanApprovedByUserId || '').trim();
     const foremanEmail = String(existingRecord.foremanApprovedByEmail || '').trim().toLowerCase();
