@@ -1630,7 +1630,18 @@ function handleRoute_(
       if (nextIncidentStatus === 'INVESTIGATING' && oldIncidentStatus === 'INVESTIGATING') {
         const allowedInvestigationFields = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'timeline'];
         if (!isAdmin && !isInvestigator) return error_(403, 'Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
-        if (changedIncidentKeys.some(function(key) { return allowedInvestigationFields.indexOf(key) === -1; })) return error_(403, 'Perubahan field investigasi tidak diizinkan.');
+        if (changedIncidentKeys.some(function(key) { return allowedInvestigationFields.indexOf(key) === -1 && ['investigatorUserIds', 'investigatorEmails'].indexOf(key) === -1; })) return error_(403, 'Perubahan field investigasi tidak diizinkan.');
+        if (!isAdmin) {
+          const investigatorId = String(user.id || '').trim();
+          const investigatorEmail = String(user.email || '').trim().toLowerCase();
+          if (!investigatorId || !investigatorEmail) return error_(403, 'Identitas investigator tidak lengkap.');
+          const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds.map(function(value) { return String(value || '').trim(); }) : [];
+          const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails.map(function(value) { return String(value || '').trim().toLowerCase(); }) : [];
+          if (investigatorIds.indexOf(investigatorId) < 0) investigatorIds.push(investigatorId);
+          if (investigatorEmails.indexOf(investigatorEmail) < 0) investigatorEmails.push(investigatorEmail);
+          requestedPayload.investigatorUserIds = investigatorIds;
+          requestedPayload.investigatorEmails = investigatorEmails;
+        }
       } else if (nextIncidentStatus === 'REVIEWED_KTT' && oldIncidentStatus === 'REVIEWED_KTT') {
         if (!isAdmin && !isReviewer) return error_(403, 'Catatan review hanya dapat diperbarui KTT/SPT/SPV terverifikasi.');
         if (changedIncidentKeys.some(function(key) { return ['reviewNotes'].indexOf(key) === -1; })) return error_(403, 'Reviewer hanya dapat memperbarui catatan review.');
@@ -1644,16 +1655,33 @@ function handleRoute_(
         if (whys.filter(function(item) { return String(item || '').trim(); }).length < 5 || !rootCause || !actions.some(function(item) { return String(item || '').trim(); })) {
           return error_(400, 'Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
         }
+        if (!isAdmin) {
+          const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds : [];
+          const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails : [];
+          if (investigatorIds.length === 0 && investigatorEmails.length === 0) return error_(409, 'Identitas investigator belum tercatat. Simpan hasil investigasi terlebih dahulu sebelum review.');
+          if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri. Gunakan akun pejabat lain.');
+        }
+        const reviewerRole = roles.indexOf('KTT') >= 0 ? 'KTT' : roles.indexOf('SPT') >= 0 ? 'SPT' : 'SPV';
         requestedPayload.reviewedBy = String(user.displayName || user.email || 'KTT');
         requestedPayload.reviewedAt = new Date().toISOString();
+        requestedPayload.reviewedByUserId = String(user.id || '').trim();
+        requestedPayload.reviewedByEmail = String(user.email || '').trim().toLowerCase();
+        requestedPayload.reviewedRole = isAdmin ? 'Admin CGG' : reviewerRole;
       } else if (nextIncidentStatus === 'CLOSED' && oldIncidentStatus === 'CLOSED') {
         if (!isAdmin && !isKTT) return error_(403, 'Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
         if (changedIncidentKeys.some(function(key) { return key !== 'status'; })) return error_(403, 'Insiden yang sudah ditutup tidak dapat diubah.');
       } else if (nextIncidentStatus === 'CLOSED') {
         if (!isAdmin && !isKTT) return error_(403, 'Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
         if (oldIncidentStatus !== 'REVIEWED_KTT') return error_(409, 'Insiden harus direview terlebih dahulu sebelum ditutup.');
+        if (!isAdmin) {
+          if (!existingRecord.reviewedByUserId) return error_(409, 'Identitas reviewer belum tercatat. Review harus diverifikasi sebelum insiden ditutup.');
+          if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
+        }
         requestedPayload.closedBy = String(user.displayName || user.email || 'KTT');
         requestedPayload.closedAt = new Date().toISOString();
+        requestedPayload.closedByUserId = String(user.id || '').trim();
+        requestedPayload.closedByEmail = String(user.email || '').trim().toLowerCase();
+        requestedPayload.closedRole = isAdmin ? 'Admin CGG' : 'KTT';
       } else {
         return error_(400, 'Transisi status insiden tidak valid.');
       }
@@ -2799,13 +2827,21 @@ function isUserCompanyActive_(user) {
   return Boolean(parent && parent.status === 'ACTIVE' && parent.role === 'Contractor');
 }
 
+function incidentActorHasInvestigationConflict_(record, user) {
+  const userId = String(user && user.id || '').trim();
+  const userEmail = String(user && user.email || '').trim().toLowerCase();
+  const investigatorIds = Array.isArray(record && record.investigatorUserIds) ? record.investigatorUserIds.map(function(value) { return String(value || '').trim(); }) : [];
+  const investigatorEmails = Array.isArray(record && record.investigatorEmails) ? record.investigatorEmails.map(function(value) { return String(value || '').trim().toLowerCase(); }) : [];
+  if (record && record.investigatorUserId) investigatorIds.push(String(record.investigatorUserId).trim());
+  if (record && record.investigatorEmail) investigatorEmails.push(String(record.investigatorEmail).trim().toLowerCase());
+  return Boolean((userId && investigatorIds.indexOf(userId) >= 0) || (userEmail && investigatorEmails.indexOf(userEmail) >= 0));
+}
+
 function enforcePicaApprovalStageRules_(existingRecord, requestedPayload, user) {
   if (!Object.prototype.hasOwnProperty.call(requestedPayload, 'approvalStages')) return null;
-
   const oldStages = existingRecord && existingRecord.approvalStages || {};
   const nextStages = requestedPayload.approvalStages;
   if (!isObject_(nextStages)) return error_(400, 'Data tahapan persetujuan PICA tidak valid.');
-
   const stageKeys = ['foreman', 'spvHse'];
   if (Object.keys(nextStages).some(function(stage) { return stageKeys.indexOf(stage) < 0; })) {
     return error_(400, 'Tahapan persetujuan PICA hanya mencakup Foreman Safety dan SPV HSE.');
@@ -2813,35 +2849,57 @@ function enforcePicaApprovalStageRules_(existingRecord, requestedPayload, user) 
   const changedStages = stageKeys.filter(function(stage) {
     return nextStages[stage] !== undefined && nextStages[stage] !== (oldStages[stage] === true);
   });
-  if (changedStages.length === 0) return null;
-  if (changedStages.length !== 1) return error_(403, 'Satu tahapan persetujuan PICA harus diproses dalam satu tindakan.');
-
-  const stageKey = changedStages[0];
-  if (nextStages[stageKey] !== true) {
-    return error_(403, 'Persetujuan PICA yang telah diberikan tidak dapat dibatalkan melalui pembaruan biasa.');
+  const actorFields = [
+    'foremanApprovedByUserId', 'foremanApprovedByEmail', 'foremanApprovedBy', 'foremanApprovedAt',
+    'spvHseApprovedByUserId', 'spvHseApprovedByEmail', 'spvHseApprovedBy', 'spvHseApprovedAt'
+  ];
+  const submittedActorFields = actorFields.filter(function(field) {
+    return Object.prototype.hasOwnProperty.call(requestedPayload, field);
+  });
+  if (changedStages.length === 0) {
+    if (submittedActorFields.length > 0) return error_(403, 'Identitas pemberi persetujuan PICA hanya dapat ditetapkan server saat menyetujui tahapan.');
+    return null;
   }
+  if (changedStages.length !== 1) return error_(403, 'Satu tahapan persetujuan PICA harus diproses dalam satu tindakan.');
+  const stageKey = changedStages[0];
+  if (nextStages[stageKey] !== true) return error_(403, 'Persetujuan PICA yang telah diberikan tidak dapat dibatalkan melalui pembaruan biasa.');
 
   const roles = user && user.roles || [];
   const requiredRole = stageKey === 'foreman' ? 'Foreman Safety' : 'SPV HSE';
   if (user.roleVerified !== true || roles.indexOf(requiredRole) < 0) {
     return error_(403, 'Tahapan ini hanya dapat disetujui oleh ' + requiredRole + ' yang telah diverifikasi.');
   }
-
+  const actorId = String(user.id || '').trim();
+  const actorEmail = String(user.email || '').trim().toLowerCase();
+  if (!actorId || !actorEmail) return error_(403, 'Identitas akun pemberi persetujuan tidak lengkap.');
   if (String(existingRecord && existingRecord.status || '').trim().toUpperCase() !== 'WAITING_HSE') {
     return error_(409, 'Persetujuan PICA hanya dapat dilakukan setelah PIC mengajukan penyelesaian.');
   }
-
-  const mergedStages = {
-    foreman: oldStages.foreman === true,
-    spvHse: oldStages.spvHse === true
-  };
+  const mergedStages = { foreman: oldStages.foreman === true, spvHse: oldStages.spvHse === true };
   if (!isPicaApprovalSequenceValid_(mergedStages, stageKey)) {
     return error_(409, 'Urutan persetujuan PICA harus Foreman Safety kemudian SPV HSE.');
   }
-
+  const otherStageFields = stageKey === 'foreman' ? actorFields.slice(4) : actorFields.slice(0, 4);
+  if (otherStageFields.some(function(field) { return Object.prototype.hasOwnProperty.call(requestedPayload, field); })) {
+    return error_(403, 'Identitas persetujuan tahapan lain tidak boleh diubah oleh pemohon.');
+  }
+  if (stageKey === 'spvHse') {
+    const foremanId = String(existingRecord.foremanApprovedByUserId || '').trim();
+    const foremanEmail = String(existingRecord.foremanApprovedByEmail || '').trim().toLowerCase();
+    if (!foremanId || !foremanEmail) {
+      return error_(409, 'Identitas persetujuan Foreman Safety belum tercatat. PICA lama harus diverifikasi oleh Admin CGG sebelum dilanjutkan.');
+    }
+    if (foremanId === actorId || foremanEmail === actorEmail) {
+      return error_(403, 'Persetujuan Foreman Safety dan SPV HSE wajib dilakukan oleh dua akun yang berbeda.');
+    }
+  }
+  const prefix = stageKey === 'foreman' ? 'foreman' : 'spvHse';
+  requestedPayload[prefix + 'ApprovedByUserId'] = actorId;
+  requestedPayload[prefix + 'ApprovedByEmail'] = actorEmail;
+  requestedPayload[prefix + 'ApprovedBy'] = String(user.displayName || user.email || '');
+  requestedPayload[prefix + 'ApprovedAt'] = new Date().toISOString();
   return null;
 }
-
 function isPicaApprovalSequenceValid_(stages, stageKey) {
   if (stageKey === 'spvHse') return stages.foreman === true;
     return stageKey === 'foreman';
