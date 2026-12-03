@@ -1322,7 +1322,8 @@ export class HDOSCentralStore {
     const persistedVersion = persistedIncidents.find(incident => incident.id === id)?.updatedAt;
     const serverPayload: Incident = { ...current, ...updates, updatedAt: persistedVersion || current.updatedAt };
     const updated: Incident = { ...serverPayload };
-    if (updates.status !== 'REVIEWED_KTT' && updates.status !== 'CLOSED' && !isAdminCGG) {
+    if (updates.status !== 'REVIEWED_KTT' && updates.status !== 'CLOSED') {
+      if (!actorId || !actorEmail) throw new Error('Identitas investigator tidak lengkap.');
       updated.investigatorUserIds = investigatorIds.includes(actorId) ? investigatorIds : [...investigatorIds, actorId];
       updated.investigatorEmails = investigatorEmails.includes(actorEmail) ? investigatorEmails : [...investigatorEmails, actorEmail];
       serverPayload.investigatorUserIds = updated.investigatorUserIds;
