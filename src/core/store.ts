@@ -1394,11 +1394,18 @@ export class HDOSCentralStore {
     const updated: PICA = { ...current, ...updates, updatedAt: persistedVersion || current.updatedAt, approvalStages: current.approvalStages || { foreman: false, spvHse: false } };
     if (updates.approvalStages) {
       const stage = updates.approvalStages.foreman !== currentStages.foreman ? 'foreman' : 'spvHse';
-      const prefix = stage === 'foreman' ? 'foreman' : 'spvHse';
-      updated[prefix + 'ApprovedByUserId'] = String(sessionUser?.id || '').trim();
-      updated[prefix + 'ApprovedByEmail'] = email;
-      updated[prefix + 'ApprovedBy'] = String(sessionUser?.displayName || email);
-      updated[prefix + 'ApprovedAt'] = new Date().toISOString();
+      const approvedAt = new Date().toISOString();
+      if (stage === 'foreman') {
+        updated.foremanApprovedByUserId = String(sessionUser?.id || '').trim();
+        updated.foremanApprovedByEmail = email;
+        updated.foremanApprovedBy = String(sessionUser?.displayName || email);
+        updated.foremanApprovedAt = approvedAt;
+      } else {
+        updated.spvHseApprovedByUserId = String(sessionUser?.id || '').trim();
+        updated.spvHseApprovedByEmail = email;
+        updated.spvHseApprovedBy = String(sessionUser?.displayName || email);
+        updated.spvHseApprovedAt = approvedAt;
+      }
     }
 
     if (updates.status === 'WAITING_HSE') {
