@@ -2474,6 +2474,18 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce(pica, { status: 'NOT_A_STATUS' }, pic).status, 400);
 });
 
+test('PICA approval actor identity is immutable and two different accounts are required', () => {
+  assert.match(source, /foremanApprovedByUserId/);
+  assert.match(source, /spvHseApprovedByUserId/);
+  assert.match(source, /Persetujuan Foreman Safety dan SPV HSE wajib dilakukan oleh dua akun yang berbeda/);
+  assert.match(source, /Identitas persetujuan Foreman Safety belum tercatat/);
+  assert.match(source, /approvalAuditFields/);
+  assert.match(picaStoreSource, /current\.foremanApprovedByUserId === sessionUser\.id/);
+  assert.match(picaStoreSource, /updated\.foremanApprovedByUserId/);
+  assert.match(picaStoreSource, /updated\.spvHseApprovedByUserId/);
+});
+
+
 test('PICA two-stage approval is required before final HSE closure', () => {
   assert.ok(source.includes("const approvalStages = existingRecord.approvalStages || {};\n    if (!isAdmin && (approvalStages.foreman !== true || approvalStages.spvHse !== true))"));
   assert.ok(source.includes("PICA tidak dapat dikembalikan setelah proses persetujuan dimulai."));
