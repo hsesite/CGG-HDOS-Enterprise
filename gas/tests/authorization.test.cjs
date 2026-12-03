@@ -1724,7 +1724,9 @@ test('central audit trail is readable only by Admin CGG and returns bounded rece
 
 
 test('incident investigation updates, KTT review, and closure are role- and state-gated', () => {
-  const incidentRuleStart = source.indexOf("if (entity === 'incidents') {", source.indexOf('const isPrivilegedEditor') - 7000);
+  const incidentRuleAnchor = source.indexOf('const changedIncidentKeys = Object.keys(requestedPayload)');
+  const incidentRuleStart = source.lastIndexOf("if (entity === 'incidents') {", incidentRuleAnchor);
+  assert.notEqual(incidentRuleAnchor, -1);
   assert.notEqual(incidentRuleStart, -1);
   const route = source.slice(incidentRuleStart, source.indexOf('const isPrivilegedEditor', incidentRuleStart));
   assert.match(route, /Foreman Safety.*SPV HSE/);
