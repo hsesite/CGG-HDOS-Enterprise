@@ -1760,8 +1760,14 @@ function handleRoute_(
         statusTo: scopedPayload.status || '',
         reviewedBy: requestedPayload.reviewedBy || null,
         reviewedAt: requestedPayload.reviewedAt || null,
+        reviewedByUserId: requestedPayload.reviewedByUserId || null,
+        reviewedByEmail: requestedPayload.reviewedByEmail || null,
+        reviewedRole: requestedPayload.reviewedRole || null,
         closedBy: requestedPayload.closedBy || null,
         closedAt: requestedPayload.closedAt || null,
+        closedByUserId: requestedPayload.closedByUserId || null,
+        closedByEmail: requestedPayload.closedByEmail || null,
+        closedRole: requestedPayload.closedRole || null,
         reviewNotes: requestedPayload.reviewNotes || null
       };
     }
@@ -1779,6 +1785,12 @@ function handleRoute_(
       if (Object.keys(stageChanges).length > 0 || oldStatus !== nextStatus) {
         auditDetails = {
           approvalStageChanges: stageChanges,
+          foremanApprovedByUserId: scopedPayload.foremanApprovedByUserId || null,
+          foremanApprovedByEmail: scopedPayload.foremanApprovedByEmail || null,
+          foremanApprovedAt: scopedPayload.foremanApprovedAt || null,
+          spvHseApprovedByUserId: scopedPayload.spvHseApprovedByUserId || null,
+          spvHseApprovedByEmail: scopedPayload.spvHseApprovedByEmail || null,
+          spvHseApprovedAt: scopedPayload.spvHseApprovedAt || null,
           statusFrom: oldStatus,
           statusTo: nextStatus,
           assignedToEmail: scopedPayload.assignedToEmail || existingRecord.assignedToEmail || null,
