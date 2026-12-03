@@ -1733,7 +1733,7 @@ function handleRoute_(
       // WAITING_HSE. The stage validator above enforces the verified role and
       // Foreman Safety -> SPV HSE order; do not mistake this for a PIC resubmission.
       const isApprovalStageUpdate = changedKeys.indexOf('approvalStages') >= 0 &&
-        changedKeys.every(function(key) { return key === 'approvalStages' || key === 'updatedAt'; });
+        changedKeys.every(function(key) { return ['approvalStages', 'updatedAt'].concat(approvalAuditFields).indexOf(key) >= 0; });
       if (isApprovalStageUpdate) {
         if (!isHSEValidator) return error_(403, 'Persetujuan tahapan PICA hanya dapat dilakukan HSE terverifikasi.');
       } else if (nextStatus === 'WAITING_HSE' || (nextStatus === 'PROGRESS' && oldStatus !== 'WAITING_HSE')) {
