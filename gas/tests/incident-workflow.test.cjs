@@ -87,6 +87,10 @@ test('incident investigator identity is recorded and separated from reviewer and
   assert.match(backendSource, /Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri/);
   assert.match(backendSource, /requestedPayload\.reviewedByUserId = String\(user\.id/);
   assert.match(backendSource, /requestedPayload\.closedByUserId = String\(user\.id/);
+  assert.match(backendSource, /reviewedByUserId: requestedPayload\.reviewedByUserId/);
+  assert.match(backendSource, /reviewedRole: requestedPayload\.reviewedRole/);
+  assert.match(backendSource, /closedByUserId: requestedPayload\.closedByUserId/);
+  assert.match(backendSource, /closedRole: requestedPayload\.closedRole/);
 
   const start = backendSource.indexOf('function incidentActorHasInvestigationConflict_(');
   const end = backendSource.indexOf('function enforcePicaApprovalStageRules_(', start);
