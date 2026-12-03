@@ -1631,17 +1631,15 @@ function handleRoute_(
         const allowedInvestigationFields = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'timeline'];
         if (!isAdmin && !isInvestigator) return error_(403, 'Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
         if (changedIncidentKeys.some(function(key) { return allowedInvestigationFields.indexOf(key) === -1 && ['investigatorUserIds', 'investigatorEmails'].indexOf(key) === -1; })) return error_(403, 'Perubahan field investigasi tidak diizinkan.');
-        if (!isAdmin) {
-          const investigatorId = String(user.id || '').trim();
-          const investigatorEmail = String(user.email || '').trim().toLowerCase();
-          if (!investigatorId || !investigatorEmail) return error_(403, 'Identitas investigator tidak lengkap.');
-          const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds.map(function(value) { return String(value || '').trim(); }) : [];
-          const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails.map(function(value) { return String(value || '').trim().toLowerCase(); }) : [];
-          if (investigatorIds.indexOf(investigatorId) < 0) investigatorIds.push(investigatorId);
-          if (investigatorEmails.indexOf(investigatorEmail) < 0) investigatorEmails.push(investigatorEmail);
-          requestedPayload.investigatorUserIds = investigatorIds;
-          requestedPayload.investigatorEmails = investigatorEmails;
-        }
+        const investigatorId = String(user.id || '').trim();
+        const investigatorEmail = String(user.email || '').trim().toLowerCase();
+        if (!investigatorId || !investigatorEmail) return error_(403, 'Identitas investigator tidak lengkap.');
+        const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds.map(function(value) { return String(value || '').trim(); }) : [];
+        const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails.map(function(value) { return String(value || '').trim().toLowerCase(); }) : [];
+        if (investigatorIds.indexOf(investigatorId) < 0) investigatorIds.push(investigatorId);
+        if (investigatorEmails.indexOf(investigatorEmail) < 0) investigatorEmails.push(investigatorEmail);
+        requestedPayload.investigatorUserIds = investigatorIds;
+        requestedPayload.investigatorEmails = investigatorEmails;
       } else if (nextIncidentStatus === 'REVIEWED_KTT' && oldIncidentStatus === 'REVIEWED_KTT') {
         if (!isAdmin && !isReviewer) return error_(403, 'Catatan review hanya dapat diperbarui KTT/SPT/SPV terverifikasi.');
         if (changedIncidentKeys.some(function(key) { return ['reviewNotes'].indexOf(key) === -1; })) return error_(403, 'Reviewer hanya dapat memperbarui catatan review.');
@@ -1673,6 +1671,7 @@ function handleRoute_(
       } else if (nextIncidentStatus === 'CLOSED') {
         if (!isAdmin && !isKTT) return error_(403, 'Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
         if (oldIncidentStatus !== 'REVIEWED_KTT') return error_(409, 'Insiden harus direview terlebih dahulu sebelum ditutup.');
+        if (changedIncidentKeys.some(function(key) { return key !== 'status'; })) return error_(403, 'Penutupan insiden hanya dapat mengubah status; metadata review tidak boleh diubah.');
         if (!isAdmin) {
           if (!existingRecord.reviewedByUserId) return error_(409, 'Identitas reviewer belum tercatat. Review harus diverifikasi sebelum insiden ditutup.');
           if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
