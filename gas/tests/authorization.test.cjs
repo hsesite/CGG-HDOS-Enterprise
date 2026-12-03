@@ -2410,19 +2410,29 @@ test('PICA approval updates enforce verified role, one stage at a time, and stri
   const enforce = context.enforcePicaApprovalStageRules_;
 
   const base = { status: 'WAITING_HSE', approvalStages: { foreman: false, spvHse: false } };
-  const foreman = { roles: ['Foreman Safety'], roleVerified: true };
-  const spv = { roles: ['SPV HSE'], roleVerified: true };
+  const foreman = { id: 'u-foreman', email: 'foreman@cgg.co.id', displayName: 'Foreman', roles: ['Foreman Safety'], roleVerified: true };
+  const spv = { id: 'u-spv', email: 'spv@cgg.co.id', displayName: 'SPV HSE', roles: ['SPV HSE'], roleVerified: true };
+  const sameActorSpv = { id: 'u-foreman', email: 'foreman@cgg.co.id', roles: ['SPV HSE'], roleVerified: true };
   const ktt = { roles: ['KTT'], roleVerified: true };
   const admin = { roles: ['Admin CGG'], roleVerified: true };
 
-  assert.equal(enforce(base, { approvalStages: { foreman: true } }, foreman), null);
+  const foremanApproval = { approvalStages: { foreman: true } };
+  assert.equal(enforce(base, foremanApproval, foreman), null);
+  assert.equal(foremanApproval.foremanApprovedByUserId, 'u-foreman');
+  assert.equal(foremanApproval.foremanApprovedByEmail, 'foreman@cgg.co.id');
   assert.equal(enforce(base, { approvalStages: { spvHse: true } }, spv).status, 409);
   assert.equal(enforce(base, { approvalStages: { foreman: true } }, spv).status, 403);
   assert.equal(enforce(base, { approvalStages: { foreman: true } }, { roles: ['Foreman Safety'], roleVerified: false }).status, 403);
   assert.equal(enforce(base, { approvalStages: { foreman: true, spvHse: true } }, foreman).status, 403);
   assert.equal(enforce(base, { approvalStages: { foreman: true } }, admin).status, 403);
   assert.equal(enforce(base, { approvalStages: { ktt: true } }, ktt).status, 400);
-  assert.equal(enforce({ ...base, approvalStages: { foreman: true } }, { approvalStages: { foreman: true, spvHse: true } }, spv), null);
+  const approvedByDifferentAccount = { ...base, approvalStages: { foreman: true }, foremanApprovedByUserId: 'u-foreman', foremanApprovedByEmail: 'foreman@cgg.co.id' };
+  const spvApproval = { approvalStages: { foreman: true, spvHse: true } };
+  assert.equal(enforce(approvedByDifferentAccount, spvApproval, spv), null);
+  assert.equal(spvApproval.spvHseApprovedByUserId, 'u-spv');
+  assert.equal(enforce(approvedByDifferentAccount, { approvalStages: { foreman: true, spvHse: true } }, sameActorSpv).status, 403);
+  assert.equal(enforce({ ...base, approvalStages: { foreman: true } }, { approvalStages: { foreman: true, spvHse: true } }, spv).status, 409);
+  assert.equal(enforce(approvedByDifferentAccount, { approvalStages: { foreman: true, spvHse: true }, foremanApprovedByUserId: 'spoof' }, spv).status, 403);
   assert.equal(enforce(base, { approvalStages: { ktt: true } }, ktt).status, 400);
   assert.equal(enforce({ ...base, approvalStages: { foreman: true } }, { approvalStages: { foreman: false } }, foreman).status, 403);
   assert.equal(enforce(base, { approvalStages: [] }, foreman).status, 400);
