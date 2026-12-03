@@ -79,14 +79,14 @@ test('verified Incident workflow roles reach action-specific store authorization
 
 
 test('incident investigator identity is recorded and separated from reviewer and closer', () => {
-  assert.match(backendSource, /function incidentActorHasInvestigationConflict_\\(record, user\\)/);
-  assert.match(backendSource, /requestedPayload\\.investigatorUserIds = investigatorIds/);
-  assert.match(backendSource, /requestedPayload\\.investigatorEmails = investigatorEmails/);
-  assert.match(backendSource, /incidentActorHasInvestigationConflict_\\(existingRecord, user\\)/);
+  assert.match(backendSource, /function incidentActorHasInvestigationConflict_\(record, user\)/);
+  assert.match(backendSource, /requestedPayload\.investigatorUserIds = investigatorIds/);
+  assert.match(backendSource, /requestedPayload\.investigatorEmails = investigatorEmails/);
+  assert.match(backendSource, /incidentActorHasInvestigationConflict_\(existingRecord, user\)/);
   assert.match(backendSource, /Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri/);
   assert.match(backendSource, /Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri/);
-  assert.match(backendSource, /requestedPayload\\.reviewedByUserId = String\\(user\\.id/);
-  assert.match(backendSource, /requestedPayload\\.closedByUserId = String\\(user\\.id/);
+  assert.match(backendSource, /requestedPayload\.reviewedByUserId = String\(user\.id/);
+  assert.match(backendSource, /requestedPayload\.closedByUserId = String\(user\.id/);
 
   const start = backendSource.indexOf('function incidentActorHasInvestigationConflict_(');
   const end = backendSource.indexOf('function enforcePicaApprovalStageRules_(', start);
@@ -104,7 +104,7 @@ test('local incident workflow blocks an investigator from reviewing or closing t
   const updateStart = storeSource.indexOf('async updateIncident(');
   const updateEnd = storeSource.indexOf('async updatePICAStatus(', updateStart);
   const block = storeSource.slice(updateStart, updateEnd);
-  assert.match(block, /investigatorIds\\.includes\\(actorId\\)/);
+  assert.match(block, /investigatorIds\.includes\(actorId\)/);
   assert.match(block, /isInvestigatorConflict/);
   assert.match(block, /reviewedByUserId/);
   assert.match(block, /closedByUserId/);
