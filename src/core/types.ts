@@ -136,10 +136,19 @@ export interface Incident {
   rootCause: string;
   correctiveActions: string[];
   reviewNotes?: string;
+  /** Immutable account IDs participating in the investigation; used for separation of duties. */
+  investigatorUserIds?: string[];
+  investigatorEmails?: string[];
   reviewedBy?: string;
   reviewedAt?: string;
+  reviewedByUserId?: string;
+  reviewedByEmail?: string;
+  reviewedRole?: string;
   closedBy?: string;
   closedAt?: string;
+  closedByUserId?: string;
+  closedByEmail?: string;
+  closedRole?: string;
   smkpReportSubmitted: boolean;
   reporter: string;
   createdAt: string;
@@ -170,6 +179,15 @@ export interface PICA {
     foreman: boolean;
     spvHse: boolean;
   };
+  /** Server-stamped approver identities; Foreman and SPV HSE must be different accounts. */
+  foremanApprovedByUserId?: string;
+  foremanApprovedByEmail?: string;
+  foremanApprovedBy?: string;
+  foremanApprovedAt?: string;
+  spvHseApprovedByUserId?: string;
+  spvHseApprovedByEmail?: string;
+  spvHseApprovedBy?: string;
+  spvHseApprovedAt?: string;
   evidencePhotoUrl?: string;
   evidencePhotoFileId?: string;
   /** Local IndexedDB evidence pointer; removed before cloud API writes. */
