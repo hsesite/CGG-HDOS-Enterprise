@@ -76,3 +76,40 @@ test('verified Incident workflow roles reach action-specific store authorization
   assert.match(incidentUpdate, /roles\.includes\('KTT'\)/);
   assert.match(incidentUpdate, /current\.status !== 'REVIEWED_KTT'/);
 });
+
+
+test('incident investigator identity is recorded and separated from reviewer and closer', () => {
+  assert.match(backendSource, /function incidentActorHasInvestigationConflict_\(record, user\)/);
+  assert.match(backendSource, /requestedPayload\.investigatorUserIds = investigatorIds/);
+  assert.match(backendSource, /requestedPayload\.investigatorEmails = investigatorEmails/);
+  assert.match(backendSource, /incidentActorHasInvestigationConflict_\(existingRecord, user\)/);
+  assert.match(backendSource, /Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri/);
+  assert.match(backendSource, /Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri/);
+  assert.match(backendSource, /requestedPayload\.reviewedByUserId = String\(user\.id/);
+  assert.match(backendSource, /requestedPayload\.closedByUserId = String\(user\.id/);
+  assert.match(backendSource, /reviewedByUserId: requestedPayload\.reviewedByUserId/);
+  assert.match(backendSource, /reviewedRole: requestedPayload\.reviewedRole/);
+  assert.match(backendSource, /closedByUserId: requestedPayload\.closedByUserId/);
+  assert.match(backendSource, /closedRole: requestedPayload\.closedRole/);
+
+  const start = backendSource.indexOf('function incidentActorHasInvestigationConflict_(');
+  const end = backendSource.indexOf('function enforcePicaApprovalStageRules_(', start);
+  assert.ok(start >= 0 && end > start);
+  const context = { String, Array, Boolean };
+  require('node:vm').createContext(context);
+  require('node:vm').runInContext(backendSource.slice(start, end), context);
+  const record = { investigatorUserIds: ['investigator-1'], investigatorEmails: ['investigator@cgg.co.id'] };
+  assert.equal(context.incidentActorHasInvestigationConflict_(record, { id: 'investigator-1', email: 'other@cgg.co.id' }), true);
+  assert.equal(context.incidentActorHasInvestigationConflict_(record, { id: 'reviewer-1', email: 'investigator@cgg.co.id' }), true);
+  assert.equal(context.incidentActorHasInvestigationConflict_(record, { id: 'reviewer-1', email: 'reviewer@cgg.co.id' }), false);
+});
+
+test('local incident workflow blocks an investigator from reviewing or closing their own case', () => {
+  const updateStart = storeSource.indexOf('async updateIncident(');
+  const updateEnd = storeSource.indexOf('async updatePICAStatus(', updateStart);
+  const block = storeSource.slice(updateStart, updateEnd);
+  assert.match(block, /investigatorIds\.includes\(actorId\)/);
+  assert.match(block, /isInvestigatorConflict/);
+  assert.match(block, /reviewedByUserId/);
+  assert.match(block, /closedByUserId/);
+});
