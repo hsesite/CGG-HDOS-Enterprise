@@ -139,6 +139,9 @@ export interface Incident {
   /** Immutable account IDs participating in the investigation; used for separation of duties. */
   investigatorUserIds?: string[];
   investigatorEmails?: string[];
+  /** Legacy single-actor fields retained for pre-migration incident records. */
+  investigatorUserId?: string;
+  investigatorEmail?: string;
   reviewedBy?: string;
   reviewedAt?: string;
   reviewedByUserId?: string;
