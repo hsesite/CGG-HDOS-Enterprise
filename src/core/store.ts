@@ -1288,6 +1288,12 @@ export class HDOSCentralStore {
     const isReviewer = isVerified && roles.some(role => ['KTT', 'SPT', 'SPV'].includes(role));
     const nextStatus = updates.status || current.status;
 
+    const actorId = String(user?.id || '').trim();
+    const actorEmail = String(user?.email || '').trim().toLowerCase();
+    const investigatorIds = [...new Set([...(current.investigatorUserIds || []), ...(current.investigatorUserId ? [current.investigatorUserId] : [])].map(value => String(value || '').trim()).filter(Boolean))];
+    const investigatorEmails = [...new Set([...(current.investigatorEmails || []), ...(current.investigatorEmail ? [current.investigatorEmail] : [])].map(value => String(value || '').trim().toLowerCase()).filter(Boolean))];
+    const isInvestigatorConflict = Boolean((actorId && investigatorIds.includes(actorId)) || (actorEmail && investigatorEmails.includes(actorEmail)));
+
     if (updates.status === 'REVIEWED_KTT') {
       if (!isAdminCGG && !isReviewer) throw new Error('Review insiden hanya dapat dilakukan KTT/SPT/SPV yang telah diverifikasi.');
       if (current.status !== 'INVESTIGATING') throw new Error('Insiden harus dalam status Investigating sebelum direview.');
@@ -1297,27 +1303,44 @@ export class HDOSCentralStore {
       if (whys.filter(item => String(item || '').trim()).length < 5 || !String(rootCause || '').trim() || !actions.some(item => String(item || '').trim())) {
         throw new Error('Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
       }
+      if (!isAdminCGG && investigatorIds.length === 0 && investigatorEmails.length === 0) throw new Error('Identitas investigator belum tercatat. Simpan hasil investigasi terlebih dahulu sebelum review.');
+      if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri. Gunakan akun pejabat lain.');
     } else if (updates.status === 'CLOSED') {
       if (!isAdminCGG && !(isVerified && roles.includes('KTT'))) throw new Error('Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
       if (current.status !== 'REVIEWED_KTT') throw new Error('Insiden harus direview terlebih dahulu sebelum ditutup.');
+      if (!isAdminCGG && !current.reviewedByUserId) throw new Error('Identitas reviewer belum tercatat. Review harus diverifikasi sebelum insiden ditutup.');
+      if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
     } else {
       if (!isAdminCGG && !isInvestigator) throw new Error('Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
       if (current.status !== 'INVESTIGATING' || nextStatus !== 'INVESTIGATING') throw new Error('Data investigasi hanya dapat diperbarui selama status Investigating.');
       const allowedKeys = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'timeline'];
       if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('Field yang dikirim tidak diizinkan untuk pembaruan investigasi.');
+      if (!isAdminCGG && (!actorId || !actorEmail)) throw new Error('Identitas investigator tidak lengkap.');
     }
 
     const persistedIncidents = await hdosDB.getAll<Incident>('incident');
     const persistedVersion = persistedIncidents.find(incident => incident.id === id)?.updatedAt;
     const serverPayload: Incident = { ...current, ...updates, updatedAt: persistedVersion || current.updatedAt };
     const updated: Incident = { ...serverPayload };
+    if (updates.status !== 'REVIEWED_KTT' && updates.status !== 'CLOSED' && !isAdminCGG) {
+      updated.investigatorUserIds = investigatorIds.includes(actorId) ? investigatorIds : [...investigatorIds, actorId];
+      updated.investigatorEmails = investigatorEmails.includes(actorEmail) ? investigatorEmails : [...investigatorEmails, actorEmail];
+      serverPayload.investigatorUserIds = updated.investigatorUserIds;
+      serverPayload.investigatorEmails = updated.investigatorEmails;
+    }
     if (updates.status === 'REVIEWED_KTT') {
       updated.reviewedBy = user?.displayName || user?.email || 'Reviewer';
       updated.reviewedAt = new Date().toISOString();
+      updated.reviewedByUserId = actorId;
+      updated.reviewedByEmail = actorEmail;
+      updated.reviewedRole = isAdminCGG ? 'Admin CGG' : roles.includes('KTT') ? 'KTT' : roles.includes('SPT') ? 'SPT' : 'SPV';
     }
     if (updates.status === 'CLOSED') {
       updated.closedBy = user?.displayName || user?.email || 'KTT';
       updated.closedAt = new Date().toISOString();
+      updated.closedByUserId = actorId;
+      updated.closedByEmail = actorEmail;
+      updated.closedRole = isAdminCGG ? 'Admin CGG' : 'KTT';
     }
     await hdosSync.enqueueBatch(
       [{ storeName: 'incident', item: updated }],
@@ -1360,10 +1383,23 @@ export class HDOSCentralStore {
         throw new Error(`Persetujuan tahap ${requiredRole} hanya dapat dilakukan oleh role terverifikasi.`);
       }
       if (stage === 'spvHse' && currentStages.foreman !== true) throw new Error('Persetujuan Foreman Safety harus diselesaikan terlebih dahulu.');
+      if (!sessionUser?.id || !email) throw new Error('Identitas pemberi persetujuan PICA tidak lengkap.');
+      if (stage === 'spvHse') {
+        if (!current.foremanApprovedByUserId || !current.foremanApprovedByEmail) throw new Error('Identitas persetujuan Foreman Safety belum tercatat. PICA lama harus diverifikasi oleh Admin CGG.');
+        if (current.foremanApprovedByUserId === sessionUser.id || current.foremanApprovedByEmail.toLowerCase() === email) throw new Error('Persetujuan Foreman Safety dan SPV HSE wajib dilakukan oleh dua akun yang berbeda.');
+      }
     }
     const persistedPicas = await hdosDB.getAll<PICA>('pica');
     const persistedVersion = persistedPicas.find(pica => pica.id === id)?.updatedAt;
     const updated: PICA = { ...current, ...updates, updatedAt: persistedVersion || current.updatedAt, approvalStages: current.approvalStages || { foreman: false, spvHse: false } };
+    if (updates.approvalStages) {
+      const stage = updates.approvalStages.foreman !== currentStages.foreman ? 'foreman' : 'spvHse';
+      const prefix = stage === 'foreman' ? 'foreman' : 'spvHse';
+      updated[prefix + 'ApprovedByUserId'] = String(sessionUser?.id || '').trim();
+      updated[prefix + 'ApprovedByEmail'] = email;
+      updated[prefix + 'ApprovedBy'] = String(sessionUser?.displayName || email);
+      updated[prefix + 'ApprovedAt'] = new Date().toISOString();
+    }
 
     if (updates.status === 'WAITING_HSE') {
       if (!isAssignedPIC) throw new Error('Hanya PIC yang ditugaskan dapat mengajukan penutupan PICA.');
