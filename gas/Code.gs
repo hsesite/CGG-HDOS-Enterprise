@@ -1628,7 +1628,7 @@ function handleRoute_(
 
       if (isCompanyAdmin_(user) && !isAdmin) return error_(403, 'Admin Perusahaan tidak dapat mengubah hasil investigasi atau keputusan insiden.');
       if (nextIncidentStatus === 'INVESTIGATING' && oldIncidentStatus === 'INVESTIGATING') {
-        const allowedInvestigationFields = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'timeline'];
+        const allowedInvestigationFields = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'correctiveActionPIC', 'correctiveActionPICEmail', 'correctiveActionTargetDate', 'timeline'];
         if (!isAdmin && !isInvestigator) return error_(403, 'Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
         if (changedIncidentKeys.some(function(key) { return allowedInvestigationFields.indexOf(key) === -1 && ['investigatorUserIds', 'investigatorEmails'].indexOf(key) === -1; })) return error_(403, 'Perubahan field investigasi tidak diizinkan.');
         const investigatorId = String(user.id || '').trim();
@@ -1641,8 +1641,19 @@ function handleRoute_(
         requestedPayload.investigatorUserIds = investigatorIds;
         requestedPayload.investigatorEmails = investigatorEmails;
       } else if (nextIncidentStatus === 'REVIEWED_KTT' && oldIncidentStatus === 'REVIEWED_KTT') {
-        if (!isAdmin && !isReviewer) return error_(403, 'Catatan review hanya dapat diperbarui KTT/SPT/SPV terverifikasi.');
-        if (changedIncidentKeys.some(function(key) { return ['reviewNotes'].indexOf(key) === -1; })) return error_(403, 'Reviewer hanya dapat memperbarui catatan review.');
+        const isHseVerifier = isVerified && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; });
+        if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence', 'correctiveActionEffectivenessNotes'].indexOf(key) >= 0; })) {
+          if (!isHseVerifier) return error_(403, 'Verifikasi tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
+          if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
+          if (String(requestedPayload.correctiveActionStatus || '') !== 'COMPLETED' || !String(requestedPayload.correctiveActionEvidence || '').trim() || !String(requestedPayload.correctiveActionEffectivenessNotes || '').trim()) return error_(400, 'Status selesai memerlukan bukti pelaksanaan dan catatan verifikasi efektivitas.');
+          requestedPayload.correctiveActionVerifiedBy = String(user.displayName || user.email || 'HSE');
+          requestedPayload.correctiveActionVerifiedByUserId = String(user.id || '').trim();
+          requestedPayload.correctiveActionVerifiedByEmail = String(user.email || '').trim().toLowerCase();
+          requestedPayload.correctiveActionVerifiedAt = new Date().toISOString();
+        } else {
+          if (!isAdmin && !isReviewer) return error_(403, 'Catatan review hanya dapat diperbarui KTT/SPT/SPV terverifikasi.');
+          if (changedIncidentKeys.some(function(key) { return ['reviewNotes'].indexOf(key) === -1; })) return error_(403, 'Reviewer hanya dapat memperbarui catatan review.');
+        }
       } else if (nextIncidentStatus === 'REVIEWED_KTT') {
         if (!isAdmin && !isReviewer) return error_(403, 'Review insiden hanya dapat dilakukan KTT/SPT/SPV terverifikasi.');
         if (oldIncidentStatus !== 'INVESTIGATING') return error_(409, 'Insiden harus dalam status Investigating sebelum direview.');
@@ -1652,6 +1663,12 @@ function handleRoute_(
         const actions = Array.isArray(existingRecord.correctiveActions) ? existingRecord.correctiveActions : [];
         if (whys.filter(function(item) { return String(item || '').trim(); }).length < 5 || !rootCause || !actions.some(function(item) { return String(item || '').trim(); })) {
           return error_(400, 'Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
+        }
+        const actionPIC = String(existingRecord.correctiveActionPIC || '').trim();
+        const actionPICEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
+        const actionTargetDate = String(existingRecord.correctiveActionTargetDate || '').trim();
+        if (!actionPIC || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(actionPICEmail) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(actionTargetDate)) {
+          return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
         }
         if (!isAdmin) {
           const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds : [];
@@ -1672,6 +1689,9 @@ function handleRoute_(
         if (!isAdmin && !isKTT) return error_(403, 'Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
         if (oldIncidentStatus !== 'REVIEWED_KTT') return error_(409, 'Insiden harus direview terlebih dahulu sebelum ditutup.');
         if (changedIncidentKeys.some(function(key) { return key !== 'status'; })) return error_(403, 'Penutupan insiden hanya dapat mengubah status; metadata review tidak boleh diubah.');
+        if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(existingRecord.correctiveActionEffectivenessNotes || '').trim() || !existingRecord.correctiveActionVerifiedByUserId || !existingRecord.correctiveActionVerifiedAt) {
+          return error_(409, 'Insiden belum dapat ditutup: tindakan koreksi harus selesai, bukti pelaksanaan tersedia, dan efektivitas telah diverifikasi HSE.');
+        }
         if (!isAdmin) {
           if (!existingRecord.reviewedByUserId) return error_(409, 'Identitas reviewer belum tercatat. Review harus diverifikasi sebelum insiden ditutup.');
           if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
