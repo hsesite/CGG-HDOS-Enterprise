@@ -1504,6 +1504,7 @@ export class HDOSCentralStore {
     if (updates.status === 'WAITING_HSE') {
       if (!isAssignedPIC) throw new Error('Hanya PIC yang ditugaskan dapat mengajukan penutupan PICA.');
       if (!String(updates.correctiveAction || current.correctiveAction || '').trim()) throw new Error('Tindakan perbaikan wajib diisi.');
+      if (current.source === 'HAZARD' && !String(updates.closureMethod || current.closureMethod || '').trim()) throw new Error('Metode penutupan temuan Hazard wajib diisi sebelum diajukan ke HSE.');
       if (!String(updates.evidencePhotoUrl || current.evidencePhotoUrl || '').trim() || !String(updates.evidencePhotoFileId || current.evidencePhotoFileId || '').trim()) throw new Error('Foto bukti penyelesaian wajib diunggah ke Google Drive.');
       updated.status = 'WAITING_HSE';
       updated.submittedAt = new Date().toISOString();
