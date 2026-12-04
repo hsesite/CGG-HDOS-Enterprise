@@ -1789,6 +1789,7 @@ function handleRoute_(
     if (entity === 'incidents' && (
       String(scopedPayload.status || '') !== String(existingRecord.status || '') ||
       String(scopedPayload.correctiveActionStatus || '') !== String(existingRecord.correctiveActionStatus || '') ||
+      String(scopedPayload.correctiveActionEvidence || '') !== String(existingRecord.correctiveActionEvidence || '') ||
       String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || '')
     )) {
       auditDetails = {
