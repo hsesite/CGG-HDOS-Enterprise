@@ -20,6 +20,7 @@ export const IncidentModule: React.FC = () => {
   const canEditInvestigation = isAdminCGG || (isVerified && assignedRoles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role)));
   const canReviewIncident = isAdminCGG || (isVerified && assignedRoles.some(role => ['KTT', 'SPT', 'SPV'].includes(role)));
   const canCloseIncident = isAdminCGG || (isVerified && assignedRoles.includes('KTT'));
+  const canVerifyCorrectiveAction = isVerified && assignedRoles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
   const primaryRole = String(assignedRoles[0] || 'Employee');
   const incidentReportRoles = ['Company Admin', 'Contractor', 'Subkon', 'Crew', 'Foreman', 'Supervisor', 'Superintendent', 'Safety Officer', 'Paramedis', 'Contractor PIC'];
   const incidentVerificationRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'PJO', 'SPV HSE', 'Foreman Safety'];
@@ -54,6 +55,11 @@ export const IncidentModule: React.FC = () => {
   const [fiveWhyDraft, setFiveWhyDraft] = useState(store.incidents[0]?.fiveWhyAnalysis.join('\n') || '');
   const [rootCauseDraft, setRootCauseDraft] = useState(store.incidents[0]?.rootCause || '');
   const [correctiveActionsDraft, setCorrectiveActionsDraft] = useState(store.incidents[0]?.correctiveActions.join('\n') || '');
+  const [correctiveActionPIC, setCorrectiveActionPIC] = useState(store.incidents[0]?.correctiveActionPIC || '');
+  const [correctiveActionPICEmail, setCorrectiveActionPICEmail] = useState(store.incidents[0]?.correctiveActionPICEmail || '');
+  const [correctiveActionTargetDate, setCorrectiveActionTargetDate] = useState(store.incidents[0]?.correctiveActionTargetDate || '');
+  const [correctiveActionEvidence, setCorrectiveActionEvidence] = useState('');
+  const [correctiveActionEffectivenessNotes, setCorrectiveActionEffectivenessNotes] = useState('');
   const [reviewNotesDraft, setReviewNotesDraft] = useState('');
 
   const selectIncident = (incident: Incident) => {
@@ -61,6 +67,11 @@ export const IncidentModule: React.FC = () => {
     setFiveWhyDraft((incident.fiveWhyAnalysis || []).join('\n'));
     setRootCauseDraft(incident.rootCause || '');
     setCorrectiveActionsDraft((incident.correctiveActions || []).join('\n'));
+    setCorrectiveActionPIC(incident.correctiveActionPIC || '');
+    setCorrectiveActionPICEmail(incident.correctiveActionPICEmail || '');
+    setCorrectiveActionTargetDate(incident.correctiveActionTargetDate || '');
+    setCorrectiveActionEvidence(incident.correctiveActionEvidence || '');
+    setCorrectiveActionEffectivenessNotes(incident.correctiveActionEffectivenessNotes || '');
     setReviewNotesDraft(incident.reviewNotes || '');
   };
 
@@ -68,8 +79,8 @@ export const IncidentModule: React.FC = () => {
     if (!selectedIncident) return;
     const fiveWhyAnalysis = fiveWhyDraft.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
     const correctiveActions = correctiveActionsDraft.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
-    if (fiveWhyAnalysis.length < 5 || !rootCauseDraft.trim() || correctiveActions.length === 0) {
-      window.alert('Lengkapi lima tahapan Why, akar penyebab, dan minimal satu tindakan koreksi.');
+    if (fiveWhyAnalysis.length < 5 || !rootCauseDraft.trim() || correctiveActions.length === 0 || !correctiveActionPIC.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correctiveActionPICEmail.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(correctiveActionTargetDate)) {
+      window.alert('Lengkapi lima tahapan Why, akar penyebab, tindakan koreksi, PIC, email PIC, dan target penyelesaian.');
       return;
     }
     try {
@@ -77,11 +88,33 @@ export const IncidentModule: React.FC = () => {
         fiveWhyAnalysis,
         rootCause: rootCauseDraft.trim(),
         correctiveActions,
+        correctiveActionPIC: correctiveActionPIC.trim(),
+        correctiveActionPICEmail: correctiveActionPICEmail.trim().toLowerCase(),
+        correctiveActionTargetDate,
       });
       if (updated) setSelectedIncident(updated);
       window.alert('Data investigasi berhasil disimpan dan masuk antrean sinkronisasi.');
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Data investigasi gagal disimpan.');
+    }
+  };
+
+  const handleVerifyCorrectiveAction = async () => {
+    if (!selectedIncident) return;
+    if (!correctiveActionEvidence.trim() || !correctiveActionEffectivenessNotes.trim()) {
+      window.alert('Bukti pelaksanaan dan catatan verifikasi efektivitas wajib diisi.');
+      return;
+    }
+    try {
+      const updated = await store.updateIncident(selectedIncident.id, {
+        correctiveActionStatus: 'COMPLETED',
+        correctiveActionEvidence: correctiveActionEvidence.trim(),
+        correctiveActionEffectivenessNotes: correctiveActionEffectivenessNotes.trim(),
+      });
+      if (updated) setSelectedIncident(updated);
+      window.alert('Verifikasi tindakan koreksi berhasil dicatat.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Verifikasi tindakan koreksi gagal.');
     }
   };
 
@@ -320,7 +353,44 @@ export const IncidentModule: React.FC = () => {
                     <label className="block text-[11px] text-neutral-300">Tindakan koreksi dan pencegahan (satu tindakan per baris)
                       <textarea rows={3} value={correctiveActionsDraft} onChange={event => setCorrectiveActionsDraft(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
                     </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <label className="block text-[11px] text-neutral-300">PIC penanggung jawab *
+                        <input value={correctiveActionPIC} onChange={event => setCorrectiveActionPIC(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white" placeholder="Nama PIC"/>
+                      </label>
+                      <label className="block text-[11px] text-neutral-300">Email PIC *
+                        <input type="email" value={correctiveActionPICEmail} onChange={event => setCorrectiveActionPICEmail(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white" placeholder="pic@perusahaan.co.id"/>
+                      </label>
+                      <label className="block text-[11px] text-neutral-300">Target penyelesaian *
+                        <input type="date" value={correctiveActionTargetDate} onChange={event => setCorrectiveActionTargetDate(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
+                      </label>
+                    </div>
                     <button type="button" onClick={() => void handleSaveInvestigation()} className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-black">Simpan Hasil Investigasi</button>
+                  </div>
+                )}
+
+                {selectedIncident.status === 'REVIEWED_KTT' && (
+                  <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 space-y-3">
+                    <h4 className="text-xs font-bold text-emerald-200">Pengendalian Tindakan Koreksi</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-neutral-300">
+                      <div>PIC: <strong>{selectedIncident.correctiveActionPIC || '-'}</strong></div>
+                      <div>Email: <strong>{selectedIncident.correctiveActionPICEmail || '-'}</strong></div>
+                      <div>Target: <strong>{selectedIncident.correctiveActionTargetDate || '-'}</strong></div>
+                    </div>
+                    <div className="text-[11px] text-neutral-300">Status: <strong>{selectedIncident.correctiveActionStatus || 'OPEN'}</strong></div>
+                    {selectedIncident.correctiveActionStatus !== 'COMPLETED' && canVerifyCorrectiveAction && (
+                      <>
+                        <label className="block text-[11px] text-neutral-300">Bukti pelaksanaan (nomor dokumen, tautan, atau uraian bukti) *
+                          <textarea rows={2} value={correctiveActionEvidence} onChange={event => setCorrectiveActionEvidence(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
+                        </label>
+                        <label className="block text-[11px] text-neutral-300">Catatan verifikasi efektivitas HSE *
+                          <textarea rows={2} value={correctiveActionEffectivenessNotes} onChange={event => setCorrectiveActionEffectivenessNotes(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
+                        </label>
+                        <button type="button" onClick={() => void handleVerifyCorrectiveAction()} className="rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-black">Verifikasi Efektivitas Tindakan</button>
+                      </>
+                    )}
+                    {selectedIncident.correctiveActionVerifiedAt && <div className="text-[11px] text-emerald-200">Diverifikasi oleh {selectedIncident.correctiveActionVerifiedBy || '-'} pada {new Date(selectedIncident.correctiveActionVerifiedAt).toLocaleString('id-ID')}</div>}
+                    {selectedIncident.correctiveActionEvidence && <div className="text-[11px] text-neutral-300">Bukti: {selectedIncident.correctiveActionEvidence}</div>}
+                    {selectedIncident.correctiveActionEffectivenessNotes && <div className="text-[11px] text-neutral-300">Efektivitas: {selectedIncident.correctiveActionEffectivenessNotes}</div>}
                   </div>
                 )}
 
