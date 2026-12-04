@@ -213,6 +213,8 @@ export interface PICA {
   sourceRefCode: string;
   findingDescription: string;
   correctiveAction: string;
+  /** Specific method used to resolve a Hazard-origin finding; required before HSE submission. */
+  closureMethod?: string;
   preventiveAction: string;
   picDepartment: string;
   picName: string;
