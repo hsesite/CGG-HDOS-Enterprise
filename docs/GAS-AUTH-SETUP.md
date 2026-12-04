@@ -25,7 +25,7 @@ Versi GAS yang diperbarui menyimpan hash SHA-256 bersalt untuk password akun bar
 4. Pada Apps Script, buka **Project Settings → Script Properties**, lalu buat `GOOGLE_CLIENT_ID` dengan nilai Client ID yang sama.
    Tambahkan juga `HDOS_SPREADSHEET_ID` berisi ID Spreadsheet untuk environment tersebut. ID Spreadsheet tidak disimpan di repository. Pendaftaran kontraktor/Subkon menerima semua domain email yang valid dan terverifikasi Google. Untuk pilihan perusahaan `CGG`, email wajib memakai domain yang secara eksplisit dikonfigurasi pada `CGG_EMAIL_DOMAINS` atau alamat persis pada `CGG_ALLOWED_EMAILS`. Jika properti domain tidak diisi, tidak ada domain yang diizinkan dan hanya email yang masuk allowlist persis yang dapat mendaftar. Identitas perusahaan tetap ditentukan dari pilihan perusahaan aktif di master, bukan dari domain email.
 5. Deploy ulang Apps Script sebagai Web App dengan akses sesuai kebijakan perusahaan, lalu pastikan URL deployment sama dengan `VITE_GAS_URL`.
-6. Buat backup spreadsheet. Jalankan fungsi `setup()` satu kali untuk menambahkan kolom user yang diperlukan. Fungsi ini tidak membuat akun administrator demo.
+6. Setelah semua Script Properties wajib tersedia dan akses Google Drive telah diotorisasi, jalankan fungsi `prepareBackendAfterVerifiedBackup()` satu kali dari editor Apps Script. Fungsi ini membuat dan memverifikasi salinan penuh sebelum migrasi, menjalankan rekonsiliasi schema non-destruktif, memasang trigger backup harian pukul 02:00 sesuai timezone project, membuat backup pascamigrasi, lalu menghasilkan diagnosis readiness. Fungsi tidak menghapus data operasional dan tidak mengatur domain pendaftaran CGG. Jika proses gagal, hentikan dan periksa Execution Log sebelum mencoba ulang.
 7. Jika ingin membersihkan data operasional di Spreadsheet, set Script Property `CONFIRM_CLEAN_START` ke `DELETE_HDOS_OPERATIONAL_DATA`, lalu jalankan fungsi `clearOperationalDataForCleanStart()` secara manual. Fungsi ini mempertahankan sheet `users` dan `audit_logs`; jangan jalankan sebelum backup.
 8. Setelah selesai, hapus Script Property konfirmasi jika belum otomatis terhapus, lalu verifikasi semua sheet dan akun.
 9. Identifikasi akun administrator melalui email yang kepemilikannya telah diverifikasi secara terpisah oleh perusahaan. Pastikan hanya akun yang secara resmi ditunjuk memiliki role persis `Admin CGG` dan status `ACTIVE`. Jangan menaikkan akun KTT/SPV/Foreman menjadi `Admin CGG` hanya untuk mengatasi kendala akses. Perubahan role administrator harus mendapat persetujuan dan dicatat; jangan mengubah password/hash atau `googleSub` secara manual. Setelah perubahan, logout dan login kembali agar sesi diperbarui. Jangan membagikan akses edit sheet kepada seluruh karyawan.
@@ -49,12 +49,12 @@ Fungsi ini bersifat **read-only**. Ia tidak membuat sheet, mengubah header, memb
 Tindak lanjut berdasarkan hasil:
 - `spreadsheetConfigured=false`: administrator mengisi `HDOS_SPREADSHEET_ID`.
 - `spreadsheetAccessible=false`: periksa ID dan izin akses akun pemilik/eksekutor Apps Script.
-- `missingSheets` atau `invalidSchemaSheets` tidak kosong: buat backup terlebih dahulu, lalu tinjau dan jalankan `setup()` secara manual.
+- `missingSheets` atau `invalidSchemaSheets` tidak kosong: setelah Script Properties dan izin Drive siap, gunakan `prepareBackendAfterVerifiedBackup()` agar backup penuh diverifikasi sebelum `setup()` merekonsiliasi schema.
 - `googleOAuthConfigured=false`: isi `GOOGLE_CLIENT_ID` dengan Client ID Web yang sama dengan frontend.
 - `cggRegistrationPolicyConfigured=false`: isi `CGG_EMAIL_DOMAINS` atau `CGG_ALLOWED_EMAILS` sesuai domain/alamat resmi yang telah diverifikasi.
 - `backupFolderAccessible=false`: periksa `HDOS_BACKUP_FOLDER_ID` dan akses Drive.
-- `dailyBackupTriggerInstalled=false`: pasang trigger harian untuk fungsi `createDatabaseBackup` melalui Apps Script.
-- `recentSuccessfulBackup=false`: jalankan dan verifikasi backup yang berhasil; readiness memerlukan backup sukses dalam 30 jam terakhir.
+- `dailyBackupTriggerInstalled=false`: jalankan `installDailyDatabaseBackupTrigger()` setelah otorisasi Apps Script, atau gunakan workflow `prepareBackendAfterVerifiedBackup()`.
+- `recentSuccessfulBackup=false`: jalankan backup terverifikasi setelah schema siap; workflow persiapan membuat backup pascamigrasi dan readiness memerlukan backup sukses dalam 30 jam terakhir.
 
 Setelah tindakan administrator selesai, jalankan diagnosis kembali. Kemudian deploy GAS sebagai **New version** bila kode berubah dan jalankan Live GAS UAT. Jangan menjalankan `setup()` sebelum backup, dan jangan menggunakan fungsi clean-start untuk memperbaiki schema produksi.
 
