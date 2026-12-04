@@ -1030,8 +1030,8 @@ export class HDOSSyncEngine {
           { item: { ...item } }
         );
 
-        let cloudMutationCommitted = false;
         const completedEvidencePhotoIds: string[] = [];
+        let cloudMutationCommitted = false;
         try {
           if (
             item.action === 'CREATE'
