@@ -1376,15 +1376,22 @@ export class HDOSCentralStore {
           changedItem.verifiedAt = new Date().toISOString();
         }
       } else if (oldItems.length === 0) {
-        const assignedActionPICId = String(current.correctiveActionPICUserId || '').trim();
-        const isAssignedActionPIC = Boolean(assignedActionPICId && actorId === assignedActionPICId && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
-        if (isAssignedActionPIC) {
-          if (Object.keys(updates).some(key => !['correctiveActionStatus', 'correctiveActionEvidence'].includes(key))) throw new Error('PIC hanya dapat memperbarui status dan bukti pelaksanaan.');
-          if (!['IN_PROGRESS', 'COMPLETED'].includes(String(updates.correctiveActionStatus || ''))) throw new Error('Status PIC tidak valid.');
-          if (updates.correctiveActionStatus === 'COMPLETED' && !String(updates.correctiveActionEvidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi.');
+        const updateKeys = Object.keys(updates);
+        if (isAdminCGG && !String(current.correctiveActionPICUserId || '').trim() && updateKeys.length > 0 && updateKeys.every(key => ['correctiveActionPIC', 'correctiveActionPICEmail'].includes(key))) {
+          const legacyPICName = String(updates.correctiveActionPIC || '').trim();
+          const legacyPICEmail = String(updates.correctiveActionPICEmail || '').trim().toLowerCase();
+          if (!legacyPICName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyPICEmail)) throw new Error('Admin CGG harus mengisi nama dan email akun PIC legacy yang valid.');
         } else {
-          if (!isHseVerifier || isInvestigatorConflict || Object.keys(updates).some(key => key !== 'correctiveActionEffectivenessNotes')) throw new Error('HSE independen diperlukan untuk verifikasi efektivitas.');
-          if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Verifikasi efektivitas memerlukan status COMPLETED, bukti, dan catatan.');
+          const assignedActionPICId = String(current.correctiveActionPICUserId || '').trim();
+          const isAssignedActionPIC = Boolean(assignedActionPICId && actorId === assignedActionPICId && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
+          if (isAssignedActionPIC) {
+            if (Object.keys(updates).some(key => !['correctiveActionStatus', 'correctiveActionEvidence'].includes(key))) throw new Error('PIC hanya dapat memperbarui status dan bukti pelaksanaan.');
+            if (!['IN_PROGRESS', 'COMPLETED'].includes(String(updates.correctiveActionStatus || ''))) throw new Error('Status PIC tidak valid.');
+            if (updates.correctiveActionStatus === 'COMPLETED' && !String(updates.correctiveActionEvidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi.');
+          } else {
+            if (!isHseVerifier || isInvestigatorConflict || Object.keys(updates).some(key => key !== 'correctiveActionEffectivenessNotes')) throw new Error('HSE independen diperlukan untuk verifikasi efektivitas.');
+            if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Verifikasi efektivitas memerlukan status COMPLETED, bukti, dan catatan.');
+          }
         }
       } else throw new Error('Perubahan item tindakan koreksi tidak valid.');
     } else {
