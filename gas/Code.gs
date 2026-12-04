@@ -1628,7 +1628,7 @@ function handleRoute_(
 
       if (isCompanyAdmin_(user) && !isAdmin) return error_(403, 'Admin Perusahaan tidak dapat mengubah hasil investigasi atau keputusan insiden.');
       if (nextIncidentStatus === 'INVESTIGATING' && oldIncidentStatus === 'INVESTIGATING') {
-        const allowedInvestigationFields = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'correctiveActionPIC', 'correctiveActionPICEmail', 'correctiveActionTargetDate', 'timeline'];
+        const allowedInvestigationFields = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'correctiveActionItems', 'correctiveActionPIC', 'correctiveActionPICEmail', 'correctiveActionTargetDate', 'timeline'];
         if (!isAdmin && !isInvestigator) return error_(403, 'Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
         if (changedIncidentKeys.some(function(key) { return allowedInvestigationFields.indexOf(key) === -1 && ['investigatorUserIds', 'investigatorEmails'].indexOf(key) === -1; })) return error_(403, 'Perubahan field investigasi tidak diizinkan.');
         const investigatorId = String(user.id || '').trim();
@@ -1642,22 +1642,54 @@ function handleRoute_(
         requestedPayload.investigatorEmails = investigatorEmails;
       } else if (nextIncidentStatus === 'REVIEWED_KTT' && oldIncidentStatus === 'REVIEWED_KTT') {
         const isHseVerifier = isVerified && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; });
-        const assignedActionEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
-        const actorEmail = String(user.email || '').trim().toLowerCase();
-        const assignedActionUserId = String(existingRecord.correctiveActionPICUserId || '').trim();
-        const isAssignedActionPIC = Boolean(assignedActionUserId && assignedActionUserId === String(user.id || '').trim() && assignedActionEmail && assignedActionEmail === actorEmail);
-        if (changedIncidentKeys.length && isAssignedActionPIC && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence'].indexOf(key) >= 0; })) {
-          const actionStatus = String(requestedPayload.correctiveActionStatus || '');
-          if (['IN_PROGRESS', 'COMPLETED'].indexOf(actionStatus) < 0) return error_(400, 'PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
-          if (actionStatus === 'COMPLETED' && !String(requestedPayload.correctiveActionEvidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
-        } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return key === 'correctiveActionEffectivenessNotes'; })) {
-          if (!isHseVerifier) return error_(403, 'Verifikasi efektivitas tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
-          if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
-          if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(requestedPayload.correctiveActionEffectivenessNotes || '').trim()) return error_(400, 'Verifikasi efektivitas memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
-          requestedPayload.correctiveActionVerifiedBy = String(user.displayName || user.email || 'HSE');
-          requestedPayload.correctiveActionVerifiedByUserId = String(user.id || '').trim();
-          requestedPayload.correctiveActionVerifiedByEmail = String(user.email || '').trim().toLowerCase();
-          requestedPayload.correctiveActionVerifiedAt = new Date().toISOString();
+        const oldItems = Array.isArray(existingRecord.correctiveActionItems) ? existingRecord.correctiveActionItems : [];
+        const nextItems = Array.isArray(requestedPayload.correctiveActionItems) ? requestedPayload.correctiveActionItems : [];
+        if (changedIncidentKeys.length === 1 && changedIncidentKeys[0] === 'correctiveActionItems') {
+          const oldById = {};
+          oldItems.forEach(function(item) { oldById[String(item.id || '')] = item; });
+          const changedItems = nextItems.filter(function(item) { return JSON.stringify(item) !== JSON.stringify(oldById[String(item.id || '')]); });
+          if (changedItems.length !== 1 || nextItems.length !== oldItems.length) return error_(400, 'Satu pembaruan hanya boleh mengubah satu item tindakan koreksi.');
+          const changedItem = changedItems[0];
+          const oldItem = oldById[String(changedItem.id || '')];
+          if (!oldItem) return error_(403, 'Item tindakan koreksi tidak dikenal.');
+          const actorId = String(user.id || '').trim();
+          const actorEmail = String(user.email || '').trim().toLowerCase();
+          const isAssignedPIC = Boolean(String(oldItem.picUserId || '').trim() && String(oldItem.picUserId).trim() === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
+          const immutableKeys = ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate'];
+          if (immutableKeys.some(function(key) { return String(changedItem[key] || '') !== String(oldItem[key] || ''); })) return error_(403, 'Identitas dan penugasan item tindakan tidak dapat diubah setelah review.');
+          if (isAssignedPIC) {
+            if (Object.keys(changedItem).some(function(key) { return ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate', 'status', 'evidence', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'].indexOf(key) < 0; })) return error_(403, 'Field item tindakan tidak diizinkan.');
+            if (String(changedItem.status || '') !== 'IN_PROGRESS' && String(changedItem.status || '') !== 'COMPLETED') return error_(400, 'PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
+            if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
+            if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) return error_(403, 'PIC tidak dapat mengubah verifikasi efektivitas.');
+          } else {
+            if (!isHseVerifier) return error_(403, 'Verifikasi efektivitas tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
+            if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
+            if (String(oldItem.status || '') !== 'COMPLETED' || !String(oldItem.evidence || '').trim() || !String(changedItem.effectivenessNotes || '').trim()) return error_(400, 'Verifikasi item memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
+            if (String(changedItem.status || '') !== String(oldItem.status || '') || String(changedItem.evidence || '') !== String(oldItem.evidence || '')) return error_(403, 'HSE hanya dapat mencatat verifikasi efektivitas item.');
+            changedItem.verifiedBy = String(user.displayName || user.email || 'HSE');
+            changedItem.verifiedByUserId = actorId;
+            changedItem.verifiedByEmail = actorEmail;
+            changedItem.verifiedAt = new Date().toISOString();
+          }
+          requestedPayload.correctiveActionItems = nextItems;
+        } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence', 'correctiveActionEffectivenessNotes'].indexOf(key) >= 0; }) && oldItems.length === 0) {
+          const assignedActionEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
+          const actorEmail = String(user.email || '').trim().toLowerCase();
+          const assignedActionUserId = String(existingRecord.correctiveActionPICUserId || '').trim();
+          const isAssignedActionPIC = Boolean(assignedActionUserId && assignedActionUserId === String(user.id || '').trim() && assignedActionEmail && assignedActionEmail === actorEmail);
+          if (isAssignedActionPIC) {
+            const actionStatus = String(requestedPayload.correctiveActionStatus || '');
+            if (['IN_PROGRESS', 'COMPLETED'].indexOf(actionStatus) < 0) return error_(400, 'PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
+            if (actionStatus === 'COMPLETED' && !String(requestedPayload.correctiveActionEvidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
+          } else {
+            if (!isHseVerifier || incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Verifikasi efektivitas hanya dapat dilakukan HSE independen.');
+            if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(requestedPayload.correctiveActionEffectivenessNotes || '').trim()) return error_(400, 'Verifikasi efektivitas memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
+            requestedPayload.correctiveActionVerifiedBy = String(user.displayName || user.email || 'HSE');
+            requestedPayload.correctiveActionVerifiedByUserId = String(user.id || '').trim();
+            requestedPayload.correctiveActionVerifiedByEmail = String(user.email || '').trim().toLowerCase();
+            requestedPayload.correctiveActionVerifiedAt = new Date().toISOString();
+          }
         } else {
           if (!isAdmin && !isReviewer) return error_(403, 'Catatan review hanya dapat diperbarui KTT/SPT/SPV terverifikasi.');
           if (changedIncidentKeys.some(function(key) { return ['reviewNotes'].indexOf(key) === -1; })) return error_(403, 'Reviewer hanya dapat memperbarui catatan review.');
@@ -1672,20 +1704,41 @@ function handleRoute_(
         if (whys.filter(function(item) { return String(item || '').trim(); }).length < 5 || !rootCause || !actions.some(function(item) { return String(item || '').trim(); })) {
           return error_(400, 'Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
         }
-        const actionPIC = String(existingRecord.correctiveActionPIC || '').trim();
-        const actionPICEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
-        const actionTargetDate = String(existingRecord.correctiveActionTargetDate || '').trim();
-        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || isNaN(new Date(actionTargetDate + 'T00:00:00Z').getTime())) {
-          return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
+        const actionItems = Array.isArray(existingRecord.correctiveActionItems) ? existingRecord.correctiveActionItems : [];
+        if (actionItems.length) {
+          const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
+          if (!incidentCompanyCode) return error_(403, 'Perusahaan pemilik insiden tidak dapat diverifikasi.');
+          const assignedItems = [];
+          const seenIds = {};
+          for (var itemIndex = 0; itemIndex < actionItems.length; itemIndex++) {
+            const item = actionItems[itemIndex] || {};
+            const itemId = String(item.id || '').trim();
+            const description = String(item.description || '').trim();
+            const picEmail = String(item.picEmail || '').trim().toLowerCase();
+            const targetDate = String(item.targetDate || '').trim();
+            if (!itemId || seenIds[itemId] || !description || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(picEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || isNaN(new Date(targetDate + 'T00:00:00Z').getTime())) return error_(400, 'Setiap item tindakan wajib memiliki uraian, PIC, email, dan target tanggal yang valid.');
+            seenIds[itemId] = true;
+            const picAccount = findUserByEmail_(picEmail);
+            if (!picAccount || picAccount.status !== 'ACTIVE') return error_(400, 'Akun PIC untuk item tindakan tidak ditemukan atau tidak aktif: ' + picEmail);
+            if (String(picAccount.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'Setiap PIC tindakan harus berasal dari perusahaan pemilik insiden.');
+            const picUserId = String(picAccount.id || '').trim();
+            if (!picUserId) return error_(409, 'Identitas akun PIC tidak lengkap: ' + picEmail);
+            assignedItems.push(Object.assign({}, item, { pic: String(picAccount.displayName || item.pic).trim(), picEmail: String(picAccount.email || picEmail).trim().toLowerCase(), picUserId: picUserId, status: 'OPEN' }));
+          }
+          requestedPayload.correctiveActionItems = assignedItems;
+        } else {
+          const actionPIC = String(existingRecord.correctiveActionPIC || '').trim();
+          const actionPICEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
+          const actionTargetDate = String(existingRecord.correctiveActionTargetDate || '').trim();
+          if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || isNaN(new Date(actionTargetDate + 'T00:00:00Z').getTime())) return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
+          const assignedActionUser = findUserByEmail_(actionPICEmail);
+          if (!assignedActionUser || assignedActionUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tindakan koreksi tidak ditemukan atau tidak aktif.');
+          if (!existingRecord.companyCode || String(assignedActionUser.companyCode || '').trim().toUpperCase() !== String(existingRecord.companyCode).trim().toUpperCase()) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
+          requestedPayload.correctiveActionPIC = String(assignedActionUser.displayName || actionPIC).trim();
+          requestedPayload.correctiveActionPICEmail = String(assignedActionUser.email || actionPICEmail).trim().toLowerCase();
+          requestedPayload.correctiveActionPICUserId = String(assignedActionUser.id || '').trim();
+          if (!requestedPayload.correctiveActionPICUserId) return error_(409, 'Identitas akun PIC tidak lengkap; PIC tidak dapat ditetapkan.');
         }
-        const assignedActionUser = findUserByEmail_(actionPICEmail);
-        if (!assignedActionUser || assignedActionUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tindakan koreksi tidak ditemukan atau tidak aktif.');
-        const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
-        if (!incidentCompanyCode || String(assignedActionUser.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
-        requestedPayload.correctiveActionPIC = String(assignedActionUser.displayName || actionPIC).trim();
-        requestedPayload.correctiveActionPICEmail = String(assignedActionUser.email || actionPICEmail).trim().toLowerCase();
-        requestedPayload.correctiveActionPICUserId = String(assignedActionUser.id || '').trim();
-        if (!requestedPayload.correctiveActionPICUserId) return error_(409, 'Identitas akun PIC tidak lengkap; PIC tidak dapat ditetapkan.');
         if (!isAdmin) {
           const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds : [];
           const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails : [];
@@ -1705,7 +1758,13 @@ function handleRoute_(
         if (!isAdmin && !isKTT) return error_(403, 'Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
         if (oldIncidentStatus !== 'REVIEWED_KTT') return error_(409, 'Insiden harus direview terlebih dahulu sebelum ditutup.');
         if (changedIncidentKeys.some(function(key) { return key !== 'status'; })) return error_(403, 'Penutupan insiden hanya dapat mengubah status; metadata review tidak boleh diubah.');
-        if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(existingRecord.correctiveActionEffectivenessNotes || '').trim() || !existingRecord.correctiveActionVerifiedByUserId || !existingRecord.correctiveActionVerifiedAt) {
+        const closureItems = Array.isArray(existingRecord.correctiveActionItems) ? existingRecord.correctiveActionItems : [];
+        if (closureItems.length) {
+          const allItemsVerified = closureItems.every(function(item) {
+            return String(item.status || '') === 'COMPLETED' && String(item.evidence || '').trim() && String(item.effectivenessNotes || '').trim() && String(item.verifiedByUserId || '').trim() && String(item.verifiedAt || '').trim();
+          });
+          if (!allItemsVerified) return error_(409, 'Insiden belum dapat ditutup: seluruh item tindakan koreksi harus selesai, memiliki bukti, dan diverifikasi efektivitasnya oleh HSE.');
+        } else if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(existingRecord.correctiveActionEffectivenessNotes || '').trim() || !existingRecord.correctiveActionVerifiedByUserId || !existingRecord.correctiveActionVerifiedAt) {
           return error_(409, 'Insiden belum dapat ditutup: tindakan koreksi harus selesai, bukti pelaksanaan tersedia, dan efektivitas telah diverifikasi HSE.');
         }
         if (!isAdmin) {
@@ -1793,7 +1852,8 @@ function handleRoute_(
       String(scopedPayload.status || '') !== String(existingRecord.status || '') ||
       String(scopedPayload.correctiveActionStatus || '') !== String(existingRecord.correctiveActionStatus || '') ||
       String(scopedPayload.correctiveActionEvidence || '') !== String(existingRecord.correctiveActionEvidence || '') ||
-      String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || '')
+      String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || ''),
+      JSON.stringify(scopedPayload.correctiveActionItems || []) !== JSON.stringify(existingRecord.correctiveActionItems || [])
     )) {
       auditDetails = {
         statusFrom: existingRecord.status || '',
@@ -1819,7 +1879,8 @@ function handleRoute_(
         correctiveActionVerifiedBy: scopedPayload.correctiveActionVerifiedBy || null,
         correctiveActionVerifiedByUserId: scopedPayload.correctiveActionVerifiedByUserId || null,
         correctiveActionVerifiedByEmail: scopedPayload.correctiveActionVerifiedByEmail || null,
-        correctiveActionVerifiedAt: scopedPayload.correctiveActionVerifiedAt || null
+        correctiveActionVerifiedAt: scopedPayload.correctiveActionVerifiedAt || null,
+        correctiveActionItems: scopedPayload.correctiveActionItems || null
       };
     }
     if (entity === 'picas') {
