@@ -157,6 +157,8 @@ export interface Incident {
   fiveWhyAnalysis: string[];
   rootCause: string;
   correctiveActions: string[];
+  /** Server-owned workflow discriminator; new records use per-item controls, legacy records retain package compatibility. */
+  correctiveActionWorkflowVersion?: 'PER_ITEM_V1' | 'LEGACY_PACKAGE';
   /** Independently assigned, tracked, evidenced, and verified incident actions. */
   correctiveActionItems?: IncidentCorrectiveActionItem[];
   /** Accountable owner and deadline for the incident corrective-action package. */
