@@ -39,6 +39,26 @@ jobs:
             exit 1
           fi
 
+      - name: Diagnose UAT secret availability (never prints credentials)
+        env:
+          HDOS_UAT_ACCOUNTS_JSON: ${{ secrets.HDOS_UAT_ACCOUNTS_JSON }}
+        run: |
+          node <<'NODE'
+          const raw = process.env.HDOS_UAT_ACCOUNTS_JSON || '';
+          console.log('HDOS_UAT_ACCOUNTS_JSON present:', raw.length > 0);
+          console.log('HDOS_UAT_ACCOUNTS_JSON length:', raw.length);
+          if (!raw.trim()) {
+            console.log('UAT account entries: unavailable (secret empty or not exposed to this workflow)');
+            process.exit(0);
+          }
+          try {
+            const parsed = JSON.parse(raw);
+            console.log('UAT account entries:', Array.isArray(parsed) ? parsed.length : 'invalid (expected JSON array)');
+          } catch {
+            console.log('UAT account entries: invalid JSON');
+          }
+          NODE
+
       - name: Run non-destructive Live UAT
         env:
           HDOS_GAS_URL: ${{ inputs.gas_url || secrets.VITE_GAS_URL }}
