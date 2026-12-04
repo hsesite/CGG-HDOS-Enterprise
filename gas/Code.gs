@@ -1652,6 +1652,8 @@ function handleRoute_(
           const changedItem = changedItems[0];
           const oldItem = oldById[String(changedItem.id || '')];
           if (!oldItem) return error_(403, 'Item tindakan koreksi tidak dikenal.');
+          // Restore the server-owned account ID when the optimistic local snapshot predates review assignment.
+          if (!String(changedItem.picUserId || '').trim()) changedItem.picUserId = String(oldItem.picUserId || '').trim();
           const actorId = String(user.id || '').trim();
           const actorEmail = String(user.email || '').trim().toLowerCase();
           const isAssignedPIC = Boolean(String(oldItem.picUserId || '').trim() && String(oldItem.picUserId).trim() === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
