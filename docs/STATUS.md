@@ -2,6 +2,22 @@
 
 Dokumen ini memisahkan **implementasi yang terlihat di kode** dari **perilaku yang sudah diuji**. Checklist yang belum diuji tidak boleh dianggap lulus. Tidak ada persentase kesiapan produksi yang diberikan karena belum tersedia rangkaian uji operasional lengkap.
 
+## Gerbang kesiapan produksi — pembaruan 4 Desember 2026
+
+**Status: belum siap produksi.** Frontend berhasil divalidasi dan dipublikasikan melalui GitHub Pages, tetapi backend GAS aktif belum mencerminkan versi source terbaru dan pemeriksaan readiness terakhir masih `not_ready`.
+
+- [x] Source backend terbaru berada di `gas/Code.gs` pada branch `main`; mencakup email global, closure method PICA dari Hazard, diagnosis backend, backup-first, rekonsiliasi schema non-destruktif, dan trigger backup.
+- [x] Workflow validasi HDOS untuk commit `46e5b31bae36de0328a20dcd02724f118307257b` berhasil: typecheck, authorization tests, dan production build.
+- [x] Workflow deploy GitHub Pages untuk commit tersebut berhasil sampai job deploy.
+- [x] Panduan GAS dan UAT diperbarui untuk email global, role awal Employee, verifikasi role, dan isolasi tenant.
+- [ ] Pasang source GAS terbaru pada project Apps Script yang benar dan deploy sebagai versi Web App baru.
+- [ ] Set Script Properties yang diwajibkan, otorisasi Drive, lalu jalankan `prepareBackendAfterVerifiedBackup()` satu kali dan periksa Execution Log.
+- [ ] Pastikan readiness `ready`: seluruh sheet dan header valid, folder Drive dapat diakses, trigger harian terpasang, serta backup sukses terbaru tercatat.
+- [ ] UAT dengan akun uji terisolasi untuk login, seluruh role, lintas tenant, foto/Drive, PICA, Hazard, Incident, Repository, Contractor Passport, dan sinkronisasi offline.
+- [ ] Lakukan restore drill dari backup terverifikasi, tutup seluruh temuan kritis, dan dapatkan persetujuan go-live pemilik proses.
+
+**Batas verifikasi:** GitHub Pages sukses tidak memperbarui deployment Google Apps Script. Tidak ada bukti bahwa fungsi migrasi/backup sudah dijalankan pada Spreadsheet produksi; jangan jalankan UAT yang menulis data operasional sebelum backup terverifikasi dan backend readiness lulus.
+
 ## Arsitektur runtime
 
 - [x] Frontend React/TypeScript/Vite.
@@ -173,9 +189,11 @@ Dokumen ini memisahkan **implementasi yang terlihat di kode** dari **perilaku ya
 ### Hardening akses dan onboarding (9 November 2026)
 - [x] Frontend module access diarahkan ke satu policy bersama agar navigasi dan kontrol akses modul tidak berbeda aturan.
 - [x] Kontrol persetujuan PICA di frontend mensyaratkan role server yang telah diverifikasi; Admin CGG tetap memiliki kewenangan administratif.
-- [x] Pendaftaran mandiri dengan pilihan perusahaan CGG dibatasi pada domain korporat yang diizinkan (default `ptcgg.com`) atau alamat persis di `CGG_ALLOWED_EMAILS`; email publik seperti Gmail/Yahoo tidak otomatis memperoleh akun internal CGG.
-- [x] Test regresi GAS diperbarui untuk menguji domain default, domain tambahan, allowlist email persis, dan penolakan email publik untuk CGG.
-- [ ] Perubahan `gas/Code.gs` harus dipasang sebagai versi baru pada deployment Apps Script staging/produksi secara terpisah; commit GitHub tidak memperbarui deployment GAS.
+- [x] Kebijakan onboarding terbaru menerima semua alamat email yang formatnya valid setelah token Google diverifikasi server dan email dinyatakan terverifikasi; tidak ada allowlist domain email.
+- [x] Pendaftar wajib memilih perusahaan aktif; akun baru mendapat role awal `Employee`, status `ACTIVE`, dan `roleVerified=false`. Domain/email tidak pernah memberikan hak Admin.
+- [x] Akses data tetap dibatasi backend berdasarkan perusahaan aktif, relasi Contractor–Subkon, role, dan verifikasi jabatan; akun perusahaan nonaktif/orphan ditolak.
+- [x] Test regresi GAS memverifikasi penerimaan email lintas domain dan kontrol akses perusahaan/role secara terpisah.
+- [ ] Perubahan `gas/Code.gs` terbaru harus dipasang sebagai versi baru pada deployment Apps Script staging/produksi secara terpisah; commit GitHub tidak memperbarui deployment GAS.
 - [ ] Jalankan UAT lintas role dan lintas tenant pada Spreadsheet/Drive staging sebelum go-live.
 
 
