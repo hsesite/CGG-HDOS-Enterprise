@@ -15,6 +15,10 @@ const backendSource = fs.readFileSync(
   path.join(__dirname, '..', 'Code.gs'),
   'utf8'
 );
+const syncSource = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'src', 'core', 'sync.ts'),
+  'utf8'
+);
 
 test('local mutation policy mirrors backend Employee, verification, and read-only controller restrictions', () => {
   const start = storeSource.indexOf('private assertMutationAllowed(');
@@ -234,4 +238,17 @@ test('UI hides HSE verification from investigators and disables closure until al
   assert.match(incidentUiSource, /canCloseSelectedIncident = Boolean/);
   assert.match(incidentUiSource, /\{canCloseSelectedIncident && \(/);
   assert.match(incidentUiSource, /isValidCalendarDate\(String\(item\.targetDate/);
+});
+
+
+test('corrective-action photo evidence is tenant-validated and uploaded through the offline sync queue', () => {
+  assert.match(incidentUiSource, /saveOfflineOperationalPhoto\(selectedFile\)/);
+  assert.match(incidentUiSource, /type="file" accept="image\/jpeg,image\/png,image\/webp"/);
+  assert.match(syncSource, /localEvidencePhotoId/);
+  assert.match(syncSource, /uploadOfflineOperationalPhoto\(localPhoto\)/);
+  assert.match(syncSource, /localEvidencePhotoId: _localEvidencePhotoId/);
+  assert.match(syncSource, /completedEvidencePhotoIds/);
+  assert.match(backendSource, /HDOS_PHOTO_FOLDER_/);
+  assert.match(backendSource, /Foto bukti tindakan tidak valid atau bukan milik folder perusahaan insiden/);
+  assert.doesNotMatch(backendSource, /localEvidencePhotoId/);
 });
