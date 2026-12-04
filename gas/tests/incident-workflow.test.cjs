@@ -248,6 +248,7 @@ test('corrective-action photo evidence is tenant-validated and uploaded through 
   assert.match(syncSource, /uploadOfflineOperationalPhoto\(localPhoto\)/);
   assert.match(syncSource, /localEvidencePhotoId: _localEvidencePhotoId/);
   assert.match(syncSource, /completedEvidencePhotoIds/);
+  assert.match(syncSource, /filter\(action => Boolean\(action\.evidencePhotoFileId && action\.evidencePhotoUrl\)\)/);
   assert.match(backendSource, /HDOS_PHOTO_FOLDER_/);
   assert.match(backendSource, /Foto bukti tindakan tidak valid atau bukan milik folder perusahaan insiden/);
   assert.doesNotMatch(backendSource, /localEvidencePhotoId/);
