@@ -1729,6 +1729,23 @@ function handleRoute_(
             changedItem.verifiedAt = new Date().toISOString();
           }
           requestedPayload.correctiveActionItems = nextItems;
+        } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionPIC', 'correctiveActionPICEmail'].indexOf(key) >= 0; }) && oldItems.length === 0 && isAdmin && !String(existingRecord.correctiveActionPICUserId || '').trim()) {
+          const legacyPICName = String(requestedPayload.correctiveActionPIC || '').trim();
+          const legacyPICEmail = String(requestedPayload.correctiveActionPICEmail || '').trim().toLowerCase();
+          if (!legacyPICName || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(legacyPICEmail)) return error_(400, 'Admin CGG harus mengisi nama dan email akun PIC legacy yang valid.');
+          const legacyPICAccount = findUserByEmail_(legacyPICEmail);
+          if (!legacyPICAccount || legacyPICAccount.status !== 'ACTIVE') return error_(400, 'Akun PIC legacy tidak ditemukan atau tidak aktif.');
+          const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
+          if (!incidentCompanyCode || String(legacyPICAccount.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'Akun PIC legacy harus berasal dari perusahaan pemilik insiden.');
+          const legacyPICUserId = String(legacyPICAccount.id || '').trim();
+          if (!legacyPICUserId) return error_(409, 'Identitas akun PIC legacy tidak lengkap.');
+          requestedPayload.correctiveActionPIC = String(legacyPICAccount.displayName || legacyPICName).trim();
+          requestedPayload.correctiveActionPICEmail = String(legacyPICAccount.email || legacyPICEmail).trim().toLowerCase();
+          requestedPayload.correctiveActionPICUserId = legacyPICUserId;
+          requestedPayload.correctiveActionPICReconciledBy = String(user.displayName || user.email || 'Admin CGG');
+          requestedPayload.correctiveActionPICReconciledByUserId = String(user.id || '').trim();
+          requestedPayload.correctiveActionPICReconciledByEmail = String(user.email || '').trim().toLowerCase();
+          requestedPayload.correctiveActionPICReconciledAt = new Date().toISOString();
         } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence', 'correctiveActionEffectivenessNotes'].indexOf(key) >= 0; }) && oldItems.length === 0) {
           const assignedActionEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
           const actorEmail = String(user.email || '').trim().toLowerCase();
@@ -1914,7 +1931,8 @@ function handleRoute_(
       String(scopedPayload.correctiveActionStatus || '') !== String(existingRecord.correctiveActionStatus || '') ||
       String(scopedPayload.correctiveActionEvidence || '') !== String(existingRecord.correctiveActionEvidence || '') ||
       String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || '') ||
-      JSON.stringify(scopedPayload.correctiveActionItems || []) !== JSON.stringify(existingRecord.correctiveActionItems || [])
+      JSON.stringify(scopedPayload.correctiveActionItems || []) !== JSON.stringify(existingRecord.correctiveActionItems || []) ||
+      String(scopedPayload.correctiveActionPICUserId || '') !== String(existingRecord.correctiveActionPICUserId || '')
     )) {
       auditDetails = {
         statusFrom: existingRecord.status || '',
@@ -1934,6 +1952,10 @@ function handleRoute_(
         correctiveActionPIC: scopedPayload.correctiveActionPIC || null,
         correctiveActionPICEmail: scopedPayload.correctiveActionPICEmail || null,
         correctiveActionPICUserId: scopedPayload.correctiveActionPICUserId || null,
+        correctiveActionPICReconciledBy: scopedPayload.correctiveActionPICReconciledBy || null,
+        correctiveActionPICReconciledByUserId: scopedPayload.correctiveActionPICReconciledByUserId || null,
+        correctiveActionPICReconciledByEmail: scopedPayload.correctiveActionPICReconciledByEmail || null,
+        correctiveActionPICReconciledAt: scopedPayload.correctiveActionPICReconciledAt || null,
         correctiveActionTargetDate: scopedPayload.correctiveActionTargetDate || null,
         correctiveActionEvidence: scopedPayload.correctiveActionEvidence || null,
         correctiveActionEffectivenessNotes: scopedPayload.correctiveActionEffectivenessNotes || null,
