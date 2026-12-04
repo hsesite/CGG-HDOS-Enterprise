@@ -1304,6 +1304,7 @@ export class HDOSCentralStore {
         throw new Error('Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
       }
       const actionItems = updates.correctiveActionItems || current.correctiveActionItems || [];
+      if (current.correctiveActionWorkflowVersion === 'PER_ITEM_V1' && actionItems.length === 0) throw new Error('Insiden baru wajib memiliki minimal satu item tindakan koreksi dengan PIC dan target masing-masing.');
       if (actionItems.length) {
         if (actionItems.length > 100 || actions.length !== actionItems.length || actionItems.some((item, index) => String(actions[index] || '').trim() !== String(item.description || '').trim())) throw new Error('Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya (maksimal 100 item).');
         const ids = new Set<string>();
