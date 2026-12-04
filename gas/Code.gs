@@ -1729,7 +1729,7 @@ function handleRoute_(
             changedItem.verifiedAt = new Date().toISOString();
           }
           requestedPayload.correctiveActionItems = nextItems;
-        } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionPIC', 'correctiveActionPICEmail'].indexOf(key) >= 0; }) && oldItems.length === 0 && isAdmin && !String(existingRecord.correctiveActionPICUserId || '').trim()) {
+        } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionPIC', 'correctiveActionPICEmail'].indexOf(key) >= 0; }) && oldItems.length === 0 && isAdmin && !String(existingRecord.correctiveActionPICUserId || '').trim() && String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' && !String(existingRecord.correctiveActionVerifiedAt || '').trim()) {
           const legacyPICName = String(requestedPayload.correctiveActionPIC || '').trim();
           const legacyPICEmail = String(requestedPayload.correctiveActionPICEmail || '').trim().toLowerCase();
           if (!legacyPICName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyPICEmail)) return error_(400, 'Admin CGG harus mengisi nama dan email akun PIC legacy yang valid.');
@@ -1752,11 +1752,13 @@ function handleRoute_(
           const assignedActionUserId = String(existingRecord.correctiveActionPICUserId || '').trim();
           const isAssignedActionPIC = Boolean(assignedActionUserId && assignedActionUserId === String(user.id || '').trim() && assignedActionEmail && assignedActionEmail === actorEmail);
           if (isAssignedActionPIC) {
+            if (String(existingRecord.correctiveActionStatus || '') === 'COMPLETED' || String(existingRecord.correctiveActionVerifiedAt || '').trim() || String(existingRecord.correctiveActionVerifiedByUserId || '').trim()) return error_(409, 'Tindakan legacy yang sudah selesai atau diverifikasi tidak dapat diubah kembali oleh PIC.');
             const actionStatus = String(requestedPayload.correctiveActionStatus || '');
             if (['IN_PROGRESS', 'COMPLETED'].indexOf(actionStatus) < 0) return error_(400, 'PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
             if (actionStatus === 'COMPLETED' && !String(requestedPayload.correctiveActionEvidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
           } else {
             if (!isHseVerifier || incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Verifikasi efektivitas hanya dapat dilakukan HSE independen.');
+            if (String(existingRecord.correctiveActionVerifiedAt || '').trim() || String(existingRecord.correctiveActionVerifiedByUserId || '').trim()) return error_(409, 'Tindakan legacy sudah diverifikasi dan tidak dapat diverifikasi ulang.');
             if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(requestedPayload.correctiveActionEffectivenessNotes || '').trim()) return error_(400, 'Verifikasi efektivitas memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
             requestedPayload.correctiveActionVerifiedBy = String(user.displayName || user.email || 'HSE');
             requestedPayload.correctiveActionVerifiedByUserId = String(user.id || '').trim();
