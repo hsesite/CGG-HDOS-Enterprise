@@ -43,13 +43,13 @@ Untuk memeriksa konfigurasi tanpa mengubah data:
 4. Berikan izin Google yang diminta hanya kepada administrator yang berwenang.
 5. Buka **Execution log** dan periksa objek `HDOS BACKEND DIAGNOSTIC`.
 
-Fungsi ini bersifat **read-only**. Ia tidak membuat sheet, mengubah header, membuat backup, memasang trigger, atau mengubah Script Properties. Hasil diagnosis menampilkan nama sheet yang hilang atau skemanya belum sesuai, serta status akses Spreadsheet, OAuth, kebijakan pendaftaran CGG, folder backup, trigger harian, dan backup sukses terbaru. Fungsi tidak menampilkan ID Spreadsheet/Drive, token, atau daftar domain email.
+Fungsi ini bersifat **read-only**. Ia tidak membuat sheet, mengubah header, membuat backup, memasang trigger, atau mengubah Script Properties. Hasil diagnosis menampilkan nama sheet yang hilang atau skemanya belum sesuai, serta status akses Spreadsheet, OAuth, folder backup, trigger harian, dan backup sukses terbaru. Fungsi tidak menampilkan ID Spreadsheet/Drive atau token.
 
 Tindak lanjut berdasarkan hasil:
 - `spreadsheetConfigured=false`: administrator mengisi `HDOS_SPREADSHEET_ID`.
 - `spreadsheetAccessible=false`: periksa ID dan izin akses akun pemilik/eksekutor Apps Script.
 - `missingSheets` atau `invalidSchemaSheets` tidak kosong: setelah Script Properties dan izin Drive siap, gunakan `prepareBackendAfterVerifiedBackup()` agar backup penuh diverifikasi sebelum `setup()` merekonsiliasi schema.
-- `googleOAuthConfigured=false`: isi `GOOGLE_CLIENT_ID` dengan Client ID Web yang sama dengan frontend.
+- `googleOAuthConfigured=false`: isi `GOOGLE_CLIENT_ID` dengan Client ID Web yang sama dengan frontend. Pendaftaran menerima email Google terverifikasi dari domain mana pun; pembatasan akses dilakukan melalui perusahaan, role, dan otorisasi backend, bukan domain email.
 - `backupFolderAccessible=false`: periksa `HDOS_BACKUP_FOLDER_ID` dan akses Drive.
 - `dailyBackupTriggerInstalled=false`: jalankan `installDailyDatabaseBackupTrigger()` setelah otorisasi Apps Script, atau gunakan workflow `prepareBackendAfterVerifiedBackup()`.
 - `recentSuccessfulBackup=false`: jalankan backup terverifikasi setelah schema siap; workflow persiapan membuat backup pascamigrasi dan readiness memerlukan backup sukses dalam 30 jam terakhir.
