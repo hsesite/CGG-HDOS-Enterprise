@@ -1303,17 +1303,32 @@ export class HDOSCentralStore {
       if (whys.filter(item => String(item || '').trim()).length < 5 || !String(rootCause || '').trim() || !actions.some(item => String(item || '').trim())) {
         throw new Error('Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
       }
+      const actionPIC = String(updates.correctiveActionPIC ?? current.correctiveActionPIC ?? '').trim();
+      const actionPICEmail = String(updates.correctiveActionPICEmail ?? current.correctiveActionPICEmail ?? '').trim().toLowerCase();
+      const actionTargetDate = String(updates.correctiveActionTargetDate ?? current.correctiveActionTargetDate ?? '').trim();
+      if (!actionPIC || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(actionPICEmail) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(actionTargetDate)) {
+        throw new Error('Review memerlukan PIC tindakan koreksi, email PIC aktif, dan target penyelesaian yang valid.');
+      }
       if (!isAdminCGG && investigatorIds.length === 0 && investigatorEmails.length === 0) throw new Error('Identitas investigator belum tercatat. Simpan hasil investigasi terlebih dahulu sebelum review.');
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri. Gunakan akun pejabat lain.');
     } else if (updates.status === 'CLOSED') {
       if (!isAdminCGG && !(isVerified && roles.includes('KTT'))) throw new Error('Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
       if (current.status !== 'REVIEWED_KTT') throw new Error('Insiden harus direview terlebih dahulu sebelum ditutup.');
       if (!isAdminCGG && !current.reviewedByUserId) throw new Error('Identitas reviewer belum tercatat. Review harus diverifikasi sebelum insiden ditutup.');
+      if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(current.correctiveActionEffectivenessNotes || '').trim() || !current.correctiveActionVerifiedByUserId || !current.correctiveActionVerifiedAt) {
+        throw new Error('Insiden belum dapat ditutup: tindakan koreksi harus selesai, bukti pelaksanaan tersedia, dan efektivitas telah diverifikasi HSE.');
+      }
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
+    } else if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT') {
+      if (!isVerified || !roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role))) throw new Error('Verifikasi tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
+      if (isInvestigatorConflict) throw new Error('Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
+      const allowedKeys = ['correctiveActionStatus', 'correctiveActionEvidence', 'correctiveActionEffectivenessNotes'];
+      if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('Field yang dikirim tidak diizinkan untuk verifikasi tindakan koreksi.');
+      if (updates.correctiveActionStatus !== 'COMPLETED' || !String(updates.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Status selesai memerlukan bukti pelaksanaan dan catatan verifikasi efektivitas.');
     } else {
       if (!isAdminCGG && !isInvestigator) throw new Error('Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
       if (current.status !== 'INVESTIGATING' || nextStatus !== 'INVESTIGATING') throw new Error('Data investigasi hanya dapat diperbarui selama status Investigating.');
-      const allowedKeys = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'timeline'];
+      const allowedKeys = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'correctiveActionPIC', 'correctiveActionPICEmail', 'correctiveActionTargetDate', 'timeline'];
       if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('Field yang dikirim tidak diizinkan untuk pembaruan investigasi.');
       if (!isAdminCGG && (!actorId || !actorEmail)) throw new Error('Identitas investigator tidak lengkap.');
     }
@@ -1335,6 +1350,12 @@ export class HDOSCentralStore {
       updated.reviewedByUserId = actorId;
       updated.reviewedByEmail = actorEmail;
       updated.reviewedRole = isAdminCGG ? 'Admin CGG' : roles.includes('KTT') ? 'KTT' : roles.includes('SPT') ? 'SPT' : 'SPV';
+    }
+    if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT' && updates.correctiveActionStatus === 'COMPLETED') {
+      updated.correctiveActionVerifiedBy = user?.displayName || user?.email || 'HSE';
+      updated.correctiveActionVerifiedByUserId = actorId;
+      updated.correctiveActionVerifiedByEmail = actorEmail;
+      updated.correctiveActionVerifiedAt = new Date().toISOString();
     }
     if (updates.status === 'CLOSED') {
       updated.closedBy = user?.displayName || user?.email || 'KTT';
