@@ -1031,6 +1031,7 @@ export class HDOSSyncEngine {
         );
 
         let cloudMutationCommitted = false;
+        const completedEvidencePhotoIds: string[] = [];
         try {
           if (
             item.action === 'CREATE'
@@ -1163,7 +1164,6 @@ export class HDOSSyncEngine {
               throw new Error(`ID record tidak ditemukan untuk queue item ${item.id}.`);
             }
             let updatePayload = item.payload;
-            const completedEvidencePhotoIds: string[] = [];
             if (updatePayload && typeof updatePayload === 'object' && !Array.isArray(updatePayload)) {
               const originalPayload = updatePayload as Record<string, unknown>;
               const localPhotoId = typeof originalPayload.localPhotoId === 'string' ? originalPayload.localPhotoId : '';
