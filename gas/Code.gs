@@ -1666,9 +1666,29 @@ function handleRoute_(
           if (immutableKeys.some(function(key) { return String(changedItem[key] || '') !== String(oldItem[key] || ''); })) return error_(403, 'Identitas dan penugasan item tindakan tidak dapat diubah setelah review.');
           if (isAssignedPIC) {
             if (String(oldItem.status || '') === 'COMPLETED' || String(oldItem.verifiedAt || '').trim()) return error_(409, 'Item yang sudah selesai tidak dapat diubah kembali oleh PIC.');
-            if (Object.keys(changedItem).some(function(key) { return ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate', 'status', 'evidence', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'].indexOf(key) < 0; })) return error_(403, 'Field item tindakan tidak diizinkan.');
+            if (Object.keys(changedItem).some(function(key) { return ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate', 'status', 'evidence', 'evidencePhotoUrl', 'evidencePhotoFileId', 'evidencePhotoFileName', 'evidencePhotoMimeType', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'].indexOf(key) < 0; })) return error_(403, 'Field item tindakan tidak diizinkan.');
             if (String(changedItem.status || '') !== 'IN_PROGRESS' && String(changedItem.status || '') !== 'COMPLETED') return error_(400, 'PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
             if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
+            const evidencePhotoFileId = String(changedItem.evidencePhotoFileId || '').trim();
+            const evidencePhotoUrl = String(changedItem.evidencePhotoUrl || '').trim();
+            if (Boolean(evidencePhotoFileId) !== Boolean(evidencePhotoUrl)) return error_(400, 'Referensi foto bukti harus memuat file ID dan URL.');
+            if (evidencePhotoFileId) {
+              try {
+                const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
+                const folderKey = 'HDOS_PHOTO_FOLDER_' + incidentCompanyCode.replace(/[^A-Z0-9_-]/g, '_');
+                const expectedFolderId = PropertiesService.getScriptProperties().getProperty(folderKey);
+                const evidenceFile = DriveApp.getFileById(evidencePhotoFileId);
+                const parents = evidenceFile.getParents();
+                let belongsToIncidentTenant = false;
+                while (parents.hasNext()) if (parents.next().getId() === expectedFolderId) belongsToIncidentTenant = true;
+                const evidenceMimeType = String(evidenceFile.getMimeType() || '').toLowerCase();
+                if (!expectedFolderId || !belongsToIncidentTenant || evidenceFile.getUrl() !== evidencePhotoUrl || ['image/jpeg', 'image/png', 'image/webp'].indexOf(evidenceMimeType) < 0) return error_(403, 'Foto bukti tindakan tidak valid atau bukan milik folder perusahaan insiden.');
+                changedItem.evidencePhotoFileName = String(evidenceFile.getName() || '').slice(0, 150);
+                changedItem.evidencePhotoMimeType = evidenceMimeType;
+              } catch (photoError) {
+                return error_(400, 'Foto bukti tindakan tidak ditemukan atau tidak dapat diverifikasi di Google Drive.');
+              }
+            }
             if (String(oldItem.status || '') === 'IN_PROGRESS' && String(changedItem.status || '') === 'OPEN') return error_(409, 'Status item tidak boleh dikembalikan ke OPEN.');
             if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedBy || '') !== String(oldItem.verifiedBy || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedByEmail || '') !== String(oldItem.verifiedByEmail || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) return error_(403, 'PIC tidak dapat mengubah verifikasi efektivitas.');
           } else {
@@ -1677,7 +1697,7 @@ function handleRoute_(
             if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
             if (String(oldItem.verifiedAt || '').trim()) return error_(409, 'Efektivitas item ini sudah diverifikasi dan tidak dapat diubah.');
             if (String(oldItem.status || '') !== 'COMPLETED' || !String(oldItem.evidence || '').trim() || !String(changedItem.effectivenessNotes || '').trim()) return error_(400, 'Verifikasi item memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
-            if (String(changedItem.status || '') !== String(oldItem.status || '') || String(changedItem.evidence || '') !== String(oldItem.evidence || '')) return error_(403, 'HSE hanya dapat mencatat verifikasi efektivitas item.');
+            if (String(changedItem.status || '') !== String(oldItem.status || '') || String(changedItem.evidence || '') !== String(oldItem.evidence || '') || String(changedItem.evidencePhotoFileId || '') !== String(oldItem.evidencePhotoFileId || '') || String(changedItem.evidencePhotoUrl || '') !== String(oldItem.evidencePhotoUrl || '') || String(changedItem.evidencePhotoFileName || '') !== String(oldItem.evidencePhotoFileName || '') || String(changedItem.evidencePhotoMimeType || '') !== String(oldItem.evidencePhotoMimeType || '')) return error_(403, 'HSE hanya dapat mencatat verifikasi efektivitas item.');
             changedItem.verifiedBy = String(user.displayName || user.email || 'HSE');
             changedItem.verifiedByUserId = actorId;
             changedItem.verifiedByEmail = actorEmail;
