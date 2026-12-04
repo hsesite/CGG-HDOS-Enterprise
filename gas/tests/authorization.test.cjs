@@ -300,29 +300,21 @@ test('all supervisory roles are accepted and new elevated accounts start unverif
   assert.ok(source.includes("const allowedRoles = ['Company Admin', 'Contractor', 'Subkon', 'KTT', 'SPT', 'SPV', 'Project Manager'"));
   assert.ok(source.includes('const roleVerified = false;'));
 });
-test('CGG self-registration requires an approved corporate domain or exact allowlist', () => {
-  assert.ok(source.includes('isCggEmailAllowed_(email, companyCode)'));
-  const properties = { CGG_EMAIL_DOMAINS: null, CGG_ALLOWED_EMAILS: '' };
-  const context = { PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties[key] }) } };
-  vm.createContext(context);
-  const helperStart = source.indexOf('function isCggEmailAllowed_(');
+test('Google self-registration accepts any valid verified email domain', () => {
+  const helperStart = source.indexOf('function isCggEmailAllowed_(email)');
   const helperEnd = source.indexOf('function appendUniqueUser_(', helperStart + 1);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart);
+  const context = {};
+  vm.createContext(context);
   vm.runInContext(source.slice(helperStart, helperEnd), context);
-
-  assert.equal(context.isCggEmailAllowed_('worker@ptcgg.com', 'CGG'), false);
-  assert.equal(context.isCggEmailAllowed_('staff@gmail.com', 'CGG'), false);
-  assert.equal(context.isCggEmailAllowed_('person@yahoo.com', 'CGG'), false);
-  assert.equal(context.isCggEmailAllowed_('worker@sls.co.id', 'SLS'), true);
-  assert.equal(context.isCggEmailAllowed_('worker@subkon.co.id', 'SUBKON1'), true);
-  assert.equal(context.isCggEmailAllowed_('not-an-email', 'CGG'), false);
-  assert.equal(context.isCggEmailAllowed_('', 'CGG'), false);
-
-  properties.CGG_EMAIL_DOMAINS = 'ptcgg.com; cgg.co.id';
-  assert.equal(context.isCggEmailAllowed_('worker@ptcgg.com', 'CGG'), true);
-  properties.CGG_ALLOWED_EMAILS = 'approved@gmail.com';
-  assert.equal(context.isCggEmailAllowed_('user@cgg.co.id', 'CGG'), true);
-  assert.equal(context.isCggEmailAllowed_('approved@gmail.com', 'CGG'), true);
-  assert.equal(context.isCggEmailAllowed_('other@gmail.com', 'CGG'), false);
+  assert.equal(context.isCggEmailAllowed_('worker@ptcgg.com'), true);
+  assert.equal(context.isCggEmailAllowed_('staff@gmail.com'), true);
+  assert.equal(context.isCggEmailAllowed_('person@yahoo.com'), true);
+  assert.equal(context.isCggEmailAllowed_('worker@sls.co.id'), true);
+  assert.equal(context.isCggEmailAllowed_('not-an-email'), false);
+  assert.equal(context.isCggEmailAllowed_(''), false);
+  assert.match(source, /email_verified/);
+  assert.doesNotMatch(source, /CGG_EMAIL_DOMAINS|CGG_ALLOWED_EMAILS/);
 });
 test('Company Admin can assign an operational role in its own company but cannot verify it', () => {
   const rows = [
@@ -2185,17 +2177,7 @@ test('Frontend module access and PICA approval helper match server-enforced role
 });
 
 
-test('Google self-registration accepts any valid verified email domain', () => {
-  const gasSource = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
-  const start = gasSource.indexOf('function isCggEmailAllowed_(email) {');
-  const end = gasSource.indexOf('function appendUniqueUser_', start);
-  assert.ok(start >= 0 && end > start);
-  const block = gasSource.slice(start, end);
-  assert.match(block, /return \/\^\[\^\\s@\]\+@\[\^\\s@\]\+\\\.\[\^\\s@\]\+\$\//);
-  assert.doesNotMatch(block, /CGG_EMAIL_DOMAINS|CGG_ALLOWED_EMAILS/);
-  assert.match(gasSource, /email_verified.*true/);
-  assert.match(gasSource, /if \(!isCggEmailAllowed_\(email\)\)/);
-});
+
 
 
 test('GAS readiness validates required sheet headers without exposing configuration secrets', () => {
