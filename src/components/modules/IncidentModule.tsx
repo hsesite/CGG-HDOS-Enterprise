@@ -56,7 +56,7 @@ export const IncidentModule: React.FC = () => {
   const submittingRef = useRef(false);
   const [fiveWhyDraft, setFiveWhyDraft] = useState(store.incidents[0]?.fiveWhyAnalysis.join('\n') || '');
   const [rootCauseDraft, setRootCauseDraft] = useState(store.incidents[0]?.rootCause || '');
-  const [actionDrafts, setActionDrafts] = useState<CorrectiveActionDraft[]>([{ id: `action-${Date.now()}`, description: '', pic: '', picEmail: '', targetDate: '' }]);
+  const [actionDrafts, setActionDrafts] = useState<CorrectiveActionDraft[]>(() => { const first = store.incidents[0]; return first?.correctiveActionItems?.length ? first.correctiveActionItems.map(item => ({ id: item.id, description: item.description, pic: item.pic, picEmail: item.picEmail, targetDate: item.targetDate })) : first?.correctiveActions?.length ? first.correctiveActions.map((description, index) => ({ id: `legacy-${first.id}-${index}`, description, pic: first.correctiveActionPIC || '', picEmail: first.correctiveActionPICEmail || '', targetDate: first.correctiveActionTargetDate || '' })) : [{ id: `action-${Date.now()}`, description: '', pic: '', picEmail: '', targetDate: '' }]; });
   const [actionEvidenceDrafts, setActionEvidenceDrafts] = useState<Record<string, string>>({});
   const [actionEffectivenessDrafts, setActionEffectivenessDrafts] = useState<Record<string, string>>({});
   const [reviewNotesDraft, setReviewNotesDraft] = useState('');
