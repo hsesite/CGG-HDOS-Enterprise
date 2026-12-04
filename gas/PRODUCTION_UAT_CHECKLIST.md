@@ -58,7 +58,11 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] Closed PICA leaves the active worklist but remains available in history/audit.
 
 ## 5. Incident workflow
-- [ ] Investigation cannot be reviewed until each corrective-action plan has a named PIC, valid PIC email, and target date.
+- [ ] Investigation cannot be reviewed until each corrective-action item has its own description, named PIC, valid PIC email, and target date.
+- [ ] Each corrective-action PIC account is ACTIVE, belongs to the incident tenant, and is stored on that item by immutable user ID.
+- [ ] Assigned PIC can update only their own item to IN_PROGRESS / COMPLETED and submit evidence; they cannot change assignment or HSE verification metadata.
+- [ ] Verified independent Foreman Safety/SPV HSE can verify effectiveness one completed item at a time; verifier identity and timestamp are stamped per item.
+- [ ] KTT/Admin CGG closure is rejected while any corrective-action item lacks completion evidence or independent HSE effectiveness verification.
 - [ ] PIC account is ACTIVE, belongs to the incident's tenant, and is stored by immutable user ID; changing/recreating an email cannot inherit assignment.
 - [ ] Assigned PIC account can move its action to IN_PROGRESS and submit completion evidence; another account cannot submit on its behalf.
 - [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify action completion/effectiveness.
