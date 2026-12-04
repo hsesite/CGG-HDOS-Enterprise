@@ -1350,6 +1350,7 @@ export class HDOSCentralStore {
         const changedItem = changedItems[0];
         const oldItem = oldById.get(changedItem.id);
         if (!oldItem) throw new Error('Item tindakan koreksi tidak dikenal.');
+        if (String(oldItem.verifiedAt || '').trim() || String(oldItem.verifiedByUserId || '').trim()) throw new Error('Item yang sudah diverifikasi tidak dapat diubah kembali; bukti dan persetujuannya terkunci.');
         if (['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate'].some(key => String((changedItem as any)[key] || '') !== String((oldItem as any)[key] || ''))) throw new Error('Identitas dan penugasan item tidak dapat diubah setelah review.');
         const assignedPICId = String(oldItem.picUserId || '').trim();
         const isAssignedPIC = Boolean(assignedPICId ? assignedPICId === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail : actorEmail && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
