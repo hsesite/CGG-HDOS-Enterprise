@@ -1261,7 +1261,7 @@ export class HDOSSyncEngine {
                   evidencePhotoUrl: action.evidencePhotoUrl,
                   evidencePhotoFileName: action.evidencePhotoFileName,
                   evidencePhotoMimeType: action.evidencePhotoMimeType,
-                }]));
+                }] as const));
                 const laterUpdates = persistedQueue.filter(queued =>
                   queued.id !== item.id && queued.ownerUserId === owner.userId &&
                   queued.ownerCompanyCode === owner.companyCode && queued.entity === item.entity &&
@@ -1290,7 +1290,13 @@ export class HDOSSyncEngine {
                 ];
                 if (localStoreName && localRecord) bundle.push({
                   storeName: localStoreName,
-                  item: { ...localRecord, correctiveActionItems: updatedActionItems },
+                  item: {
+                    ...localRecord,
+                    correctiveActionItems: updatedActionItems.map(action => {
+                      const { localEvidencePhotoId: _localEvidencePhotoId, ...persistedAction } = action;
+                      return persistedAction;
+                    }),
+                  },
                 });
                 await hdosDB.putBundle(bundle);
                 const queueOwnerAfterPhotoWrite = this.getCurrentOwner();
