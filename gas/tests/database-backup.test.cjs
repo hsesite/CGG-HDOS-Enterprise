@@ -16,7 +16,7 @@ test('database readiness and recovery use one canonical schema validator', () =>
   assert.match(backend, /if \(!recoveryValidation\.valid\)/);
 });
 
-test('database backup is not marked successful until copied spreadsheet opens and schema validates', () => {
+test('pre-migration database backup verifies the entire copied spreadsheet without requiring a ready schema', () => {
   const backupStart = backend.indexOf('function createDatabaseBackup()');
   const recoveryStart = backend.indexOf('function createDatabaseRecoveryCopy(', backupStart);
   assert.notEqual(backupStart, -1);
@@ -24,14 +24,13 @@ test('database backup is not marked successful until copied spreadsheet opens an
   const backup = backend.slice(backupStart, recoveryStart);
   const mimeCheck = backup.indexOf('verifiedBackup.getMimeType() !== MimeType.GOOGLE_SHEETS');
   const openCopy = backup.indexOf('SpreadsheetApp.openById(verifiedBackup.getId())');
-  const schemaCheck = backup.indexOf('validateDatabaseSpreadsheet_(backupSpreadsheet)');
+  const snapshotCheck = backup.indexOf('compareAllSpreadsheetSnapshots_(spreadsheet, backupSpreadsheet)');
   const successLog = backup.indexOf("logSheet.appendRow([backupId, createdAt, verifiedBackup.getId()");
   assert.ok(mimeCheck >= 0);
   assert.ok(openCopy > mimeCheck);
-  assert.ok(schemaCheck > openCopy);
-  assert.ok(successLog > schemaCheck);
-  assert.match(backup, /backupValidation\.missingSheets\.join\(', '\)/);
-  assert.match(backup, /backupValidation\.invalidSheets\.join\(', '\)/);
+  assert.ok(snapshotCheck > openCopy);
+  assert.ok(successLog > snapshotCheck);
+  assert.doesNotMatch(backup, /validateDatabaseSpreadsheet_\(backupSpreadsheet\)/);
 });
 
 test('database backup comparison detects changed cell values even when dimensions and headers match', () => {
@@ -135,4 +134,45 @@ test('recovery validation failure reports missing sheets and invalid schemas wit
   assert.match(recovery, /recoveryValidation\.missingSheets\.join\(', '\)/);
   assert.match(recovery, /recoveryValidation\.invalidSheets\.join\(', '\)/);
   assert.doesNotMatch(recovery, /invalidSheets\.length/);
+});
+
+
+test('full pre-migration backup comparison verifies every existing sheet and catches missing or changed content', () => {
+  const vm = require('node:vm');
+  const start = backend.indexOf('function normalizeDatabaseCellForComparison_');
+  const end = backend.indexOf('\nfunction getHealthReadiness_', start);
+  assert.ok(start >= 0 && end > start);
+  const context = { Date, String, Math, JSON };
+  vm.createContext(context);
+  vm.runInContext(backend.slice(start, end) + '\nthis.compareAllSpreadsheetSnapshots_ = compareAllSpreadsheetSnapshots_;', context);
+
+  const makeSheet = (name, values) => ({
+    getName: () => name,
+    getLastRow: () => values.length,
+    getLastColumn: () => values[0]?.length || 0,
+    getRange: (row, column, rowCount, columnCount) => ({
+      getValues: () => values.slice(row - 1, row - 1 + rowCount)
+        .map(line => line.slice(column - 1, column - 1 + columnCount))
+    })
+  });
+  const makeSpreadsheet = sheets => ({
+    getSheets: () => sheets,
+    getSheetByName: name => sheets.find(sheet => sheet.getName() === name) || null
+  });
+  const source = makeSpreadsheet([
+    makeSheet('users', [['id', 'email'], ['u1', 'safe@example.com']]),
+    makeSheet('hazards', [['id', 'status'], ['h1', 'OPEN']])
+  ]);
+  const exact = makeSpreadsheet([
+    makeSheet('users', [['id', 'email'], ['u1', 'safe@example.com']]),
+    makeSheet('hazards', [['id', 'status'], ['h1', 'OPEN']])
+  ]);
+  assert.equal(context.compareAllSpreadsheetSnapshots_(source, exact).valid, true);
+  const changed = makeSpreadsheet([
+    makeSheet('users', [['id', 'email'], ['u1', 'changed@example.com']]),
+    makeSheet('hazards', [['id', 'status'], ['h1', 'OPEN']])
+  ]);
+  assert.equal(context.compareAllSpreadsheetSnapshots_(source, changed).valid, false);
+  const missing = makeSpreadsheet([makeSheet('users', [['id', 'email']])]);
+  assert.equal(context.compareAllSpreadsheetSnapshots_(source, missing).valid, false);
 });
