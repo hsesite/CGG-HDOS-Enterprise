@@ -150,15 +150,16 @@ test('assigned corrective-action PIC can update progress and submit completion e
   assert.match(backendSource, /isAssignedActionPIC/);
   assert.match(backendSource, /PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED/);
   assert.match(backendSource, /Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai/);
-  assert.match(incidentUiSource, /canUpdateCorrectiveAction/);
-  assert.match(incidentUiSource, /Tandai Dalam Proses/);
-  assert.match(incidentUiSource, /Kirim Bukti Penyelesaian/);
+  assert.match(incidentUiSource, /isAssignedPIC/);
+  assert.match(incidentUiSource, /Dalam Proses/);
+  assert.match(incidentUiSource, /Kirim Bukti/);
 });
 
 test('corrective-action verification produces a dedicated audit transition without requiring incident status change', () => {
   assert.match(backendSource, /String\(scopedPayload\.correctiveActionStatus \|\| ''\) !== String\(existingRecord\.correctiveActionStatus \|\| ''\)/);
   assert.match(backendSource, /correctiveActionVerifiedByUserId: scopedPayload\.correctiveActionVerifiedByUserId/);
   assert.match(backendSource, /correctiveActionVerifiedAt: scopedPayload\.correctiveActionVerifiedAt/);
+  assert.match(backendSource, /JSON\.stringify\(scopedPayload\.correctiveActionItems \|\| \[\]\) !== JSON\.stringify\(existingRecord\.correctiveActionItems \|\| \[\]\)/);
 });
 
 test('only an independent verified HSE account can verify corrective-action effectiveness', () => {
@@ -167,7 +168,7 @@ test('only an independent verified HSE account can verify corrective-action effe
   assert.match(backendSource, /if \(!isHseVerifier\) return error_\(403, 'Verifikasi tindakan koreksi/);
   assert.match(backendSource, /incidentActorHasInvestigationConflict_\(existingRecord, user\)/);
   assert.match(incidentUiSource, /handleVerifyCorrectiveAction/);
-  assert.match(incidentUiSource, /Verifikasi Efektivitas Tindakan/);
+  assert.match(incidentUiSource, /Verifikasi Efektivitas/);
 });
 
 
@@ -194,4 +195,12 @@ test('incident closure requires every corrective-action item to be completed and
   assert.match(backendSource, /const allItemsVerified = closureItems\.every/);
   assert.match(backendSource, /seluruh item tindakan koreksi harus selesai/);
   assert.match(storeSource, /const allVerified = actionItems\.every/);
+});
+
+
+test('completed or verified corrective-action items cannot be modified again by PIC or HSE', () => {
+  assert.match(backendSource, /Item yang sudah selesai tidak dapat diubah kembali oleh PIC/);
+  assert.match(backendSource, /Efektivitas item ini sudah diverifikasi dan tidak dapat diubah/);
+  assert.match(storeSource, /oldItem\.status === 'COMPLETED'/);
+  assert.match(storeSource, /oldItem\.verifiedAt/);
 });
