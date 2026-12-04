@@ -1855,7 +1855,7 @@ function handleRoute_(
       String(scopedPayload.status || '') !== String(existingRecord.status || '') ||
       String(scopedPayload.correctiveActionStatus || '') !== String(existingRecord.correctiveActionStatus || '') ||
       String(scopedPayload.correctiveActionEvidence || '') !== String(existingRecord.correctiveActionEvidence || '') ||
-      String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || ''),
+      String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || '') ||
       JSON.stringify(scopedPayload.correctiveActionItems || []) !== JSON.stringify(existingRecord.correctiveActionItems || [])
     )) {
       auditDetails = {
