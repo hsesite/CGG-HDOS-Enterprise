@@ -3,6 +3,8 @@
 // Required: HDOS_GAS_URL. Optional: HDOS_UAT_ACCOUNTS_JSON (array of {label,email,password}).
 import process from 'node:process';
 const baseUrl = String(process.env.HDOS_GAS_URL || '').trim();
+const requireReady = /^(1|true|yes)$/i.test(String(process.env.HDOS_UAT_REQUIRE_READY || ''));
+const requireAccounts = /^(1|true|yes)$/i.test(String(process.env.HDOS_UAT_REQUIRE_ACCOUNTS || ''));
 if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec\/?$/.test(baseUrl)) { console.error('HDOS_GAS_URL harus berupa URL GAS /exec yang valid.'); process.exit(2); }
 const results = []; let failures = 0;
 function record(section, name, status, details = {}) { results.push({section,name,status,...details}); console.log('['+status+'] '+section+' — '+name+(details.message ? ': '+details.message : '')); if(status==='FAIL') failures++; }
@@ -25,7 +27,7 @@ async function main() {
     const required=['spreadsheetAccessible','schemaReady','googleOAuthConfigured','cggRegistrationPolicyConfigured','backupFolderAccessible','dailyBackupTriggerInstalled','recentSuccessfulBackup','backupReady'];
     const missing=required.filter(key=>checks[key]!==true);
     if(ready.envelope?.success && d?.status==='ready' && !missing.length) record('1 Deployment/database','health/ready','PASS',{checks});
-    else if(ready.envelope?.success && d?.status==='not_ready') record('1 Deployment/database','health/ready','WARN',{readinessStatus:d.status,failedChecks:missing,checks,message:ready.envelope?.message||'Backend belum siap; deployment/database memerlukan konfigurasi.'});
+    else if(ready.envelope?.success && d?.status==='not_ready') record('1 Deployment/database','health/ready',requireReady?'FAIL':'WARN',{readinessStatus:d.status,failedChecks:missing,checks,message:ready.envelope?.message||'Backend belum siap; deployment/database memerlukan konfigurasi.'});
     else record('1 Deployment/database','health/ready','FAIL',{readinessStatus:d?.status||'unavailable',failedChecks:missing,checks,message:ready.envelope?.message||'Readiness belum READY.'});
   } catch(e) { record('1 Deployment/database','health/ready','FAIL',{message:e.message}); }
   try { const r=await api('GET','/api/public/companies'); if(r.envelope?.success && Array.isArray(data(r))) record('1 Deployment/database','public companies','PASS',{count:data(r).length}); else record('1 Deployment/database','public companies','FAIL',{message:r.envelope?.message||'Respons registry tidak valid.'}); }
@@ -33,7 +35,7 @@ async function main() {
   try { const r=await api('GET','/api/me'); if(denied(r)) record('2 Authorization','anonymous /api/me rejected','PASS',{apiStatus:r.envelope.status}); else record('2 Authorization','anonymous /api/me rejected','FAIL',{message:r.envelope?.success?'Anonymous request unexpectedly authenticated.':r.envelope?.message||'Unexpected denial status.'}); }
   catch(e) { record('2 Authorization','anonymous /api/me rejected','FAIL',{message:e.message}); }
   let accounts=[]; try { accounts=JSON.parse(process.env.HDOS_UAT_ACCOUNTS_JSON||'[]'); if(!Array.isArray(accounts)) throw new Error('must be an array'); } catch { record('2–6 Accounts','account config','FAIL',{message:'HDOS_UAT_ACCOUNTS_JSON must be a JSON array.'}); accounts=[]; }
-  if(!accounts.length) record('2–6 Accounts','authenticated account checks','WARN',{message:'Belum ada akun UAT khusus; isi HDOS_UAT_ACCOUNTS_JSON. Jangan gunakan kredensial operator produksi.'});
+  if(!accounts.length) record('2–6 Accounts','authenticated account checks',requireAccounts?'FAIL':'WARN',{message:'Belum ada akun UAT khusus; isi secret HDOS_UAT_ACCOUNTS_JSON dengan akun khusus UAT. Jangan gunakan kredensial operator produksi.'});
   for(const [index,account] of accounts.entries()) {
     const label=String(account.label||('UAT account '+(index+1))); let token='';
     try {
@@ -53,7 +55,7 @@ async function main() {
     } catch(e) { record('2 Authorization','account — '+label,'FAIL',{message:e.message}); }
     finally { if(token) try { await api('POST','/api/auth/logout',{},token); } catch(e) { record('2 Authorization','logout — '+label,'WARN',{message:e.message}); } }
   }
-  const output={generatedAt:new Date().toISOString(),mode:'READ_ONLY',target:baseUrl.replace(/(\/s\/)[^/]+(\/exec)/,'$1[REDACTED]$2'),total:results.length,passed:results.filter(x=>x.status==='PASS').length,warnings:results.filter(x=>x.status==='WARN').length,failed:failures,results,limitations:['No operational records are created, updated, deleted, or uploaded.','Photo evidence, PICA/incident transitions, offline replay, two-device conflicts, and restore require isolated test data and browser/device interaction.','This smoke test is not production sign-off.']};
+  const output={generatedAt:new Date().toISOString(),mode:'READ_ONLY',requireReady,requireAccounts,target:baseUrl.replace(/(\/s\/)[^/]+(\/exec)/,'$1[REDACTED]$2'),total:results.length,passed:results.filter(x=>x.status==='PASS').length,warnings:results.filter(x=>x.status==='WARN').length,failed:failures,results,limitations:['No operational records are created, updated, deleted, or uploaded.','Photo evidence, PICA/incident transitions, offline replay, two-device conflicts, and restore require isolated test data and browser/device interaction.','This smoke test is not production sign-off.']};
   console.log('\nUAT_RESULT_JSON='+JSON.stringify(output,null,2)); if(failures) process.exitCode=1;
 }
 main().catch(e=>{console.error('Live UAT stopped:',e.message);process.exitCode=1;});

@@ -1,6 +1,6 @@
 # Deployment Backend Google Apps Script (GAS)
 
-Deployment GitHub Pages tidak otomatis menerapkan perubahan pada backend GAS. Ikuti prosedur ini untuk mengaktifkan backend pusat.
+Deployment GitHub Pages tidak otomatis menerapkan perubahan pada backend GAS. Ikuti prosedur ini untuk mengaktifkan backend pusat. Repository saat ini tidak memiliki konfigurasi `clasp`/pipeline deploy GAS; perubahan `gas/Code.gs` masih memerlukan penerapan manual melalui Apps Script Editor dan deployment versi baru.
 
 ## 1. Siapkan Spreadsheet
 
@@ -76,6 +76,7 @@ Gunakan akun dan data uji yang disetujui untuk memeriksa:
 - Isolasi data CGG, kontraktor, dan subkontraktor.
 - Inspeksi dan Hazard dengan lampiran foto.
 - PICA: penugasan PIC, bukti foto, pengajuan, pengembalian, validasi HSE.
+- Incident: test per-item PIC assignment, immutable user ID, target date, progress, text/photo evidence, offline photo replay, independent HSE effectiveness verification, exact item-ID immutability, legacy reviewed-record controls, Admin CGG legacy PIC reconciliation, and closure gate.
 - Contractor Passport: laporan bulanan, verifikasi HSE, perbaikan laporan, dan ekspor CSV khusus CGG.
 - Fleet Contractor/Subkon: nomor unit unik, status P2H, pencatat dan waktu P2H, masa berlaku SIA, serta perubahan status unit.
 - Sinkronisasi offline-online, retry, dan pencegahan duplikasi.

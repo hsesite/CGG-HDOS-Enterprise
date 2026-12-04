@@ -13,6 +13,8 @@ PowerShell:
 ```powershell
 $env:HDOS_GAS_URL = "PASTE_GAS_WEB_APP_EXEC_URL"
 $env:HDOS_UAT_ACCOUNTS_JSON = '[{"label":"CGG UAT Admin","email":"uat-admin@example.com","password":"TEMPORARY_UAT_PASSWORD"}]'
+$env:HDOS_UAT_REQUIRE_READY = "true"
+$env:HDOS_UAT_REQUIRE_ACCOUNTS = "true"
 npm run uat:live
 ```
 
@@ -21,6 +23,8 @@ Bash:
 ```bash
 export HDOS_GAS_URL='PASTE_GAS_WEB_APP_EXEC_URL'
 export HDOS_UAT_ACCOUNTS_JSON='[{"label":"CGG UAT Admin","email":"uat-admin@example.com","password":"TEMPORARY_UAT_PASSWORD"}]'
+export HDOS_UAT_REQUIRE_READY='true'
+export HDOS_UAT_REQUIRE_ACCOUNTS='true'
 npm run uat:live
 ```
 
@@ -37,6 +41,13 @@ Execute PRODUCTION_UAT_CHECKLIST.md with isolated test accounts and non-producti
 5. Incident: test investigator, reviewer, closer permissions and audit events.
 6. Offline sync: use two browser profiles/devices; test queue persistence, photo-before-record ordering, lost response/replay, retry, account switching, and conflict resolution.
 7. Backup/recovery/mobile/regression: verify Drive backup, SUCCESS log, exactly one daily trigger, isolated recovery copy, local backup/restore, mobile usability, and all regression tests.
+
+## D. GitHub Actions release UAT
+
+1. Add repository secret `HDOS_UAT_ACCOUNTS_JSON` containing dedicated, non-production accounts for each required role. Do not paste passwords into issues, pull requests, or chat.
+2. Open **Actions → Live GAS UAT → Run workflow** and use the approved GAS `/exec` URL.
+3. The workflow sets `HDOS_UAT_REQUIRE_READY=true` and `HDOS_UAT_REQUIRE_ACCOUNTS=true`; it must fail if readiness is not `ready` or if the dedicated account set is empty.
+4. Save the sanitized `UAT_RESULT_JSON` as release evidence. Manual seven-part UAT remains mandatory.
 
 ## C. Safety gates
 

@@ -5,9 +5,13 @@ Scope: live Google Apps Script Web App, central Google Spreadsheet, Google Drive
 
 > A green GitHub Actions workflow validates source code, automated tests, and the GitHub Pages build. It does not prove that the live Apps Script deployment, Spreadsheet permissions, Drive folders, OAuth configuration, or real user workflows are correct. Do not approve production until every critical test below has recorded evidence.
 
+Last known live baseline (2026-11-21): `health/live` smoke check passed, but `health/ready` was not READY (2 missing sheets, 2 invalid schemas, CGG registration policy false, and backup folder/daily trigger/recent successful backup unavailable). No dedicated UAT account set was configured at that time. This is historical evidence only; re-run against the current deployment before sign-off.
+
 ## 1. Deployment and central database
 
 - [ ] Run `npm run uat:live` using the supplied `/exec` deployment URL and dedicated UAT account(s); retain the sanitized `UAT_RESULT_JSON` output.
+- [ ] Configure GitHub Actions secret `HDOS_UAT_ACCOUNTS_JSON` with dedicated test accounts for each required role; never use production operator credentials.
+- [ ] Run the `Live GAS UAT` workflow manually; it must fail closed unless `health/ready=ready` and dedicated account checks are configured and successful.
 - [ ] Confirm the live `health/live` version equals the deployed `gas/Code.gs` release identifier (`C-1E-E` at the current source revision).
 
 - [ ] Confirm the deployed Apps Script version is the same source revision as the release commit in GitHub.
@@ -58,13 +62,26 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] Closed PICA leaves the active worklist but remains available in history/audit.
 
 ## 5. Incident workflow
-- [ ] Investigation cannot be reviewed until each corrective-action plan has a named PIC, valid PIC email, and target date.
-- [ ] PIC account is ACTIVE, belongs to the incident's tenant, and is stored by immutable user ID; changing/recreating an email cannot inherit assignment.
-- [ ] Assigned PIC account can move its action to IN_PROGRESS and submit completion evidence; another account cannot submit on its behalf.
-- [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify action completion/effectiveness.
-- [ ] Verification requires completion evidence and written effectiveness notes; server stamps verifier identity and timestamp.
-- [ ] KTT/Admin CGG closure is rejected until corrective action status is COMPLETED and evidence, effectiveness notes, verifier identity, and verification timestamp are present.
-- [ ] Corrective-action verification transition creates an audit event with PIC, due date, evidence, effectiveness notes, verifier identity, and timestamp.
+- [ ] New incident creation ignores forged client-supplied investigator, reviewer, closer, PIC-account, and HSE-verification metadata; server marks the record PER_ITEM_V1 and initializes it in INVESTIGATING.
+- [ ] Investigation cannot be reviewed until each corrective-action item has its own description, named PIC, valid PIC email, and target date.
+- [ ] New PER_ITEM_V1 incidents cannot use legacy package-level PIC fields to bypass the requirement for at least one per-item action.
+- [ ] Each corrective-action PIC account is ACTIVE, belongs to the incident tenant, and is stored on that item by immutable user ID.
+- [ ] Assigned PIC can update only their own item to IN_PROGRESS / COMPLETED and submit evidence; they cannot change assignment or HSE verification metadata.
+- [ ] Each item can attach an optional JPG/PNG/WEBP photo up to 5 MB; offline upload persists the Blob and queue entry, then uploads to the incident tenant's configured Drive photo folder.
+- [ ] A lost upload/API response retries idempotently without creating duplicate Drive photos; local photo bytes are removed only after the incident update is acknowledged.
+- [ ] Backend rejects a photo file ID/URL from another tenant folder, mismatched URL, unsupported MIME, or incomplete photo reference pair.
+- [ ] HSE verification retains existing item photo metadata and cannot replace or remove the PIC's photo evidence.
+- [ ] Impossible calendar dates (e.g. 31 February), mismatched action descriptions/item counts, duplicate item IDs, and more than 100 items are rejected.
+- [ ] Verified independent Foreman Safety/SPV HSE can verify effectiveness one completed item at a time; verifier identity and timestamp are stamped per item.
+- [ ] KTT/Admin CGG closure is rejected while any corrective-action item lacks completion evidence or independent HSE effectiveness verification.
+- [ ] A PIC cannot alter any completed or HSE-verified item; HSE approval remains bound to the exact evidence snapshot.
+- [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify a completed item.
+- [ ] The original unique action-item ID set remains unchanged after review; API rejects add/delete/replace/duplicate attempts.
+- [ ] Audit retains status transitions and item-level PIC, target date, text/photo evidence, effectiveness notes, verifier identity, and timestamp.
+- [ ] Legacy incidents without per-item data remain on the legacy package-level compatibility path; newly investigated incidents use per-item tracking.
+- [ ] Existing REVIEWED_KTT legacy incidents still show package-level PIC progress, evidence submission, and HSE effectiveness verification controls.
+- [ ] If a legacy PIC has no immutable user ID, only Admin CGG can reconcile the PIC using an ACTIVE account from the incident's own tenant; server stamps and audits the reconciler identity/time.
+- [ ] A reconciled legacy PIC can submit evidence only after server sync confirms the immutable user ID; cross-tenant or inactive accounts are rejected.
 
 - [ ] Eligible roles can submit an incident; ineligible and unverified elevated roles cannot.
 - [ ] Verified Foreman Safety/SPV HSE can complete investigation fields through the Incident-specific local and backend authorization paths.

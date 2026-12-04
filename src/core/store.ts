@@ -1303,11 +1303,22 @@ export class HDOSCentralStore {
       if (whys.filter(item => String(item || '').trim()).length < 5 || !String(rootCause || '').trim() || !actions.some(item => String(item || '').trim())) {
         throw new Error('Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
       }
-      const actionPIC = String(updates.correctiveActionPIC ?? current.correctiveActionPIC ?? '').trim();
-      const actionPICEmail = String(updates.correctiveActionPICEmail ?? current.correctiveActionPICEmail ?? '').trim().toLowerCase();
-      const actionTargetDate = String(updates.correctiveActionTargetDate ?? current.correctiveActionTargetDate ?? '').trim();
-      if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate)) {
-        throw new Error('Review memerlukan PIC tindakan koreksi, email PIC aktif, dan target penyelesaian yang valid.');
+      const actionItems = updates.correctiveActionItems || current.correctiveActionItems || [];
+      if (current.correctiveActionWorkflowVersion === 'PER_ITEM_V1' && actionItems.length === 0) throw new Error('Insiden baru wajib memiliki minimal satu item tindakan koreksi dengan PIC dan target masing-masing.');
+      if (actionItems.length) {
+        if (actionItems.length > 100 || actions.length !== actionItems.length || actionItems.some((item, index) => String(actions[index] || '').trim() !== String(item.description || '').trim())) throw new Error('Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya (maksimal 100 item).');
+        const ids = new Set<string>();
+        for (const item of actionItems) {
+          if (!item.id || ids.has(item.id) || !String(item.description || '').trim() || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) || (!/^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || '').trim()) || isNaN(new Date(String(item.targetDate || '').trim() + 'T00:00:00Z').getTime()) || new Date(String(item.targetDate || '').trim() + 'T00:00:00Z').toISOString().slice(0, 10) !== String(item.targetDate || '').trim())) {
+            throw new Error('Setiap item tindakan wajib memiliki uraian, PIC, email PIC, dan target penyelesaian yang valid.');
+          }
+          ids.add(item.id);
+        }
+      } else {
+        const actionPIC = String(updates.correctiveActionPIC ?? current.correctiveActionPIC ?? '').trim();
+        const actionPICEmail = String(updates.correctiveActionPICEmail ?? current.correctiveActionPICEmail ?? '').trim().toLowerCase();
+        const actionTargetDate = String(updates.correctiveActionTargetDate ?? current.correctiveActionTargetDate ?? '').trim();
+        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || (!/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || isNaN(new Date(actionTargetDate + 'T00:00:00Z').getTime()) || new Date(actionTargetDate + 'T00:00:00Z').toISOString().slice(0, 10) !== actionTargetDate)) throw new Error('Review memerlukan PIC tindakan koreksi, email PIC aktif, dan target penyelesaian yang valid.');
       }
       if (!isAdminCGG && investigatorIds.length === 0 && investigatorEmails.length === 0) throw new Error('Identitas investigator belum tercatat. Simpan hasil investigasi terlebih dahulu sebelum review.');
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri. Gunakan akun pejabat lain.');
@@ -1315,29 +1326,80 @@ export class HDOSCentralStore {
       if (!isAdminCGG && !(isVerified && roles.includes('KTT'))) throw new Error('Penutupan insiden hanya dapat dilakukan KTT terverifikasi atau Admin CGG.');
       if (current.status !== 'REVIEWED_KTT') throw new Error('Insiden harus direview terlebih dahulu sebelum ditutup.');
       if (!isAdminCGG && !current.reviewedByUserId) throw new Error('Identitas reviewer belum tercatat. Review harus diverifikasi sebelum insiden ditutup.');
-      if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(current.correctiveActionEffectivenessNotes || '').trim() || !current.correctiveActionVerifiedByUserId || !current.correctiveActionVerifiedAt) {
+      const actionItems = current.correctiveActionItems || [];
+      if (actionItems.length) {
+        const allVerified = actionItems.every(item => item.status === 'COMPLETED' && String(item.evidence || '').trim() && String(item.effectivenessNotes || '').trim() && String(item.verifiedByUserId || '').trim() && String(item.verifiedAt || '').trim());
+        if (!allVerified) throw new Error('Insiden belum dapat ditutup: seluruh item tindakan koreksi harus selesai, memiliki bukti, dan diverifikasi efektivitasnya oleh HSE.');
+      } else if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(current.correctiveActionEffectivenessNotes || '').trim() || !current.correctiveActionVerifiedByUserId || !current.correctiveActionVerifiedAt) {
         throw new Error('Insiden belum dapat ditutup: tindakan koreksi harus selesai, bukti pelaksanaan tersedia, dan efektivitas telah diverifikasi HSE.');
       }
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
     } else if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT') {
-      const assignedActionPICId = String(current.correctiveActionPICUserId || '').trim();
-      const isAssignedActionPIC = Boolean(assignedActionPICId ? actorId && actorId === assignedActionPICId && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase() : actorEmail && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
       const isHseVerifier = isVerified && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
-      if (isAssignedActionPIC) {
-        const allowedKeys = ['correctiveActionStatus', 'correctiveActionEvidence'];
-        if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('PIC hanya dapat memperbarui status dan bukti pelaksanaan tindakan koreksi.');
-        if (!['IN_PROGRESS', 'COMPLETED'].includes(String(updates.correctiveActionStatus || ''))) throw new Error('PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
-        if (updates.correctiveActionStatus === 'COMPLETED' && !String(updates.correctiveActionEvidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
-      } else {
-        if (!isHseVerifier) throw new Error('Verifikasi efektivitas tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
-        if (isInvestigatorConflict) throw new Error('Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
-        if (Object.keys(updates).some(key => key !== 'correctiveActionEffectivenessNotes')) throw new Error('HSE hanya dapat mencatat verifikasi efektivitas pada tahap ini.');
-        if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Verifikasi efektivitas memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
-      }
+      const oldItems = current.correctiveActionItems || [];
+      if (Object.prototype.hasOwnProperty.call(updates, 'correctiveActionItems')) {
+        if (Object.keys(updates).length !== 1) throw new Error('Pembaruan item tindakan harus dikirim secara terpisah.');
+        const nextItems = updates.correctiveActionItems || [];
+        const oldIds = oldItems.map(item => String(item.id || '').trim());
+        const nextIds = nextItems.map(item => String(item.id || '').trim());
+        const oldIdSet = new Set(oldIds);
+        const nextIdSet = new Set(nextIds);
+        if (oldIds.length !== nextIds.length || oldIdSet.size !== oldIds.length || nextIdSet.size !== nextIds.length || oldIds.some(itemId => !itemId || !nextIdSet.has(itemId))) throw new Error('Daftar ID tindakan koreksi tidak boleh ditambah, dihapus, digandakan, atau diganti setelah review.');
+        const oldById = new Map(oldItems.map(item => [item.id, item]));
+        const changedItems = nextItems.filter(item => JSON.stringify(item) !== JSON.stringify(oldById.get(item.id)));
+        if (changedItems.length !== 1 || nextItems.length !== oldItems.length) throw new Error('Satu pembaruan hanya boleh mengubah satu item tindakan koreksi.');
+        const changedItem = changedItems[0];
+        const oldItem = oldById.get(changedItem.id);
+        if (!oldItem) throw new Error('Item tindakan koreksi tidak dikenal.');
+        if (String(oldItem.verifiedAt || '').trim() || String(oldItem.verifiedByUserId || '').trim()) throw new Error('Item yang sudah diverifikasi tidak dapat diubah kembali; bukti dan persetujuannya terkunci.');
+        if (['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate'].some(key => String((changedItem as any)[key] || '') !== String((oldItem as any)[key] || ''))) throw new Error('Identitas dan penugasan item tidak dapat diubah setelah review.');
+        const assignedPICId = String(oldItem.picUserId || '').trim();
+        const isAssignedPIC = Boolean(assignedPICId ? assignedPICId === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail : actorEmail && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
+        if (isAssignedPIC) {
+          const allowedItemKeys = ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate', 'status', 'evidence', 'evidencePhotoUrl', 'evidencePhotoFileId', 'evidencePhotoFileName', 'evidencePhotoMimeType', 'localEvidencePhotoId', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'];
+          if (Object.keys(changedItem).some(key => !allowedItemKeys.includes(key))) throw new Error('Field item tindakan tidak diizinkan.');
+          if (oldItem.status === 'COMPLETED' || String(oldItem.verifiedAt || '').trim()) throw new Error('Item yang sudah selesai tidak dapat diubah kembali oleh PIC.');
+          if (!['IN_PROGRESS', 'COMPLETED'].includes(String(changedItem.status || ''))) throw new Error('PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
+          if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
+          if (oldItem.status === 'IN_PROGRESS' && changedItem.status === 'OPEN') throw new Error('Status item tidak boleh dikembalikan ke OPEN.');
+          if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedBy || '') !== String(oldItem.verifiedBy || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedByEmail || '') !== String(oldItem.verifiedByEmail || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) throw new Error('PIC tidak dapat mengubah verifikasi efektivitas.');
+        } else {
+          const allowedItemKeys = ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate', 'status', 'evidence', 'evidencePhotoUrl', 'evidencePhotoFileId', 'evidencePhotoFileName', 'evidencePhotoMimeType', 'localEvidencePhotoId', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'];
+          if (Object.keys(changedItem).some(key => !allowedItemKeys.includes(key))) throw new Error('Field item tindakan tidak diizinkan.');
+          if (!isHseVerifier || isInvestigatorConflict) throw new Error('Verifikasi efektivitas hanya dapat dilakukan HSE independen.');
+          if (String(oldItem.verifiedAt || '').trim()) throw new Error('Efektivitas item ini sudah diverifikasi dan tidak dapat diubah.');
+          if (oldItem.status !== 'COMPLETED' || !String(oldItem.evidence || '').trim() || !String(changedItem.effectivenessNotes || '').trim()) throw new Error('Verifikasi item memerlukan status COMPLETED, bukti, dan catatan efektivitas.');
+          if (String(changedItem.localEvidencePhotoId || '') !== String(oldItem.localEvidencePhotoId || '') || changedItem.status !== oldItem.status || changedItem.evidence !== oldItem.evidence || String(changedItem.evidencePhotoFileId || '') !== String(oldItem.evidencePhotoFileId || '') || String(changedItem.evidencePhotoUrl || '') !== String(oldItem.evidencePhotoUrl || '') || String(changedItem.evidencePhotoFileName || '') !== String(oldItem.evidencePhotoFileName || '') || String(changedItem.evidencePhotoMimeType || '') !== String(oldItem.evidencePhotoMimeType || '')) throw new Error('HSE hanya dapat mencatat verifikasi efektivitas item.');
+          changedItem.verifiedBy = user?.displayName || user?.email || 'HSE';
+          changedItem.verifiedByUserId = actorId;
+          changedItem.verifiedByEmail = actorEmail;
+          changedItem.verifiedAt = new Date().toISOString();
+        }
+      } else if (oldItems.length === 0) {
+        const updateKeys = Object.keys(updates);
+        if (isAdminCGG && !String(current.correctiveActionPICUserId || '').trim() && current.correctiveActionStatus !== 'COMPLETED' && !String(current.correctiveActionVerifiedAt || '').trim() && updateKeys.length > 0 && updateKeys.every(key => ['correctiveActionPIC', 'correctiveActionPICEmail'].includes(key))) {
+          const legacyPICName = String(updates.correctiveActionPIC || '').trim();
+          const legacyPICEmail = String(updates.correctiveActionPICEmail || '').trim().toLowerCase();
+          if (!legacyPICName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyPICEmail)) throw new Error('Admin CGG harus mengisi nama dan email akun PIC legacy yang valid.');
+        } else {
+          const assignedActionPICId = String(current.correctiveActionPICUserId || '').trim();
+          const isAssignedActionPIC = Boolean(assignedActionPICId && actorId === assignedActionPICId && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
+          if (isAssignedActionPIC) {
+            if (current.correctiveActionStatus === 'COMPLETED' || String(current.correctiveActionVerifiedAt || '').trim() || String(current.correctiveActionVerifiedByUserId || '').trim()) throw new Error('Tindakan legacy yang sudah selesai atau diverifikasi tidak dapat diubah kembali oleh PIC.');
+            if (Object.keys(updates).some(key => !['correctiveActionStatus', 'correctiveActionEvidence'].includes(key))) throw new Error('PIC hanya dapat memperbarui status dan bukti pelaksanaan.');
+            if (!['IN_PROGRESS', 'COMPLETED'].includes(String(updates.correctiveActionStatus || ''))) throw new Error('Status PIC tidak valid.');
+            if (updates.correctiveActionStatus === 'COMPLETED' && !String(updates.correctiveActionEvidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi.');
+          } else {
+            if (!isHseVerifier || isInvestigatorConflict || Object.keys(updates).some(key => key !== 'correctiveActionEffectivenessNotes')) throw new Error('HSE independen diperlukan untuk verifikasi efektivitas.');
+            if (String(current.correctiveActionVerifiedAt || '').trim() || String(current.correctiveActionVerifiedByUserId || '').trim()) throw new Error('Tindakan legacy sudah diverifikasi dan tidak dapat diverifikasi ulang.');
+          if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Verifikasi efektivitas memerlukan status COMPLETED, bukti, dan catatan.');
+          }
+        }
+      } else throw new Error('Perubahan item tindakan koreksi tidak valid.');
     } else {
       if (!isAdminCGG && !isInvestigator) throw new Error('Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
       if (current.status !== 'INVESTIGATING' || nextStatus !== 'INVESTIGATING') throw new Error('Data investigasi hanya dapat diperbarui selama status Investigating.');
-      const allowedKeys = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'correctiveActionPIC', 'correctiveActionPICEmail', 'correctiveActionTargetDate', 'timeline'];
+      const allowedKeys = ['fiveWhyAnalysis', 'rootCause', 'correctiveActions', 'correctiveActionItems', 'correctiveActionPIC', 'correctiveActionPICEmail', 'correctiveActionTargetDate', 'timeline'];
       if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('Field yang dikirim tidak diizinkan untuk pembaruan investigasi.');
       if (!isAdminCGG && (!actorId || !actorEmail)) throw new Error('Identitas investigator tidak lengkap.');
     }
@@ -1346,7 +1408,7 @@ export class HDOSCentralStore {
     const persistedVersion = persistedIncidents.find(incident => incident.id === id)?.updatedAt;
     const serverPayload: Incident = { ...current, ...updates, updatedAt: persistedVersion || current.updatedAt };
     const updated: Incident = { ...serverPayload };
-    if (updates.status !== 'REVIEWED_KTT' && updates.status !== 'CLOSED') {
+    if (current.status === 'INVESTIGATING' && nextStatus === 'INVESTIGATING') {
       if (!actorId || !actorEmail) throw new Error('Identitas investigator tidak lengkap.');
       updated.investigatorUserIds = investigatorIds.includes(actorId) ? investigatorIds : [...investigatorIds, actorId];
       updated.investigatorEmails = investigatorEmails.includes(actorEmail) ? investigatorEmails : [...investigatorEmails, actorEmail];

@@ -70,6 +70,9 @@ Use a separate test spreadsheet and a staging GAS deployment. Do not run destruc
 - [ ] Review is rejected unless corrective-action PIC name, valid PIC email, and target date are recorded.
 - [ ] PIC assignment resolves to an ACTIVE same-tenant account and is bound to immutable user ID, not email address alone.
 - [ ] Only the assigned PIC account can update action progress or submit completion evidence; HSE verification is a separate actor.
+- [ ] Per-item corrective-action photo evidence is uploaded via the tenant-scoped operational photo endpoint; backend verifies Drive folder ownership, file URL, and allowed image MIME before accepting the item update.
+- [ ] Offline per-item photo uploads remain bound to the original user ID/company code; retries reuse the upload idempotency key and local Blob is removed only after the update is acknowledged.
+- [ ] HSE verification cannot change PIC assignment, evidence text, photo references, or photo metadata.
 - [ ] After review, only verified Foreman Safety/SPV HSE who is not an investigator on that incident can record completion evidence and effectiveness verification.
 - [ ] KTT/Admin CGG closure is rejected until action status is COMPLETED and evidence, effectiveness notes, verifier ID/email, and timestamp exist.
 - [ ] Corrective-action verification is audited even when incident status remains REVIEWED_KTT; audit includes PIC, target date, evidence, effectiveness notes, verifier identity, and timestamp.

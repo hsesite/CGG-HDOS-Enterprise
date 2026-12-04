@@ -115,6 +115,28 @@ export interface Hazard {
   actionTaken?: string;
 }
 
+export interface IncidentCorrectiveActionItem {
+  id: string;
+  description: string;
+  pic: string;
+  picEmail: string;
+  picUserId?: string;
+  targetDate: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
+  evidence?: string;
+  /** Tenant-scoped Drive evidence photo; localEvidencePhotoId is device-only until sync. */
+  evidencePhotoUrl?: string;
+  evidencePhotoFileId?: string;
+  evidencePhotoFileName?: string;
+  evidencePhotoMimeType?: string;
+  localEvidencePhotoId?: string;
+  effectivenessNotes?: string;
+  verifiedBy?: string;
+  verifiedByUserId?: string;
+  verifiedByEmail?: string;
+  verifiedAt?: string;
+}
+
 export interface Incident {
   /** Server-assigned tenant ownership, mirrored locally for safe offline scoping. */
   companyCode?: string;
@@ -135,10 +157,18 @@ export interface Incident {
   fiveWhyAnalysis: string[];
   rootCause: string;
   correctiveActions: string[];
+  /** Server-owned workflow discriminator; new records use per-item controls, legacy records retain package compatibility. */
+  correctiveActionWorkflowVersion?: 'PER_ITEM_V1' | 'LEGACY_PACKAGE';
+  /** Independently assigned, tracked, evidenced, and verified incident actions. */
+  correctiveActionItems?: IncidentCorrectiveActionItem[];
   /** Accountable owner and deadline for the incident corrective-action package. */
   correctiveActionPIC?: string;
   correctiveActionPICEmail?: string;
   correctiveActionPICUserId?: string;
+  correctiveActionPICReconciledBy?: string;
+  correctiveActionPICReconciledByUserId?: string;
+  correctiveActionPICReconciledByEmail?: string;
+  correctiveActionPICReconciledAt?: string;
   correctiveActionTargetDate?: string;
   correctiveActionStatus?: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
   /** Evidence reference/description submitted when the action is implemented. */
