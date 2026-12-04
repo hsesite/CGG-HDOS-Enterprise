@@ -68,6 +68,7 @@ Use a separate test spreadsheet and a staging GAS deployment. Do not run destruc
 
 ### Incident investigation and approvals
 - [ ] Review is rejected unless corrective-action PIC name, valid PIC email, and target date are recorded.
+- [ ] Only the assigned PIC account can update action progress or submit completion evidence; HSE verification is a separate actor.
 - [ ] After review, only verified Foreman Safety/SPV HSE who is not an investigator on that incident can record completion evidence and effectiveness verification.
 - [ ] KTT/Admin CGG closure is rejected until action status is COMPLETED and evidence, effectiveness notes, verifier ID/email, and timestamp exist.
 - [ ] Corrective-action verification is audited even when incident status remains REVIEWED_KTT; audit includes PIC, target date, evidence, effectiveness notes, verifier identity, and timestamp.
