@@ -12,7 +12,7 @@ Last known live baseline (2026-11-21): `health/live` smoke check passed, but `he
 - [ ] Run `npm run uat:live` using the supplied `/exec` deployment URL and dedicated UAT account(s); retain the sanitized `UAT_RESULT_JSON` output.
 - [ ] Configure GitHub Actions secret `HDOS_UAT_ACCOUNTS_JSON` with dedicated test accounts for each required role; never use production operator credentials.
 - [ ] Run the `Live GAS UAT` workflow manually; it must fail closed unless `health/ready=ready` and dedicated account checks are configured and successful.
-- [ ] Confirm the live `health/live` version equals the deployed `gas/Code.gs` release identifier (`C-1E-E` at the current source revision).
+- [ ] Confirm the live `health/live` version equals the deployed `gas/Code.gs` release identifier (`C-1E-F` at the current source revision).
 
 - [ ] Confirm the deployed Apps Script version is the same source revision as the release commit in GitHub.
 - [ ] Confirm the Web App deployment URL used by the frontend points to the intended Apps Script project.
