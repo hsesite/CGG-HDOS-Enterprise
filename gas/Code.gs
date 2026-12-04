@@ -1658,13 +1658,16 @@ function handleRoute_(
           const immutableKeys = ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate'];
           if (immutableKeys.some(function(key) { return String(changedItem[key] || '') !== String(oldItem[key] || ''); })) return error_(403, 'Identitas dan penugasan item tindakan tidak dapat diubah setelah review.');
           if (isAssignedPIC) {
+            if (String(oldItem.status || '') === 'COMPLETED' || String(oldItem.verifiedAt || '').trim()) return error_(409, 'Item yang sudah selesai tidak dapat diubah kembali oleh PIC.');
             if (Object.keys(changedItem).some(function(key) { return ['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate', 'status', 'evidence', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'].indexOf(key) < 0; })) return error_(403, 'Field item tindakan tidak diizinkan.');
             if (String(changedItem.status || '') !== 'IN_PROGRESS' && String(changedItem.status || '') !== 'COMPLETED') return error_(400, 'PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
             if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
+            if (String(oldItem.status || '') === 'IN_PROGRESS' && String(changedItem.status || '') === 'OPEN') return error_(409, 'Status item tidak boleh dikembalikan ke OPEN.');
             if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedBy || '') !== String(oldItem.verifiedBy || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedByEmail || '') !== String(oldItem.verifiedByEmail || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) return error_(403, 'PIC tidak dapat mengubah verifikasi efektivitas.');
           } else {
             if (!isHseVerifier) return error_(403, 'Verifikasi efektivitas tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
             if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
+            if (String(oldItem.verifiedAt || '').trim()) return error_(409, 'Efektivitas item ini sudah diverifikasi dan tidak dapat diubah.');
             if (String(oldItem.status || '') !== 'COMPLETED' || !String(oldItem.evidence || '').trim() || !String(changedItem.effectivenessNotes || '').trim()) return error_(400, 'Verifikasi item memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
             if (String(changedItem.status || '') !== String(oldItem.status || '') || String(changedItem.evidence || '') !== String(oldItem.evidence || '')) return error_(403, 'HSE hanya dapat mencatat verifikasi efektivitas item.');
             changedItem.verifiedBy = String(user.displayName || user.email || 'HSE');
@@ -1723,7 +1726,7 @@ function handleRoute_(
             if (String(picAccount.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'Setiap PIC tindakan harus berasal dari perusahaan pemilik insiden.');
             const picUserId = String(picAccount.id || '').trim();
             if (!picUserId) return error_(409, 'Identitas akun PIC tidak lengkap: ' + picEmail);
-            assignedItems.push(Object.assign({}, item, { pic: String(picAccount.displayName || item.pic).trim(), picEmail: String(picAccount.email || picEmail).trim().toLowerCase(), picUserId: picUserId, status: 'OPEN' }));
+            assignedItems.push(Object.assign({}, item, { pic: String(picAccount.displayName || item.pic).trim(), picEmail: String(picAccount.email || picEmail).trim().toLowerCase(), picUserId: picUserId, status: 'OPEN', evidence: '', effectivenessNotes: '', verifiedBy: '', verifiedByUserId: '', verifiedByEmail: '', verifiedAt: '' }));
           }
           requestedPayload.correctiveActionItems = assignedItems;
         } else {
