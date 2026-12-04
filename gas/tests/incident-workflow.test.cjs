@@ -113,3 +113,33 @@ test('local incident workflow blocks an investigator from reviewing or closing t
   assert.match(block, /reviewedByUserId/);
   assert.match(block, /closedByUserId/);
 });
+
+
+test('incident review requires an accountable corrective-action PIC, email, and target date', () => {
+  assert.match(storeSource, /correctiveActionPICEmail/);
+  assert.match(storeSource, /correctiveActionTargetDate/);
+  assert.match(storeSource, /Review memerlukan PIC tindakan koreksi/);
+  assert.match(backendSource, /Review memerlukan PIC tindakan koreksi/);
+  assert.match(incidentUiSource, /PIC penanggung jawab/);
+  assert.match(incidentUiSource, /Email PIC/);
+  assert.match(incidentUiSource, /Target penyelesaian/);
+});
+
+test('incident closure is blocked until corrective action is completed and HSE effectiveness verification is recorded', () => {
+  assert.match(storeSource, /current\.correctiveActionStatus !== 'COMPLETED'/);
+  assert.match(storeSource, /correctiveActionEvidence/);
+  assert.match(storeSource, /correctiveActionEffectivenessNotes/);
+  assert.match(storeSource, /correctiveActionVerifiedByUserId/);
+  assert.match(backendSource, /existingRecord\.correctiveActionStatus \|\| ''\) !== 'COMPLETED'/);
+  assert.match(backendSource, /correctiveActionVerifiedAt/);
+  assert.match(backendSource, /efektivitas telah diverifikasi HSE/);
+});
+
+test('only an independent verified HSE account can verify corrective-action effectiveness', () => {
+  assert.match(storeSource, /Foreman Safety', 'SPV HSE'\]\.includes\(role\)/);
+  assert.match(storeSource, /if \(isInvestigatorConflict\) throw new Error\('Investigator tidak boleh memverifikasi efektivitas/);
+  assert.match(backendSource, /if \(!isHseVerifier\) return error_\(403, 'Verifikasi tindakan koreksi/);
+  assert.match(backendSource, /incidentActorHasInvestigationConflict_\(existingRecord, user\)/);
+  assert.match(incidentUiSource, /handleVerifyCorrectiveAction/);
+  assert.match(incidentUiSource, /Verifikasi Efektivitas Tindakan/);
+});
