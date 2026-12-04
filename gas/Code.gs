@@ -1642,10 +1642,17 @@ function handleRoute_(
         requestedPayload.investigatorEmails = investigatorEmails;
       } else if (nextIncidentStatus === 'REVIEWED_KTT' && oldIncidentStatus === 'REVIEWED_KTT') {
         const isHseVerifier = isVerified && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; });
-        if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence', 'correctiveActionEffectivenessNotes'].indexOf(key) >= 0; })) {
-          if (!isHseVerifier) return error_(403, 'Verifikasi tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
+        const assignedActionEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
+        const actorEmail = String(user.email || '').trim().toLowerCase();
+        const isAssignedActionPIC = Boolean(assignedActionEmail && assignedActionEmail === actorEmail);
+        if (changedIncidentKeys.length && isAssignedActionPIC && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence'].indexOf(key) >= 0; })) {
+          const actionStatus = String(requestedPayload.correctiveActionStatus || '');
+          if (['IN_PROGRESS', 'COMPLETED'].indexOf(actionStatus) < 0) return error_(400, 'PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
+          if (actionStatus === 'COMPLETED' && !String(requestedPayload.correctiveActionEvidence || '').trim()) return error_(400, 'Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
+        } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return key === 'correctiveActionEffectivenessNotes'; })) {
+          if (!isHseVerifier) return error_(403, 'Verifikasi efektivitas tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
           if (incidentActorHasInvestigationConflict_(existingRecord, user)) return error_(403, 'Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
-          if (String(requestedPayload.correctiveActionStatus || '') !== 'COMPLETED' || !String(requestedPayload.correctiveActionEvidence || '').trim() || !String(requestedPayload.correctiveActionEffectivenessNotes || '').trim()) return error_(400, 'Status selesai memerlukan bukti pelaksanaan dan catatan verifikasi efektivitas.');
+          if (String(existingRecord.correctiveActionStatus || '') !== 'COMPLETED' || !String(existingRecord.correctiveActionEvidence || '').trim() || !String(requestedPayload.correctiveActionEffectivenessNotes || '').trim()) return error_(400, 'Verifikasi efektivitas memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
           requestedPayload.correctiveActionVerifiedBy = String(user.displayName || user.email || 'HSE');
           requestedPayload.correctiveActionVerifiedByUserId = String(user.id || '').trim();
           requestedPayload.correctiveActionVerifiedByEmail = String(user.email || '').trim().toLowerCase();
