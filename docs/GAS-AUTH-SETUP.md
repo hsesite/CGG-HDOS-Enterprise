@@ -24,7 +24,7 @@ Versi GAS yang diperbarui menyimpan hash SHA-256 bersalt untuk password akun bar
 3. Simpan Client ID sebagai GitHub Actions repository secret `VITE_GOOGLE_CLIENT_ID`.
 4. Pada Apps Script, buka **Project Settings → Script Properties**, lalu buat `GOOGLE_CLIENT_ID` dengan nilai Client ID yang sama.
 5. Deploy ulang Apps Script sebagai Web App dengan akses sesuai kebijakan perusahaan, lalu pastikan URL deployment sama dengan `VITE_GAS_URL`.
-6. Setelah semua Script Properties wajib tersedia dan akses Google Drive telah diotorisasi, jalankan fungsi `prepareBackendAfterVerifiedBackup()` satu kali dari editor Apps Script. Fungsi ini membuat dan memverifikasi salinan penuh sebelum migrasi, menjalankan rekonsiliasi schema non-destruktif, memasang trigger backup harian pukul 02:00 sesuai timezone project, membuat backup pascamigrasi, lalu menghasilkan diagnosis readiness. Fungsi tidak menghapus data operasional dan tidak mengatur domain pendaftaran CGG. Jika proses gagal, hentikan dan periksa Execution Log sebelum mencoba ulang.
+6. Setelah semua Script Properties wajib tersedia dan akses Google Drive telah diotorisasi, jalankan fungsi `prepareBackendAfterVerifiedBackup()` satu kali dari editor Apps Script. Fungsi ini membuat dan memverifikasi salinan penuh sebelum migrasi, menjalankan rekonsiliasi schema non-destruktif, memasang trigger backup harian pukul 02:00 sesuai timezone project, membuat backup pascamigrasi, lalu menghasilkan diagnosis readiness. Fungsi tidak menghapus data operasional dan tidak mengatur pembatasan domain pendaftaran. Jika proses gagal, hentikan dan periksa Execution Log sebelum mencoba ulang.
 7. Jika ingin membersihkan data operasional di Spreadsheet, set Script Property `CONFIRM_CLEAN_START` ke `DELETE_HDOS_OPERATIONAL_DATA`, lalu jalankan fungsi `clearOperationalDataForCleanStart()` secara manual. Fungsi ini mempertahankan sheet `users` dan `audit_logs`; jangan jalankan sebelum backup.
 8. Setelah selesai, hapus Script Property konfirmasi jika belum otomatis terhapus, lalu verifikasi semua sheet dan akun.
 9. Identifikasi akun administrator melalui email yang kepemilikannya telah diverifikasi secara terpisah oleh perusahaan. Pastikan hanya akun yang secara resmi ditunjuk memiliki role persis `Admin CGG` dan status `ACTIVE`. Jangan menaikkan akun KTT/SPV/Foreman menjadi `Admin CGG` hanya untuk mengatasi kendala akses. Perubahan role administrator harus mendapat persetujuan dan dicatat; jangan mengubah password/hash atau `googleSub` secara manual. Setelah perubahan, logout dan login kembali agar sesi diperbarui. Jangan membagikan akses edit sheet kepada seluruh karyawan.
@@ -49,7 +49,7 @@ Tindak lanjut berdasarkan hasil:
 - `spreadsheetConfigured=false`: administrator mengisi `HDOS_SPREADSHEET_ID`.
 - `spreadsheetAccessible=false`: periksa ID dan izin akses akun pemilik/eksekutor Apps Script.
 - `missingSheets` atau `invalidSchemaSheets` tidak kosong: setelah Script Properties dan izin Drive siap, gunakan `prepareBackendAfterVerifiedBackup()` agar backup penuh diverifikasi sebelum `setup()` merekonsiliasi schema.
-- `googleOAuthConfigured=false`: isi `GOOGLE_CLIENT_ID` dengan Client ID Web yang sama dengan frontend. Pendaftaran menerima email Google terverifikasi dari domain mana pun; pembatasan akses dilakukan melalui perusahaan, role, dan otorisasi backend, bukan domain email.
+- `googleOAuthConfigured=false`: isi `GOOGLE_CLIENT_ID` dengan Client ID Web yang sama dengan frontend. Pendaftaran menerima email Google terverifikasi dari domain mana pun; akses tetap dibatasi berdasarkan perusahaan, role, dan otorisasi backend.
 - `backupFolderAccessible=false`: periksa `HDOS_BACKUP_FOLDER_ID` dan akses Drive.
 - `dailyBackupTriggerInstalled=false`: jalankan `installDailyDatabaseBackupTrigger()` setelah otorisasi Apps Script, atau gunakan workflow `prepareBackendAfterVerifiedBackup()`.
 - `recentSuccessfulBackup=false`: jalankan backup terverifikasi setelah schema siap; workflow persiapan membuat backup pascamigrasi dan readiness memerlukan backup sukses dalam 30 jam terakhir.
@@ -75,36 +75,24 @@ Setelah tindakan administrator selesai, jalankan diagnosis kembali. Kemudian dep
 - Endpoint Repository/berkas masih perlu integrasi cloud tersendiri. Dokumen yang hanya tersimpan di IndexedDB satu browser belum dapat dibagikan aman lintas perangkat atau dijadikan sumber dokumen kontraktor/subkon lintas perusahaan.
 
 
-## Otomatisasi onboarding berdasarkan master perusahaan
+## Pendaftaran akun dengan email global dan master perusahaan
 
-Versi GAS onboarding terbaru memakai sheet `companies` sebagai master perusahaan. Setelah script GAS terbaru dipasang dan di-deploy, Admin CGG dapat menambah dan memperbarui master ini langsung melalui **Pengaturan → Kontraktor** di HDOS; perubahan dikirim ke server Spreadsheet, bukan hanya IndexedDB browser. Fungsi `setup()` membuat sheet dan header jika belum ada; buat backup Spreadsheet terlebih dahulu sebelum menjalankan setup di produksi.
+- Semua akun Google dengan email terverifikasi dapat digunakan untuk mendaftar, termasuk Gmail dan alamat email dari domain lain. Tidak ada pemeriksaan `CGG_EMAIL_DOMAINS` atau `CGG_ALLOWED_EMAILS`.
+- Pendaftar wajib memilih perusahaan yang tersedia pada formulir. Pilihan `CGG` adalah perusahaan owner/internal yang disediakan aplikasi; pilihan Contractor dan Subkon berasal dari master perusahaan aktif pada sheet `companies`.
+- Backend tetap memvalidasi kode perusahaan. Contractor/Subkon harus terdaftar `ACTIVE`; Subkon juga wajib memiliki Contractor induk yang aktif dan relasi parent yang benar. Perusahaan yang tidak terdaftar atau nonaktif ditolak.
+- Akun yang mendaftar sendiri langsung berstatus `ACTIVE` dengan role awal `Employee` dan `roleVerified=false`. Nama jabatan yang diketik hanya metadata, bukan pemberian hak akses.
+- Role tinggi (KTT, SPT, SPV, Project Manager, Superintendent, Supervisor, Foreman, SPV HSE, Foreman Safety, PJO) hanya dapat diberikan dan diverifikasi oleh Admin CGG. Email atau domain tidak pernah memberikan hak Admin.
+- Kolom `emailDomains` dan `autoProvision` pada master lama dapat dipertahankan untuk kompatibilitas data, tetapi tidak digunakan untuk membatasi pendaftaran Google atau menentukan role. Jangan meminta pengguna mengisi domain email agar dapat mendaftar.
+- `GET /api/public/companies` menyediakan daftar pilihan perusahaan aktif untuk formulir Google Sign-In. Perubahan kode backend harus di-deploy sebagai versi Web App GAS baru; perubahan di GitHub/Library tidak otomatis memperbarui deployment.
 
-Kolom sheet `companies` (dikelola dari Pengaturan HDOS; sheet juga dapat diaudit langsung oleh Admin):
-- `companyCode`: kode unik, misalnya SLS atau VIP.
-- `companyName`: nama resmi yang tampil pada pilihan perusahaan.
-- `role`: `Contractor` atau `Subkon` untuk provisioning otomatis.
-- `parentCompanyCode`: wajib diisi untuk Subkon dan harus menunjuk ke perusahaan Contractor induk yang aktif.
-- `emailDomains`: domain email perusahaan yang sudah diverifikasi, pisahkan beberapa domain dengan koma atau titik koma.
-- `autoProvision`: `TRUE` untuk mengaktifkan pembuatan akun otomatis setelah domain cocok.
-- `status`: `ACTIVE` agar perusahaan tampil pada daftar pendaftaran.
+## Kontrol unduhan dan pembatasan perusahaan
 
-Contoh konfigurasi (ganti domain dengan domain resmi yang benar-benar telah diverifikasi; pengisian dilakukan dari formulir Tambah Perusahaan di Pengaturan HDOS):
-- SLS | PT Sentosa Laju Sejahtera | Contractor | [kosong] | [domain resmi SLS] | TRUE | ACTIVE
-- VIP | PT Vendoura Inti Perkasa | Contractor | [domain resmi VIP] | TRUE | ACTIVE
-- Kode Subkon | Nama Subkon | Subkon | SLS | [domain resmi Subkon] | TRUE | ACTIVE
-
-Pendaftaran umum tidak memerlukan domain perusahaan. Pengguna hanya dapat memilih perusahaan aktif dari master dan akan mendapat role `Employee` dengan akses terbatas. Domain email tidak digunakan untuk memberikan hak admin. Role Company Admin hanya dapat ditetapkan oleh Admin CGG.
-
-Endpoint publik `GET /api/public/companies` menyediakan pilihan perusahaan aktif untuk formulir Google Sign-In. Setelah mengubah GAS, deploy sebagai versi baru. Isi master perusahaan hanya dengan kode dan domain yang telah diverifikasi.
-
-
-## Pendaftaran lintas domain dan kontrol unduhan
-
-- Akun yang memilih `CGG` hanya diterima jika email Google terverifikasi memakai domain yang diizinkan. Akun langsung berstatus `ACTIVE`, tetapi role awal tetap `Employee`.
-- Posisi `KTT`, `SPV HSE`, `Foreman Safety`, dan `Project Manager` disimpan sebagai metadata profil. Admin CGG perlu menetapkan role aplikasi secara eksplisit untuk memberikan kewenangan persetujuan/kontrol. Jangan mengubah role otomatis hanya berdasarkan teks jabatan.
-- Frontend hanya menampilkan unduh/ekspor untuk `companyCode=CGG` atau `Admin CGG`. Akun kontraktor/subkon tetap dapat membuka pratinjau file tetapi tidak melihat tombol unduh/ekspor.
+- Frontend hanya menampilkan unduh/ekspor untuk `companyCode=CGG` atau `Admin CGG`. Akun kontraktor/subkon tetap dapat membuka pratinjau file sesuai hak akses, tetapi tidak melihat tombol unduh/ekspor.
+- Admin CGG memiliki akses administratif seluruh perusahaan.
+- KTT/SPT/SPV yang telah diverifikasi memiliki cakupan pengawasan terhadap seluruh Contractor aktif dan seluruh Subkon aktif di bawah Contractor tersebut; akses ini bersifat baca-saja kecuali alur persetujuan khusus yang diizinkan.
+- Contractor hanya dapat melihat/mengelola data perusahaannya sendiri dan Subkon aktif yang terdaftar di bawahnya.
+- Subkon hanya dapat melihat/mengelola data perusahaannya sendiri. Data antarperusahaan tidak boleh tercampur.
 - Setelah mengganti `Code.gs`, simpan perubahan dan deploy Apps Script sebagai **New version**. Perubahan file di Library atau GitHub tidak memperbarui deployment GAS secara otomatis.
-
 
 ## Kebijakan verifikasi jabatan tinggi dan akses modul (HDOS)
 
