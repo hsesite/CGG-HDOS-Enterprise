@@ -3333,6 +3333,16 @@ test('PICA actions are protected from repeated clicks and validate evidence file
 });
 
 
+test('Hazard-origin PICA requires a closure method in UI, local store, and GAS persistence', () => {
+  assert.match(picaUiSource, /selectedPica\.source === 'HAZARD' && !closureMethod\.trim\(\)/);
+  assert.match(picaUiSource, /Metode penutupan temuan Hazard \*/);
+  assert.match(picaUiSource, /closureMethod: closureMethod\.trim\(\)/);
+  assert.match(picaStoreSource, /current\.source === 'HAZARD' && !String\(updates\.closureMethod \|\| current\.closureMethod \|\| ''\)\.trim\(\)/);
+  assert.match(picaStoreSource, /'status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl'/);
+  assert.match(source, /existingRecord\.source \|\| ''\)\.trim\(\)\.toUpperCase\(\) === 'HAZARD' && !String\(requestedPayload\.closureMethod/);
+  assert.match(source, /'status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl'/);
+});
+
 test('PICA final closure allows Admin CGG override and otherwise requires verified SPV HSE plus ordered approvals', () => {
   const helperStart = source.indexOf('function enforcePicaClosureRules_(');
   const helperEnd = source.indexOf('function createSessionResponse_(', helperStart);
