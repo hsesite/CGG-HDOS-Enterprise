@@ -285,3 +285,15 @@ test('new incident creation server-stamps the per-item workflow and ignores clie
   assert.match(backendSource, /PER_ITEM_V1' && actionItems\.length === 0/);
   assert.match(storeSource, /PER_ITEM_V1' && actionItems\.length === 0/);
 });
+
+
+test('reviewed legacy incidents retain PIC progress and HSE verification controls with Admin CGG identity reconciliation', () => {
+  assert.match(incidentUiSource, /Kompatibilitas tindakan koreksi legacy/);
+  assert.match(incidentUiSource, /handleUpdateLegacyCorrectiveAction/);
+  assert.match(incidentUiSource, /handleVerifyLegacyCorrectiveAction/);
+  assert.match(incidentUiSource, /canReconcileLegacyPIC/);
+  assert.match(backendSource, /correctiveActionPICReconciledByUserId/);
+  assert.match(backendSource, /Akun PIC legacy harus berasal dari perusahaan pemilik insiden/);
+  assert.match(backendSource, /oldItems\.length === 0 && isAdmin && !String\(existingRecord\.correctiveActionPICUserId/);
+  assert.match(storeSource, /Admin CGG harus mengisi nama dan email akun PIC legacy yang valid/);
+});
