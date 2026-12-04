@@ -33,7 +33,7 @@ export const IncidentModule: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState<'list' | 'report'>(canCreateIncident ? 'report' : 'list');
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(store.incidents[0] || null);
-  const selectedIncidentReadyForReview = Boolean(selectedIncident && (selectedIncident.fiveWhyAnalysis || []).filter(item => String(item || '').trim()).length >= 5 && String(selectedIncident.rootCause || '').trim() && (selectedIncident.correctiveActions || []).some(item => String(item || '').trim()) && String(selectedIncident.correctiveActionPIC || '').trim() && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(selectedIncident.correctiveActionPICEmail || '').trim()) && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(selectedIncident.correctiveActionTargetDate || '').trim()));
+  const selectedIncidentReadyForReview = Boolean(selectedIncident && (selectedIncident.fiveWhyAnalysis || []).filter(item => String(item || '').trim()).length >= 5 && String(selectedIncident.rootCause || '').trim() && (selectedIncident.correctiveActions || []).some(item => String(item || '').trim()) && String(selectedIncident.correctiveActionPIC || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(selectedIncident.correctiveActionPICEmail || '').trim()) && /^\d{4}-\d{2}-\d{2}$/.test(String(selectedIncident.correctiveActionTargetDate || '').trim()));
 
   // New incident form state
   const [title, setTitle] = useState('');
