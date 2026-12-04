@@ -16,9 +16,9 @@ Last known live baseline (2026-11-21): `health/live` smoke check passed, but `he
 
 - [ ] Confirm the deployed Apps Script version is the same source revision as the release commit in GitHub.
 - [ ] Confirm the Web App deployment URL used by the frontend points to the intended Apps Script project.
-- [ ] Confirm Script Properties: `HDOS_SPREADSHEET_ID`, `GOOGLE_CLIENT_ID`, `CGG_EMAIL_DOMAINS` or `CGG_ALLOWED_EMAILS`, `HDOS_BACKUP_FOLDER_ID`.
+- [ ] Confirm Script Properties: `HDOS_SPREADSHEET_ID`, `GOOGLE_CLIENT_ID`, `HDOS_BACKUP_FOLDER_ID` (if already created/configured).
 - [ ] Confirm the executing identity can read/write the central Spreadsheet and required Drive folders.
-- [ ] Open `/api/health/ready`; require `status=ready`, all schema checks, OAuth/registration policy, backup folder, daily trigger, and recent successful backup.
+- [ ] Open `/api/health/ready`; require `status=ready`, all schema checks, Google OAuth, backup folder, daily trigger, and recent successful backup.
 - [ ] Confirm required sheets and headers exist; record missing/invalid schema counts as zero.
 - [ ] Create one approved test record, verify its row and audit entry in the central Spreadsheet, then verify the API returns the same record.
 - [ ] Confirm no production data is written to a test Spreadsheet and no test data is written to production.
