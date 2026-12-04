@@ -186,7 +186,7 @@ export const IncidentModule: React.FC = () => {
 
   const handleReconcileLegacyPIC = async () => {
     if (!selectedIncident) return;
-    if (!legacyPICNameDraft.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(legacyPICEmailDraft.trim())) { window.alert('Isi nama dan email akun PIC yang benar sebelum rekonsiliasi.'); return; }
+    if (!legacyPICNameDraft.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyPICEmailDraft.trim())) { window.alert('Isi nama dan email akun PIC yang benar sebelum rekonsiliasi.'); return; }
     try {
       const updated = await store.updateIncident(selectedIncident.id, {
         correctiveActionPIC: legacyPICNameDraft.trim(),
@@ -448,30 +448,62 @@ export const IncidentModule: React.FC = () => {
                 {selectedIncident.status === 'REVIEWED_KTT' && (
                   <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 space-y-3">
                     <h4 className="text-xs font-bold text-emerald-200">Pengendalian Tindakan Koreksi per Item</h4>
-                    {(selectedIncident.correctiveActionItems || []).map((item, index) => {
-                      const isAssignedPIC = Boolean(item.picUserId ? sessionUser?.id && String(item.picUserId) === String(sessionUser.id) && String(item.picEmail || '').toLowerCase() === String(sessionUser.email || '').toLowerCase() : sessionUser?.email && String(item.picEmail || '').toLowerCase() === String(sessionUser.email).toLowerCase());
-                      return <div key={item.id} className="rounded-lg border border-white/10 bg-black/25 p-3 space-y-2">
-                        <div className="text-xs font-semibold text-white">{index + 1}. {item.description}</div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] text-neutral-300"><div>PIC: <strong>{item.pic}</strong></div><div>Email: <strong>{item.picEmail}</strong></div><div>Target: <strong>{item.targetDate}</strong></div></div>
-                        <div className="text-[10px] text-neutral-300">Status: <strong>{item.status || 'OPEN'}</strong></div>
-                        {isAssignedPIC && item.status !== 'COMPLETED' && <>
-                          <textarea rows={2} value={actionEvidenceDrafts[item.id] || ''} onChange={event => setActionEvidenceDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Uraian bukti pelaksanaan / nomor dokumen"/>
-                          <label className="block text-[10px] text-neutral-300">Foto bukti tindakan (opsional, JPG/PNG/WEBP maks. 5 MB)
-                            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => setActionEvidenceFiles(state => ({ ...state, [item.id]: event.target.files?.[0] || null }))} disabled={Boolean(item.evidencePhotoUrl || item.localEvidencePhotoId)} className="mt-1 block w-full text-[10px] text-neutral-300 file:mr-2 file:rounded-lg file:border-0 file:bg-amber-400/15 file:px-2 file:py-1.5 file:text-[10px] file:text-amber-200"/>
-                            <span className="mt-1 block text-[10px] text-neutral-500">{actionEvidenceFiles[item.id]?.name || item.evidencePhotoFileName || (item.localEvidencePhotoId ? 'Foto tersimpan di perangkat; menunggu sinkronisasi' : 'Foto akan disimpan offline lalu diunggah ke Drive saat tersambung')}</span>
-                          </label>
-                          <div className="flex flex-wrap gap-2">{item.status !== 'IN_PROGRESS' && <button type="button" onClick={() => void handleUpdateCorrectiveAction(item.id, 'IN_PROGRESS')} className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-[10px] text-amber-200">Dalam Proses</button>}<button type="button" onClick={() => void handleUpdateCorrectiveAction(item.id, 'COMPLETED')} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Kirim Bukti</button></div>
+                    {(selectedIncident.correctiveActionItems || []).length > 0 ? (
+                      (selectedIncident.correctiveActionItems || []).map((item, index) => {
+                        const isAssignedPIC = Boolean(item.picUserId ? sessionUser?.id && String(item.picUserId) === String(sessionUser.id) && String(item.picEmail || '').toLowerCase() === String(sessionUser.email || '').toLowerCase() : sessionUser?.email && String(item.picEmail || '').toLowerCase() === String(sessionUser.email).toLowerCase());
+                        return <div key={item.id} className="rounded-lg border border-white/10 bg-black/25 p-3 space-y-2">
+                          <div className="text-xs font-semibold text-white">{index + 1}. {item.description}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] text-neutral-300"><div>PIC: <strong>{item.pic}</strong></div><div>Email: <strong>{item.picEmail}</strong></div><div>Target: <strong>{item.targetDate}</strong></div></div>
+                          <div className="text-[10px] text-neutral-300">Status: <strong>{item.status || 'OPEN'}</strong></div>
+                          {isAssignedPIC && item.status !== 'COMPLETED' && <>
+                            <textarea rows={2} value={actionEvidenceDrafts[item.id] || ''} onChange={event => setActionEvidenceDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Uraian bukti pelaksanaan / nomor dokumen"/>
+                            <label className="block text-[10px] text-neutral-300">Foto bukti tindakan (opsional, JPG/PNG/WEBP maks. 5 MB)
+                              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => setActionEvidenceFiles(state => ({ ...state, [item.id]: event.target.files?.[0] || null }))} disabled={Boolean(item.evidencePhotoUrl || item.localEvidencePhotoId)} className="mt-1 block w-full text-[10px] text-neutral-300 file:mr-2 file:rounded-lg file:border-0 file:bg-amber-400/15 file:px-2 file:py-1.5 file:text-[10px] file:text-amber-200"/>
+                              <span className="mt-1 block text-[10px] text-neutral-500">{actionEvidenceFiles[item.id]?.name || item.evidencePhotoFileName || (item.localEvidencePhotoId ? 'Foto tersimpan di perangkat; menunggu sinkronisasi' : 'Foto akan disimpan offline lalu diunggah ke Drive saat tersambung')}</span>
+                            </label>
+                            <div className="flex flex-wrap gap-2">{item.status !== 'IN_PROGRESS' && <button type="button" onClick={() => void handleUpdateCorrectiveAction(item.id, 'IN_PROGRESS')} className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-[10px] text-amber-200">Dalam Proses</button>}<button type="button" onClick={() => void handleUpdateCorrectiveAction(item.id, 'COMPLETED')} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Kirim Bukti</button></div>
+                          </>}
+                          {item.evidence && <div className="text-[10px] text-neutral-300">Bukti: {item.evidence}</div>}
+                          {item.evidencePhotoUrl && <a href={item.evidencePhotoUrl} target="_blank" rel="noreferrer" className="inline-flex text-[10px] text-sky-300 underline">Lihat foto bukti tersimpan</a>}
+                          {item.status === 'COMPLETED' && !item.verifiedAt && canVerifySelectedIncident && <>
+                            <textarea rows={2} value={actionEffectivenessDrafts[item.id] || ''} onChange={event => setActionEffectivenessDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Catatan verifikasi efektivitas HSE *"/>
+                            <button type="button" onClick={() => void handleVerifyCorrectiveAction(item.id)} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Verifikasi Efektivitas</button>
+                          </>}
+                          {item.effectivenessNotes && <div className="text-[10px] text-neutral-300">Efektivitas: {item.effectivenessNotes}</div>}
+                          {item.verifiedAt && <div className="text-[10px] text-emerald-200">Diverifikasi oleh {item.verifiedBy || '-'} pada {new Date(item.verifiedAt).toLocaleString('id-ID')}</div>}
+                        </div>;
+                      })
+                    ) : (
+                      <div className="rounded-lg border border-amber-400/20 bg-black/25 p-3 space-y-3">
+                        <div className="text-[10px] font-bold text-amber-200">Kompatibilitas tindakan koreksi legacy</div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] text-neutral-300">
+                          <div>PIC: <strong>{selectedIncident.correctiveActionPIC || '-'}</strong></div>
+                          <div>Email: <strong>{selectedIncident.correctiveActionPICEmail || '-'}</strong></div>
+                          <div>Target: <strong>{selectedIncident.correctiveActionTargetDate || '-'}</strong></div>
+                        </div>
+                        <div className="text-[10px] text-neutral-300">Tindakan: <strong>{(selectedIncident.correctiveActions || []).join('; ') || '-'}</strong></div>
+                        <div className="text-[10px] text-neutral-300">Status: <strong>{selectedIncident.correctiveActionStatus || 'OPEN'}</strong></div>
+                        {canReconcileLegacyPIC && <>
+                          <div className="text-[10px] text-amber-200">Identitas akun PIC lama belum memiliki ID akun terverifikasi. Admin CGG dapat memulihkan penugasan dengan memilih akun aktif dari perusahaan pemilik insiden.</div>
+                          <input value={legacyPICNameDraft} onChange={event => setLegacyPICNameDraft(event.target.value)} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Nama PIC legacy *"/>
+                          <input type="email" value={legacyPICEmailDraft} onChange={event => setLegacyPICEmailDraft(event.target.value)} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Email akun PIC aktif *"/>
+                          <button type="button" onClick={() => void handleReconcileLegacyPIC()} className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-[10px] font-bold text-amber-200">Validasi & Pulihkan Identitas PIC</button>
                         </>}
-                        {item.evidence && <div className="text-[10px] text-neutral-300">Bukti: {item.evidence}</div>}
-                        {item.evidencePhotoUrl && <a href={item.evidencePhotoUrl} target="_blank" rel="noreferrer" className="inline-flex text-[10px] text-sky-300 underline">Lihat foto bukti tersimpan</a>}
-                        {item.status === 'COMPLETED' && !item.verifiedAt && canVerifyCorrectiveAction && <>
-                          <textarea rows={2} value={actionEffectivenessDrafts[item.id] || ''} onChange={event => setActionEffectivenessDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Catatan verifikasi efektivitas HSE *"/>
-                          <button type="button" onClick={() => void handleVerifyCorrectiveAction(item.id)} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Verifikasi Efektivitas</button>
+                        {!selectedIncident.correctiveActionPICUserId && !canReconcileLegacyPIC && <div className="text-[10px] text-amber-200">PIC legacy belum memiliki ID akun. Minta Admin CGG melakukan rekonsiliasi identitas sebelum PIC melanjutkan.</div>}
+                        {selectedIncident.correctiveActionPICReconciledAt && <div className="text-[10px] text-neutral-400">Identitas PIC direkonsiliasi oleh {selectedIncident.correctiveActionPICReconciledBy || '-'} pada {new Date(selectedIncident.correctiveActionPICReconciledAt).toLocaleString('id-ID')}</div>}
+                        {canUpdateLegacyCorrectiveAction && <>
+                          <textarea rows={2} value={legacyEvidenceDraft} onChange={event => setLegacyEvidenceDraft(event.target.value)} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Uraian bukti pelaksanaan / nomor dokumen"/>
+                          <div className="flex flex-wrap gap-2">{selectedIncident.correctiveActionStatus !== 'IN_PROGRESS' && <button type="button" onClick={() => void handleUpdateLegacyCorrectiveAction('IN_PROGRESS')} className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-[10px] text-amber-200">Dalam Proses</button>}<button type="button" onClick={() => void handleUpdateLegacyCorrectiveAction('COMPLETED')} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Kirim Bukti</button></div>
                         </>}
-                        {item.effectivenessNotes && <div className="text-[10px] text-neutral-300">Efektivitas: {item.effectivenessNotes}</div>}
-                        {item.verifiedAt && <div className="text-[10px] text-emerald-200">Diverifikasi oleh {item.verifiedBy || '-'} pada {new Date(item.verifiedAt).toLocaleString('id-ID')}</div>}
-                      </div>;
-                    })}
+                        {selectedIncident.correctiveActionEvidence && <div className="text-[10px] text-neutral-300">Bukti: {selectedIncident.correctiveActionEvidence}</div>}
+                        {selectedIncident.correctiveActionStatus === 'COMPLETED' && !selectedIncident.correctiveActionVerifiedAt && canVerifySelectedIncident && <>
+                          <textarea rows={2} value={legacyEffectivenessDraft} onChange={event => setLegacyEffectivenessDraft(event.target.value)} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Catatan verifikasi efektivitas HSE *"/>
+                          <button type="button" onClick={() => void handleVerifyLegacyCorrectiveAction()} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Verifikasi Efektivitas</button>
+                        </>}
+                        {selectedIncident.correctiveActionEffectivenessNotes && <div className="text-[10px] text-neutral-300">Efektivitas: {selectedIncident.correctiveActionEffectivenessNotes}</div>}
+                        {selectedIncident.correctiveActionVerifiedAt && <div className="text-[10px] text-emerald-200">Diverifikasi oleh {selectedIncident.correctiveActionVerifiedBy || '-'} pada {new Date(selectedIncident.correctiveActionVerifiedAt).toLocaleString('id-ID')}</div>}
+                      </div>
+                    )}
                   </div>
                 )}
 
