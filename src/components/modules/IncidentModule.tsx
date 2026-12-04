@@ -12,6 +12,12 @@ import { getCurrentUser } from '../../core/auth-utils';
 
 type CorrectiveActionDraft = { id: string; description: string; pic: string; picEmail: string; targetDate: string };
 
+const isValidCalendarDate = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
 export const IncidentModule: React.FC = () => {
   const store = useHDOSStore();
   const currentUser = hdosAuth.getCurrentUser();
@@ -35,7 +41,19 @@ export const IncidentModule: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState<'list' | 'report'>(canCreateIncident ? 'report' : 'list');
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(store.incidents[0] || null);
-  const selectedIncidentReadyForReview = Boolean(selectedIncident && (selectedIncident.fiveWhyAnalysis || []).filter(item => String(item || '').trim()).length >= 5 && String(selectedIncident.rootCause || '').trim() && (selectedIncident.correctiveActionItems || []).length > 0 && (selectedIncident.correctiveActionItems || []).every(item => String(item.description || '').trim() && String(item.pic || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) && /^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || '').trim())));
+  const isInvestigatorOnSelectedIncident = Boolean(selectedIncident && (
+    (selectedIncident.investigatorUserIds || []).includes(String(sessionUser?.id || '')) ||
+    (selectedIncident.investigatorEmails || []).some(email => String(email || '').trim().toLowerCase() === String(sessionUser?.email || '').trim().toLowerCase())
+  ));
+  const canVerifySelectedIncident = canVerifyCorrectiveAction && !isInvestigatorOnSelectedIncident;
+  const selectedIncidentActionsVerified = Boolean(selectedIncident && (
+    (selectedIncident.correctiveActionItems || []).length
+      ? selectedIncident.correctiveActionItems!.every(item => item.status === 'COMPLETED' && String(item.evidence || '').trim() && String(item.effectivenessNotes || '').trim() && String(item.verifiedByUserId || '').trim() && String(item.verifiedAt || '').trim())
+      : selectedIncident.correctiveActionStatus === 'COMPLETED' && String(selectedIncident.correctiveActionEvidence || '').trim() && String(selectedIncident.correctiveActionEffectivenessNotes || '').trim() && String(selectedIncident.correctiveActionVerifiedByUserId || '').trim() && String(selectedIncident.correctiveActionVerifiedAt || '').trim()
+  ));
+  const canCloseSelectedIncident = Boolean(selectedIncident && canCloseIncident && selectedIncident.status === 'REVIEWED_KTT' && selectedIncidentActionsVerified && (isAdminCGG || (!isInvestigatorOnSelectedIncident && Boolean(selectedIncident.reviewedByUserId))));
+
+  const selectedIncidentReadyForReview = Boolean(selectedIncident && (selectedIncident.fiveWhyAnalysis || []).filter(item => String(item || '').trim()).length >= 5 && String(selectedIncident.rootCause || '').trim() && (selectedIncident.correctiveActionItems || []).length > 0 && (selectedIncident.correctiveActionItems || []).every(item => String(item.description || '').trim() && String(item.pic || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) && isValidCalendarDate(String(item.targetDate || '').trim())));
 
   // New incident form state
   const [title, setTitle] = useState('');
@@ -407,7 +425,7 @@ export const IncidentModule: React.FC = () => {
                   </div>
                 )}
 
-                {canCloseIncident && selectedIncident.status === 'REVIEWED_KTT' && (
+                {canCloseSelectedIncident && (
                   <div className="flex justify-end">
                     <button type="button" onClick={() => void handleCloseIncident()} className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-black">Tutup Insiden</button>
                   </div>
