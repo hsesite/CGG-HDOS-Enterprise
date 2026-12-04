@@ -266,7 +266,9 @@ test('corrective-action item updates cannot replace, duplicate, add, or omit ori
 
 
 test('PIC cannot alter evidence after completion or after HSE verification; existing approval cannot survive changed evidence', () => {
+  assert.match(backendSource, /Item yang sudah diverifikasi tidak dapat diubah kembali; bukti dan persetujuannya terkunci/);
   assert.match(backendSource, /String\(oldItem\.status \|\| ''\) === 'COMPLETED' \|\| String\(oldItem\.verifiedAt \|\| ''\)\.trim\(\)/);
+  assert.match(storeSource, /Item yang sudah diverifikasi tidak dapat diubah kembali; bukti dan persetujuannya terkunci/);
   assert.match(storeSource, /oldItem\.status === 'COMPLETED' \|\| String\(oldItem\.verifiedAt \|\| ''\)\.trim\(\)/);
   assert.match(backendSource, /PIC tidak dapat mengubah verifikasi efektivitas/);
   assert.match(storeSource, /PIC tidak dapat mengubah verifikasi efektivitas/);
