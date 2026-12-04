@@ -1320,7 +1320,8 @@ export class HDOSCentralStore {
       }
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
     } else if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT') {
-      const isAssignedActionPIC = Boolean(actorEmail && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
+      const assignedActionPICId = String(current.correctiveActionPICUserId || '').trim();
+      const isAssignedActionPIC = Boolean(assignedActionPICId ? actorId && actorId === assignedActionPICId && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase() : actorEmail && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
       const isHseVerifier = isVerified && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
       if (isAssignedActionPIC) {
         const allowedKeys = ['correctiveActionStatus', 'correctiveActionEvidence'];
