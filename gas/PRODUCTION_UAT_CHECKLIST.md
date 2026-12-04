@@ -79,6 +79,9 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] The original unique action-item ID set remains unchanged after review; API rejects add/delete/replace/duplicate attempts.
 - [ ] Audit retains status transitions and item-level PIC, target date, text/photo evidence, effectiveness notes, verifier identity, and timestamp.
 - [ ] Legacy incidents without per-item data remain on the legacy package-level compatibility path; newly investigated incidents use per-item tracking.
+- [ ] Existing REVIEWED_KTT legacy incidents still show package-level PIC progress, evidence submission, and HSE effectiveness verification controls.
+- [ ] If a legacy PIC has no immutable user ID, only Admin CGG can reconcile the PIC using an ACTIVE account from the incident's own tenant; server stamps and audits the reconciler identity/time.
+- [ ] A reconciled legacy PIC can submit evidence only after server sync confirms the immutable user ID; cross-tenant or inactive accounts are rejected.
 
 - [ ] Eligible roles can submit an incident; ineligible and unverified elevated roles cannot.
 - [ ] Verified Foreman Safety/SPV HSE can complete investigation fields through the Incident-specific local and backend authorization paths.
