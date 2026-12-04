@@ -2116,7 +2116,7 @@ function isCggEmailAllowed_(email) {
   // boundaries are enforced by companyCode, role, and server authorization,
   // not by restricting users to a corporate email domain.
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
 }
 
 function appendUniqueUser_(email, rowValues) {
