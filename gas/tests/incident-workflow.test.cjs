@@ -204,3 +204,18 @@ test('completed or verified corrective-action items cannot be modified again by 
   assert.match(storeSource, /oldItem\.status === 'COMPLETED'/);
   assert.match(storeSource, /oldItem\.verifiedAt/);
 });
+
+
+test('corrective-action target dates must be real calendar dates, not normalized impossible dates', () => {
+  const start = backendSource.indexOf('function isValidISODateString_(');
+  const end = backendSource.indexOf('\nfunction incidentActorHasInvestigationConflict_(', start);
+  assert.ok(start >= 0 && end > start);
+  const context = { String, Date, isNaN };
+  require('node:vm').createContext(context);
+  require('node:vm').runInContext(backendSource.slice(start, end), context);
+  assert.equal(context.isValidISODateString_('2026-12-04'), true);
+  assert.equal(context.isValidISODateString_('2026-02-31'), false);
+  assert.equal(context.isValidISODateString_('2026-13-01'), false);
+  assert.equal(context.isValidISODateString_('04-12-2026'), false);
+  assert.match(storeSource, /toISOString\(\)\.slice\(0, 10\) !== String\(item\.targetDate/);
+});
