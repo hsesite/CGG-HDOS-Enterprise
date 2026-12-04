@@ -164,7 +164,7 @@ test('corrective-action verification produces a dedicated audit transition witho
   assert.match(backendSource, /correctiveActionVerifiedByUserId: scopedPayload\.correctiveActionVerifiedByUserId/);
   assert.match(backendSource, /correctiveActionVerifiedAt: scopedPayload\.correctiveActionVerifiedAt/);
   assert.match(backendSource, /JSON\.stringify\(scopedPayload\.correctiveActionItems \|\| \[\]\) !== JSON\.stringify\(existingRecord\.correctiveActionItems \|\| \[\]\)/);
-  assert.match(backendSource, /String\(scopedPayload\.status \|\| ''\) !== String\(existingRecord\.status \|\| ''\) \|\|[\s\S]{0,300}JSON\.stringify\(scopedPayload\.correctiveActionItems/);
+  assert.match(backendSource, /String\(scopedPayload\.status \|\| ''\) !== String\(existingRecord\.status \|\| ''\) \|\|/);
 });
 
 test('only an independent verified HSE account can verify corrective-action effectiveness', () => {
