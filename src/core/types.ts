@@ -124,6 +124,12 @@ export interface IncidentCorrectiveActionItem {
   targetDate: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
   evidence?: string;
+  /** Tenant-scoped Drive evidence photo; localEvidencePhotoId is device-only until sync. */
+  evidencePhotoUrl?: string;
+  evidencePhotoFileId?: string;
+  evidencePhotoFileName?: string;
+  evidencePhotoMimeType?: string;
+  localEvidencePhotoId?: string;
   effectivenessNotes?: string;
   verifiedBy?: string;
   verifiedByUserId?: string;
