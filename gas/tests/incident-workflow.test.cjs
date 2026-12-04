@@ -169,3 +169,29 @@ test('only an independent verified HSE account can verify corrective-action effe
   assert.match(incidentUiSource, /handleVerifyCorrectiveAction/);
   assert.match(incidentUiSource, /Verifikasi Efektivitas Tindakan/);
 });
+
+
+test('incident corrective actions are independently assigned and reviewed per item', () => {
+  assert.match(incidentUiSource, /Daftar tindakan koreksi \(PIC dan target per item\)/);
+  assert.match(incidentUiSource, /actionDrafts\.map/);
+  assert.match(incidentUiSource, /picEmail/);
+  assert.match(backendSource, /const actionItems = Array\.isArray\(existingRecord\.correctiveActionItems\)/);
+  assert.match(backendSource, /Setiap item tindakan wajib memiliki uraian, PIC, email, dan target tanggal yang valid/);
+  assert.match(backendSource, /picUserId: picUserId/);
+});
+
+test('each corrective-action item is updated by its own PIC and independently verified by HSE', () => {
+  assert.match(backendSource, /Satu pembaruan hanya boleh mengubah satu item tindakan koreksi/);
+  assert.match(backendSource, /isAssignedPIC/);
+  assert.match(backendSource, /Verifikasi item memerlukan status COMPLETED/);
+  assert.match(backendSource, /changedItem\.verifiedByUserId = actorId/);
+  assert.match(storeSource, /Perubahan item tindakan koreksi tidak valid/);
+  assert.match(incidentUiSource, /handleUpdateCorrectiveAction\(item\.id/);
+  assert.match(incidentUiSource, /handleVerifyCorrectiveAction\(item\.id\)/);
+});
+
+test('incident closure requires every corrective-action item to be completed and independently verified', () => {
+  assert.match(backendSource, /const allItemsVerified = closureItems\.every/);
+  assert.match(backendSource, /seluruh item tindakan koreksi harus selesai/);
+  assert.match(storeSource, /const allVerified = actionItems\.every/);
+});
