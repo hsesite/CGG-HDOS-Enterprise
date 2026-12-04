@@ -2449,7 +2449,21 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
     isAdminCGG_: user => Boolean(user && user.roles && user.roles.includes('Admin CGG')),
     error_: (status, message) => ({ status, message }),
     Utilities: { formatDate: () => '2026-11-09' },
-    Session: { getScriptTimeZone: () => 'Asia/Jakarta' }
+    Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: key => key === 'HDOS_PHOTO_FOLDER_CGG' ? 'photo-folder-cgg' : null }) },
+    DriveApp: {
+      getFileById: id => ({
+        getParents: () => {
+          let available = true;
+          return {
+            hasNext: () => available,
+            next: () => { available = false; return { getId: () => 'photo-folder-cgg' }; }
+          };
+        },
+        getUrl: () => 'https://drive.google.com/file/d/photo',
+        getMimeType: () => 'image/jpeg'
+      })
+    }
   };
   vm.createContext(context);
   const start = source.indexOf('function enforcePicaClosureRules_(');
@@ -2468,8 +2482,31 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce(pica, { status: 'WAITING_HSE' }, { ...pic, email: 'other@example.test' }).status, 403);
   assert.equal(enforce(pica, { status: 'WAITING_HSE' }, pic).status, 400);
   assert.equal(enforce({ ...pica, correctiveAction: 'Perbaikan dilakukan' }, { status: 'WAITING_HSE' }, pic).status, 400);
-  assert.equal(enforce({ ...pica, source: 'HAZARD', correctiveAction: 'Perbaikan dilakukan' }, { status: 'WAITING_HSE' }, pic).status, 400);
-  assert.equal(enforce({ ...pica, source: 'HAZARD', correctiveAction: 'Perbaikan dilakukan', evidencePhotoUrl: 'https://drive.google.com/file/d/photo', evidencePhotoFileId: 'photo-1', closureMethod: 'Mengganti komponen rusak dan memasang pengaman' }, { status: 'WAITING_HSE' }, pic).status, 400);
+  const hazardPica = {
+    ...pica,
+    source: 'HAZARD',
+    companyCode: 'CGG',
+    correctiveAction: 'Perbaikan dilakukan',
+    evidencePhotoUrl: 'https://drive.google.com/file/d/photo',
+    evidencePhotoFileId: 'photo-1'
+  };
+  assert.equal(enforce(hazardPica, { status: 'WAITING_HSE', evidencePhotoUrl: hazardPica.evidencePhotoUrl, evidencePhotoFileId: hazardPica.evidencePhotoFileId }, pic).status, 400,
+    'Hazard PICA without closure method must be rejected even when valid photo evidence exists.');
+  const validHazardSubmission = {
+    status: 'WAITING_HSE',
+    closureMethod: 'Mengganti komponen rusak dan memasang pengaman',
+    evidencePhotoUrl: hazardPica.evidencePhotoUrl,
+    evidencePhotoFileId: hazardPica.evidencePhotoFileId
+  };
+  assert.equal(enforce(hazardPica, validHazardSubmission, pic), null,
+    'Hazard PICA with closure method and verified tenant Drive photo should be accepted.');
+  assert.ok(validHazardSubmission.submittedAt);
+  const nonHazardPica = { ...hazardPica, source: 'INSPECTION' };
+  assert.equal(enforce(nonHazardPica, {
+    status: 'WAITING_HSE',
+    evidencePhotoUrl: nonHazardPica.evidencePhotoUrl,
+    evidencePhotoFileId: nonHazardPica.evidencePhotoFileId
+  }, pic), null, 'Non-Hazard PICA must not be forced to provide a Hazard-specific closure method.');
   assert.equal(enforce(pica, { status: 'CLOSED' }, foreman).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, { ...foreman, roleVerified: false }).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman).status, 403);
