@@ -1727,7 +1727,7 @@ function handleRoute_(
             const description = String(item.description || '').trim();
             const picEmail = String(item.picEmail || '').trim().toLowerCase();
             const targetDate = String(item.targetDate || '').trim();
-            if (!itemId || seenIds[itemId] || !description || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(picEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || isNaN(new Date(targetDate + 'T00:00:00Z').getTime())) return error_(400, 'Setiap item tindakan wajib memiliki uraian, PIC, email, dan target tanggal yang valid.');
+            if (!itemId || seenIds[itemId] || !description || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(picEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || !isValidISODateString_(targetDate)) return error_(400, 'Setiap item tindakan wajib memiliki uraian, PIC, email, dan target tanggal yang valid.');
             seenIds[itemId] = true;
             const picAccount = findUserByEmail_(picEmail);
             if (!picAccount || picAccount.status !== 'ACTIVE') return error_(400, 'Akun PIC untuk item tindakan tidak ditemukan atau tidak aktif: ' + picEmail);
@@ -1743,7 +1743,7 @@ function handleRoute_(
           const actionPIC = String(existingRecord.correctiveActionPIC || '').trim();
           const actionPICEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
           const actionTargetDate = String(existingRecord.correctiveActionTargetDate || '').trim();
-          if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || isNaN(new Date(actionTargetDate + 'T00:00:00Z').getTime())) return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
+          if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || !isValidISODateString_(actionTargetDate)) return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
           const assignedActionUser = findUserByEmail_(actionPICEmail);
           if (!assignedActionUser || assignedActionUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tindakan koreksi tidak ditemukan atau tidak aktif.');
           if (!existingRecord.companyCode || String(assignedActionUser.companyCode || '').trim().toUpperCase() !== String(existingRecord.companyCode).trim().toUpperCase()) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
@@ -2963,6 +2963,13 @@ function isUserCompanyActive_(user) {
   if (!parentCode || userParentCode !== parentCode) return false;
   const parent = findCompanyRegistry_(parentCode);
   return Boolean(parent && parent.status === 'ACTIVE' && parent.role === 'Contractor');
+}
+
+function isValidISODateString_(value) {
+  const dateValue = String(value || '').trim();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)) return false;
+  const parsed = new Date(dateValue + 'T00:00:00Z');
+  return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === dateValue;
 }
 
 function incidentActorHasInvestigationConflict_(record, user) {
