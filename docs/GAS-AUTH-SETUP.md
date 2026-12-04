@@ -33,6 +33,31 @@ Versi GAS yang diperbarui menyimpan hash SHA-256 bersalt untuk password akun bar
 11. Deploy file GAS yang sudah memuat endpoint `/api/auth/google/onboard` sebagai **New version**, lalu salin URL Web App yang benar ke secret `VITE_GAS_URL`. Pastikan Script Property `GOOGLE_CLIENT_ID` sama persis dengan secret GitHub `VITE_GOOGLE_CLIENT_ID`.
 12. Jalankan ulang GitHub Actions setelah secret Client ID ditambahkan.
 
+
+## Diagnosis backend sebelum UAT
+
+Untuk memeriksa konfigurasi tanpa mengubah data:
+
+1. Buka project Apps Script yang terhubung ke Web App HDOS.
+2. Pastikan kode `gas/Code.gs` terbaru sudah disalin dan disimpan.
+3. Dari dropdown fungsi editor, pilih `diagnoseBackendSetup`, lalu klik **Run**.
+4. Berikan izin Google yang diminta hanya kepada administrator yang berwenang.
+5. Buka **Execution log** dan periksa objek `HDOS BACKEND DIAGNOSTIC`.
+
+Fungsi ini bersifat **read-only**. Ia tidak membuat sheet, mengubah header, membuat backup, memasang trigger, atau mengubah Script Properties. Hasil diagnosis menampilkan nama sheet yang hilang atau skemanya belum sesuai, serta status akses Spreadsheet, OAuth, kebijakan pendaftaran CGG, folder backup, trigger harian, dan backup sukses terbaru. Fungsi tidak menampilkan ID Spreadsheet/Drive, token, atau daftar domain email.
+
+Tindak lanjut berdasarkan hasil:
+- `spreadsheetConfigured=false`: administrator mengisi `HDOS_SPREADSHEET_ID`.
+- `spreadsheetAccessible=false`: periksa ID dan izin akses akun pemilik/eksekutor Apps Script.
+- `missingSheets` atau `invalidSchemaSheets` tidak kosong: buat backup terlebih dahulu, lalu tinjau dan jalankan `setup()` secara manual.
+- `googleOAuthConfigured=false`: isi `GOOGLE_CLIENT_ID` dengan Client ID Web yang sama dengan frontend.
+- `cggRegistrationPolicyConfigured=false`: isi `CGG_EMAIL_DOMAINS` atau `CGG_ALLOWED_EMAILS` sesuai domain/alamat resmi yang telah diverifikasi.
+- `backupFolderAccessible=false`: periksa `HDOS_BACKUP_FOLDER_ID` dan akses Drive.
+- `dailyBackupTriggerInstalled=false`: pasang trigger harian untuk fungsi `createDatabaseBackup` melalui Apps Script.
+- `recentSuccessfulBackup=false`: jalankan dan verifikasi backup yang berhasil; readiness memerlukan backup sukses dalam 30 jam terakhir.
+
+Setelah tindakan administrator selesai, jalankan diagnosis kembali. Kemudian deploy GAS sebagai **New version** bila kode berubah dan jalankan Live GAS UAT. Jangan menjalankan `setup()` sebelum backup, dan jangan menggunakan fungsi clean-start untuk memperbaiki schema produksi.
+
 ## Catatan keamanan dan batas verifikasi
 
 - Google Sign-In hanya menerima token ID yang diverifikasi server terhadap Client ID dan email terverifikasi.
