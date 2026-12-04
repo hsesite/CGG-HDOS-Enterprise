@@ -1349,7 +1349,7 @@ export class HDOSCentralStore {
         if (isAssignedPIC) {
           if (!['IN_PROGRESS', 'COMPLETED'].includes(String(changedItem.status || ''))) throw new Error('PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
           if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
-          if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) throw new Error('PIC tidak dapat mengubah verifikasi efektivitas.');
+          if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedBy || '') !== String(oldItem.verifiedBy || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedByEmail || '') !== String(oldItem.verifiedByEmail || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) throw new Error('PIC tidak dapat mengubah verifikasi efektivitas.');
         } else {
           if (!isHseVerifier || isInvestigatorConflict) throw new Error('Verifikasi efektivitas hanya dapat dilakukan HSE independen.');
           if (oldItem.status !== 'COMPLETED' || !String(oldItem.evidence || '').trim() || !String(changedItem.effectivenessNotes || '').trim()) throw new Error('Verifikasi item memerlukan status COMPLETED, bukti, dan catatan efektivitas.');
@@ -1383,7 +1383,7 @@ export class HDOSCentralStore {
     const persistedVersion = persistedIncidents.find(incident => incident.id === id)?.updatedAt;
     const serverPayload: Incident = { ...current, ...updates, updatedAt: persistedVersion || current.updatedAt };
     const updated: Incident = { ...serverPayload };
-    if (updates.status !== 'REVIEWED_KTT' && updates.status !== 'CLOSED') {
+    if (current.status === 'INVESTIGATING' && nextStatus === 'INVESTIGATING') {
       if (!actorId || !actorEmail) throw new Error('Identitas investigator tidak lengkap.');
       updated.investigatorUserIds = investigatorIds.includes(actorId) ? investigatorIds : [...investigatorIds, actorId];
       updated.investigatorEmails = investigatorEmails.includes(actorEmail) ? investigatorEmails : [...investigatorEmails, actorEmail];
