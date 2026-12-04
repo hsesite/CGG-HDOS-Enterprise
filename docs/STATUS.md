@@ -672,7 +672,7 @@ Dokumen ini memisahkan **implementasi yang terlihat di kode** dari **perilaku ya
 
 - [x] Frontend memeriksa endpoint read-only `/api/health/ready` melalui transport GAS yang sama dengan API operasional.
 - [x] Workspace sinkronisasi memisahkan status jaringan perangkat dari kesiapan backend Spreadsheet; perangkat Online tidak lagi menjadi indikasi bahwa backend sudah siap.
-- [x] Status menampilkan hasil akses Spreadsheet, kelengkapan schema, konfigurasi Google OAuth, dan kebijakan registrasi email CGG; kegagalan pemeriksaan ditampilkan sebagai unavailable/not ready.
+- [x] Status menampilkan hasil akses Spreadsheet, kelengkapan schema, konfigurasi Google OAuth, folder backup, trigger harian, dan backup sukses terbaru; kegagalan pemeriksaan ditampilkan sebagai unavailable/not ready.
 - [x] Catatan UI menegaskan bahwa status READY bukan pengganti UAT login, CRUD, Drive, isolasi tenant, backup, dan sinkronisasi.
 - [x] Regression test ditambahkan untuk kontrak endpoint dan tampilan status kesiapan.
 - [ ] Verifikasi pada deployment GAS aktif dan build frontend produksi tetap diperlukan; hasil health check belum membuktikan seluruh alur operasional.
