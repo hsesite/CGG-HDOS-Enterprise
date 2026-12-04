@@ -67,6 +67,10 @@ Use a separate test spreadsheet and a staging GAS deployment. Do not run destruc
 - [ ] Confirm that preview-only is a UI access policy, not DRM: any bytes delivered to a browser can technically be copied.
 
 ### Incident investigation and approvals
+- [ ] Review is rejected unless corrective-action PIC name, valid PIC email, and target date are recorded.
+- [ ] After review, only verified Foreman Safety/SPV HSE who is not an investigator on that incident can record completion evidence and effectiveness verification.
+- [ ] KTT/Admin CGG closure is rejected until action status is COMPLETED and evidence, effectiveness notes, verifier ID/email, and timestamp exist.
+- [ ] Corrective-action verification is audited even when incident status remains REVIEWED_KTT; audit includes PIC, target date, evidence, effectiveness notes, verifier identity, and timestamp.
 
 - [ ] Foreman Safety/SPV HSE terverifikasi dapat menyimpan lima tahapan Why, akar penyebab, dan tindakan koreksi selama status INVESTIGATING.
 - [ ] Akun Crew, Contractor PIC, dan Company Admin tidak dapat mengubah hasil investigasi.
