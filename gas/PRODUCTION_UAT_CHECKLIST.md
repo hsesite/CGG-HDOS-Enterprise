@@ -62,7 +62,9 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] Closed PICA leaves the active worklist but remains available in history/audit.
 
 ## 5. Incident workflow
+- [ ] New incident creation ignores forged client-supplied investigator, reviewer, closer, PIC-account, and HSE-verification metadata; server marks the record PER_ITEM_V1 and initializes it in INVESTIGATING.
 - [ ] Investigation cannot be reviewed until each corrective-action item has its own description, named PIC, valid PIC email, and target date.
+- [ ] New PER_ITEM_V1 incidents cannot use legacy package-level PIC fields to bypass the requirement for at least one per-item action.
 - [ ] Each corrective-action PIC account is ACTIVE, belongs to the incident tenant, and is stored on that item by immutable user ID.
 - [ ] Assigned PIC can update only their own item to IN_PROGRESS / COMPLETED and submit evidence; they cannot change assignment or HSE verification metadata.
 - [ ] Each item can attach an optional JPG/PNG/WEBP photo up to 5 MB; offline upload persists the Blob and queue entry, then uploads to the incident tenant's configured Drive photo folder.
