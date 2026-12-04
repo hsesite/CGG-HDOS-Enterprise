@@ -92,7 +92,7 @@ export const IncidentModule: React.FC = () => {
     setSelectedIncident(incident);
     setFiveWhyDraft((incident.fiveWhyAnalysis || []).join('\n'));
     setRootCauseDraft(incident.rootCause || '');
-    setActionDrafts((incident.correctiveActionItems || (incident.correctiveActions || []).map((description, index) => ({ id: `legacy-${incident.id}-${index}`, description, pic: incident.correctiveActionPIC || '', picEmail: incident.correctiveActionPICEmail || '', targetDate: incident.correctiveActionTargetDate || '' }))).map(item => ({ id: item.id, description: item.description, pic: item.pic, picEmail: item.picEmail, targetDate: item.targetDate })));
+    setActionDrafts((incident.correctiveActionItems?.length ? incident.correctiveActionItems : (incident.correctiveActions || []).map((description, index) => ({ id: `legacy-${incident.id}-${index}`, description, pic: incident.correctiveActionPIC || '', picEmail: incident.correctiveActionPICEmail || '', targetDate: incident.correctiveActionTargetDate || '' }))).map(item => ({ id: item.id, description: item.description, pic: item.pic, picEmail: item.picEmail, targetDate: item.targetDate })));
     setActionEvidenceDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.evidence || ''])));
     setActionEvidenceFiles({});
     setActionEffectivenessDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.effectivenessNotes || ''])));
