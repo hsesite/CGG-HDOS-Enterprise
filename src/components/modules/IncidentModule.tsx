@@ -407,9 +407,6 @@ export const IncidentModule: React.FC = () => {
                     )}
                     {selectedIncident.correctiveActionStatus === 'COMPLETED' && !selectedIncident.correctiveActionVerifiedAt && canVerifyCorrectiveAction && (
                       <>
-                        <label className="block text-[11px] text-neutral-300">Bukti pelaksanaan (nomor dokumen, tautan, atau uraian bukti) *
-                          <textarea rows={2} value={correctiveActionEvidence} onChange={event => setCorrectiveActionEvidence(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
-                        </label>
                         <label className="block text-[11px] text-neutral-300">Catatan verifikasi efektivitas HSE *
                           <textarea rows={2} value={correctiveActionEffectivenessNotes} onChange={event => setCorrectiveActionEffectivenessNotes(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
                         </label>
