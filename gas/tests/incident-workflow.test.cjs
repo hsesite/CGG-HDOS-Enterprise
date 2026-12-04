@@ -225,3 +225,13 @@ test('review requires one-to-one correspondence between corrective-action descri
   assert.match(backendSource, /Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya/);
   assert.match(storeSource, /actionItems\.length > 100 \|\| actions\.length !== actionItems\.length/);
 });
+
+
+test('UI hides HSE verification from investigators and disables closure until all items are verified', () => {
+  assert.match(incidentUiSource, /isInvestigatorOnSelectedIncident/);
+  assert.match(incidentUiSource, /canVerifySelectedIncident = canVerifyCorrectiveAction && !isInvestigatorOnSelectedIncident/);
+  assert.match(incidentUiSource, /selectedIncidentActionsVerified/);
+  assert.match(incidentUiSource, /canCloseSelectedIncident = Boolean/);
+  assert.match(incidentUiSource, /\{canCloseSelectedIncident && \(/);
+  assert.match(incidentUiSource, /isValidCalendarDate\(String\(item\.targetDate/);
+});
