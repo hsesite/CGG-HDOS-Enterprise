@@ -2501,6 +2501,10 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce(hazardPica, validHazardSubmission, pic), null,
     'Hazard PICA with closure method and verified tenant Drive photo should be accepted.');
   assert.ok(validHazardSubmission.submittedAt);
+  assert.match(source, /'status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl'/,
+    'GAS PICA API allowlist must accept the closure method field.');
+  assert.match(picaStoreSource, /'status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl'/,
+    'Local PICA mutation allowlist must accept the closure method field.');
   const nonHazardPica = { ...hazardPica, source: 'INSPECTION' };
   assert.equal(enforce(nonHazardPica, {
     status: 'WAITING_HSE',
