@@ -42,4 +42,7 @@ jobs:
       - name: Run non-destructive Live UAT
         env:
           HDOS_GAS_URL: ${{ inputs.gas_url || secrets.VITE_GAS_URL }}
+          HDOS_UAT_ACCOUNTS_JSON: ${{ secrets.HDOS_UAT_ACCOUNTS_JSON }}
+          HDOS_UAT_REQUIRE_READY: "true"
+          HDOS_UAT_REQUIRE_ACCOUNTS: "true"
         run: node scripts/live-gas-uat.mjs
