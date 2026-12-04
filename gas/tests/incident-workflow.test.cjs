@@ -120,9 +120,9 @@ test('incident review requires an accountable corrective-action PIC, email, and 
   assert.match(storeSource, /correctiveActionTargetDate/);
   assert.match(storeSource, /Review memerlukan PIC tindakan koreksi/);
   assert.match(backendSource, /Review memerlukan PIC tindakan koreksi/);
-  assert.match(incidentUiSource, /PIC penanggung jawab/);
-  assert.match(incidentUiSource, /Email PIC/);
-  assert.match(incidentUiSource, /Target penyelesaian/);
+  assert.match(incidentUiSource, /Nama PIC \*/);
+  assert.match(incidentUiSource, /Email akun PIC \*/);
+  assert.match(incidentUiSource, /type=\"date\"/);
 });
 
 test('incident closure is blocked until corrective action is completed and HSE effectiveness verification is recorded', () => {
