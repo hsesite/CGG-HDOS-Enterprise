@@ -1645,6 +1645,13 @@ function handleRoute_(
         const oldItems = Array.isArray(existingRecord.correctiveActionItems) ? existingRecord.correctiveActionItems : [];
         const nextItems = Array.isArray(requestedPayload.correctiveActionItems) ? requestedPayload.correctiveActionItems : [];
         if (changedIncidentKeys.length === 1 && changedIncidentKeys[0] === 'correctiveActionItems') {
+          const oldIds = oldItems.map(function(item) { return String(item && item.id || '').trim(); });
+          const nextIds = nextItems.map(function(item) { return String(item && item.id || '').trim(); });
+          const oldIdSet = new Set(oldIds);
+          const nextIdSet = new Set(nextIds);
+          if (oldIds.length !== nextIds.length || oldIdSet.size !== oldIds.length || nextIdSet.size !== nextIds.length || oldIds.some(function(itemId) { return !itemId || !nextIdSet.has(itemId); })) {
+            return error_(400, 'Daftar ID tindakan koreksi tidak boleh ditambah, dihapus, digandakan, atau diganti setelah review.');
+          }
           const oldById = {};
           oldItems.forEach(function(item) { oldById[String(item.id || '')] = item; });
           // The client may still hold the optimistic pre-review snapshot; restore server-assigned PIC IDs for every unchanged item before diffing.
