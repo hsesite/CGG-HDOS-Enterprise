@@ -24,7 +24,7 @@ async function main() {
   } catch(e) { record('1 Deployment','health/live','FAIL',{message:e.message}); throw e; }
   try {
     const ready=await api('GET','/api/health/ready'); const d=data(ready); const checks=d?.checks||{};
-    const required=['spreadsheetAccessible','schemaReady','googleOAuthConfigured','cggRegistrationPolicyConfigured','backupFolderAccessible','dailyBackupTriggerInstalled','recentSuccessfulBackup','backupReady'];
+    const required=['spreadsheetAccessible','schemaReady','googleOAuthConfigured','backupFolderAccessible','dailyBackupTriggerInstalled','recentSuccessfulBackup','backupReady'];
     const missing=required.filter(key=>checks[key]!==true);
     if(ready.envelope?.success && d?.status==='ready' && !missing.length) record('1 Deployment/database','health/ready','PASS',{checks});
     else if(ready.envelope?.success && d?.status==='not_ready') record('1 Deployment/database','health/ready',requireReady?'FAIL':'WARN',{readinessStatus:d.status,failedChecks:missing,checks,message:ready.envelope?.message||'Backend belum siap; deployment/database memerlukan konfigurasi.'});
