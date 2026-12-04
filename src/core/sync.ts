@@ -1163,6 +1163,7 @@ export class HDOSSyncEngine {
               throw new Error(`ID record tidak ditemukan untuk queue item ${item.id}.`);
             }
             let updatePayload = item.payload;
+            const completedEvidencePhotoIds: string[] = [];
             if (updatePayload && typeof updatePayload === 'object' && !Array.isArray(updatePayload)) {
               const originalPayload = updatePayload as Record<string, unknown>;
               const localPhotoId = typeof originalPayload.localPhotoId === 'string' ? originalPayload.localPhotoId : '';
@@ -1212,6 +1213,99 @@ export class HDOSSyncEngine {
                   this.queue = this.queue.map(current => updatedById.get(current.id) || current);
                 }
                 updatePayload = { ...(item.payload as Record<string, unknown>) };
+                delete (updatePayload as Record<string, unknown>).localPhotoId;
+              }
+              const payloadWithItems = item.payload as Record<string, unknown>;
+              const originalActionItems = Array.isArray(payloadWithItems.correctiveActionItems)
+                ? payloadWithItems.correctiveActionItems as Array<Record<string, unknown>>
+                : [];
+              if (item.entity === 'incident' && originalActionItems.some(action => typeof action.localEvidencePhotoId === 'string' && action.localEvidencePhotoId)) {
+                const updatedActionItems: Array<Record<string, unknown>> = [];
+                for (const action of originalActionItems) {
+                  const localEvidencePhotoId = typeof action.localEvidencePhotoId === 'string' ? action.localEvidencePhotoId : '';
+                  if (!localEvidencePhotoId) {
+                    updatedActionItems.push(action);
+                    continue;
+                  }
+                  completedEvidencePhotoIds.push(localEvidencePhotoId);
+                  let evidencePhotoFileId = String(action.evidencePhotoFileId || '');
+                  let evidencePhotoUrl = String(action.evidencePhotoUrl || '');
+                  let evidencePhotoFileName = String(action.evidencePhotoFileName || '');
+                  let evidencePhotoMimeType = String(action.evidencePhotoMimeType || '');
+                  if (evidencePhotoFileId.startsWith('offline:') || evidencePhotoUrl.startsWith('offline:') || !evidencePhotoFileId || !evidencePhotoUrl) {
+                    const localPhoto = await hdosDB.getById<OfflineOperationalPhoto>('photos', localEvidencePhotoId);
+                    if (!localPhoto) throw new Error('Foto bukti tindakan koreksi lokal tidak ditemukan. Pulihkan backup perangkat atau lampirkan ulang foto sebelum sinkronisasi.');
+                    const uploadedPhoto = await uploadOfflineOperationalPhoto(localPhoto);
+                    evidencePhotoFileId = uploadedPhoto.photoFileId;
+                    evidencePhotoUrl = uploadedPhoto.photoUrl;
+                    evidencePhotoFileName = localPhoto.fileName;
+                    evidencePhotoMimeType = localPhoto.mimeType;
+                  }
+                  updatedActionItems.push({
+                    ...action,
+                    evidencePhotoFileId,
+                    evidencePhotoUrl,
+                    ...(evidencePhotoFileName ? { evidencePhotoFileName } : {}),
+                    ...(evidencePhotoMimeType ? { evidencePhotoMimeType } : {}),
+                  });
+                }
+                // Persist Drive references before the API write so a lost response retries without duplicating the upload.
+                item.payload = { ...payloadWithItems, correctiveActionItems: updatedActionItems };
+                const localStoreName = getLocalStoreName(item.entity);
+                const localRecord = localStoreName
+                  ? await hdosDB.getById<Record<string, unknown> & { id: string }>(localStoreName, recordId)
+                  : null;
+                const persistedQueue = await hdosDB.getAll<SyncQueueItem>('queue');
+                const photoRefsByItemId = new Map(updatedActionItems.map(action => [String(action.id || ''), {
+                  evidencePhotoFileId: action.evidencePhotoFileId,
+                  evidencePhotoUrl: action.evidencePhotoUrl,
+                  evidencePhotoFileName: action.evidencePhotoFileName,
+                  evidencePhotoMimeType: action.evidencePhotoMimeType,
+                }]));
+                const laterUpdates = persistedQueue.filter(queued =>
+                  queued.id !== item.id && queued.ownerUserId === owner.userId &&
+                  queued.ownerCompanyCode === owner.companyCode && queued.entity === item.entity &&
+                  queued.action === 'UPDATE' && queued.status === 'PENDING' &&
+                  getRecordId(queued) === recordId &&
+                  Boolean(queued.payload) && typeof queued.payload === 'object' && !Array.isArray(queued.payload)
+                ).map(queued => {
+                  const queuedPayload = queued.payload as Record<string, unknown>;
+                  const queuedItems = Array.isArray(queuedPayload.correctiveActionItems)
+                    ? (queuedPayload.correctiveActionItems as Array<Record<string, unknown>>).map(action => {
+                      const refs = photoRefsByItemId.get(String(action.id || ''));
+                      return refs ? { ...action, ...refs } : action;
+                    })
+                    : undefined;
+                  return {
+                    ...queued,
+                    payload: {
+                      ...queuedPayload,
+                      ...(queuedItems ? { correctiveActionItems: queuedItems } : {}),
+                    },
+                  };
+                });
+                const bundle: Array<{ storeName: StoreName; item: Record<string, unknown> & { id: string } }> = [
+                  { storeName: 'queue', item: item as unknown as Record<string, unknown> & { id: string } },
+                  ...laterUpdates.map(queued => ({ storeName: 'queue' as const, item: queued as unknown as Record<string, unknown> & { id: string } })),
+                ];
+                if (localStoreName && localRecord) bundle.push({
+                  storeName: localStoreName,
+                  item: { ...localRecord, correctiveActionItems: updatedActionItems },
+                });
+                await hdosDB.putBundle(bundle);
+                const queueOwnerAfterPhotoWrite = this.getCurrentOwner();
+                if (queueOwnerAfterPhotoWrite && queueOwnerAfterPhotoWrite.userId === owner.userId &&
+                    queueOwnerAfterPhotoWrite.companyCode === owner.companyCode && this.queueOwnerKey === requestedOwnerKey) {
+                  const updatedById = new Map(laterUpdates.map(queued => [queued.id, queued]));
+                  this.queue = this.queue.map(current => updatedById.get(current.id) || current);
+                }
+                updatePayload = {
+                  ...(item.payload as Record<string, unknown>),
+                  correctiveActionItems: updatedActionItems.map(action => {
+                    const { localEvidencePhotoId: _localEvidencePhotoId, ...cloudAction } = action;
+                    return cloudAction;
+                  }),
+                };
                 delete (updatePayload as Record<string, unknown>).localPhotoId;
               }
             }
@@ -1277,10 +1371,14 @@ export class HDOSSyncEngine {
             typeof (item.payload as Record<string, unknown>).localPhotoId === 'string'
               ? String((item.payload as Record<string, unknown>).localPhotoId)
               : '';
+          const completedPhotoIds = Array.from(new Set([
+            ...(completedPhotoId ? [completedPhotoId] : []),
+            ...completedEvidencePhotoIds,
+          ]));
           await hdosDB.reconcileSnapshotBundle([
             { storeName: 'queue', deleteIds: [item.id], records: [] },
-            ...(completedPhotoId
-              ? [{ storeName: 'photos' as const, deleteIds: [completedPhotoId], records: [] }]
+            ...(completedPhotoIds.length
+              ? [{ storeName: 'photos' as const, deleteIds: completedPhotoIds, records: [] }]
               : []),
           ]);
 
