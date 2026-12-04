@@ -2468,6 +2468,8 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce(pica, { status: 'WAITING_HSE' }, { ...pic, email: 'other@example.test' }).status, 403);
   assert.equal(enforce(pica, { status: 'WAITING_HSE' }, pic).status, 400);
   assert.equal(enforce({ ...pica, correctiveAction: 'Perbaikan dilakukan' }, { status: 'WAITING_HSE' }, pic).status, 400);
+  assert.equal(enforce({ ...pica, source: 'HAZARD', correctiveAction: 'Perbaikan dilakukan' }, { status: 'WAITING_HSE' }, pic).status, 400);
+  assert.equal(enforce({ ...pica, source: 'HAZARD', correctiveAction: 'Perbaikan dilakukan', evidencePhotoUrl: 'https://drive.google.com/file/d/photo', evidencePhotoFileId: 'photo-1', closureMethod: 'Mengganti komponen rusak dan memasang pengaman' }, { status: 'WAITING_HSE' }, pic).status, 400);
   assert.equal(enforce(pica, { status: 'CLOSED' }, foreman).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, { ...foreman, roleVerified: false }).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman).status, 403);
@@ -2502,6 +2504,8 @@ test('PICA close action requires only Foreman Safety and SPV HSE approvals', () 
   assert.match(picaUiSource, /isAdminCGG \|\| \(approvalStagesFor\(selectedPica\)\.foreman && approvalStagesFor\(selectedPica\)\.spvHse\)/);
   assert.doesNotMatch(picaUiSource, /approvalStagesFor\(selectedPica\)\.ktt/);
   assert.match(picaUiSource, /Penutupan normal memerlukan persetujuan berurutan Foreman Safety dan SPV HSE/);
+  assert.match(picaUiSource, /Metode penutupan temuan Hazard wajib diisi/);
+  assert.match(source, /closureMethod/);
   assert.match(picaStoreSource, /approvalStages: current\.approvalStages \|\| \{ foreman: false, spvHse: false \}/);
   assert.match(picaStoreSource, /if \(!isAdminCGG && \(currentStages\.foreman !== true \|\| currentStages\.spvHse !== true\)\)/);
   assert.match(picaStoreSource, /const requiredRole = stage === 'foreman' \? 'Foreman Safety' : 'SPV HSE'/);
