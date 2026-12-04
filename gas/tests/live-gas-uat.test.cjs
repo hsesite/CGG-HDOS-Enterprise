@@ -76,7 +76,7 @@ test('production UAT fails closed when dedicated role accounts are missing', () 
     success: true,
     data: { status: 'ready', checks: {
       spreadsheetAccessible: true, schemaReady: true, googleOAuthConfigured: true,
-      cggRegistrationPolicyConfigured: true, backupFolderAccessible: true,
+      backupFolderAccessible: true,
       dailyBackupTriggerInstalled: true, recentSuccessfulBackup: true, backupReady: true
     } }
   }, { requireAccounts: true });
