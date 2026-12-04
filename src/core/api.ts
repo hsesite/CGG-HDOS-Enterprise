@@ -182,7 +182,6 @@ export interface CloudReadiness {
     spreadsheetAccessible: boolean;
     schemaReady: boolean;
     googleOAuthConfigured: boolean;
-    cggRegistrationPolicyConfigured: boolean;
     backupFolderAccessible: boolean;
     dailyBackupTriggerInstalled: boolean;
     recentSuccessfulBackup: boolean;
