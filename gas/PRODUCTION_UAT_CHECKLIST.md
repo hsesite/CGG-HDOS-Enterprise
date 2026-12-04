@@ -68,12 +68,11 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] Impossible calendar dates (e.g. 31 February), mismatched action descriptions/item counts, duplicate item IDs, and more than 100 items are rejected.
 - [ ] Verified independent Foreman Safety/SPV HSE can verify effectiveness one completed item at a time; verifier identity and timestamp are stamped per item.
 - [ ] KTT/Admin CGG closure is rejected while any corrective-action item lacks completion evidence or independent HSE effectiveness verification.
-- [ ] PIC account is ACTIVE, belongs to the incident's tenant, and is stored by immutable user ID; changing/recreating an email cannot inherit assignment.
-- [ ] Assigned PIC account can move its action to IN_PROGRESS and submit completion evidence; another account cannot submit on its behalf.
-- [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify action completion/effectiveness.
-- [ ] Verification requires completion evidence and written effectiveness notes; server stamps verifier identity and timestamp.
-- [ ] KTT/Admin CGG closure is rejected until corrective action status is COMPLETED and evidence, effectiveness notes, verifier identity, and verification timestamp are present.
-- [ ] Corrective-action verification transition creates an audit event with PIC, due date, evidence, effectiveness notes, verifier identity, and timestamp.
+- [ ] A PIC cannot alter any completed or HSE-verified item; HSE approval remains bound to the exact evidence snapshot.
+- [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify a completed item.
+- [ ] The original unique action-item ID set remains unchanged after review; API rejects add/delete/replace/duplicate attempts.
+- [ ] Audit retains status transitions and item-level PIC, target date, text/photo evidence, effectiveness notes, verifier identity, and timestamp.
+- [ ] Legacy incidents without per-item data remain on the legacy package-level compatibility path; newly investigated incidents use per-item tracking.
 
 - [ ] Eligible roles can submit an incident; ineligible and unverified elevated roles cannot.
 - [ ] Verified Foreman Safety/SPV HSE can complete investigation fields through the Incident-specific local and backend authorization paths.
