@@ -3436,3 +3436,23 @@ test('Admin CGG can close submitted PICA in frontend UI and local store without 
   assert.match(source, /requestedPayload\.adminOverride = isAdmin/);
   assert.match(source, /'adminOverride', 'updatedAt'/);
 });
+
+
+test('read-only backend diagnostic reports exact blockers without mutating production data', () => {
+  const start = source.indexOf('function diagnoseBackendSetup()');
+  const end = source.indexOf('function getSpreadsheet_()', start);
+  assert.ok(start >= 0 && end > start);
+  const diagnostic = source.slice(start, end);
+  for (const field of [
+    'missingSheets', 'invalidSchemaSheets', 'spreadsheetAccessible',
+    'googleOAuthConfigured', 'cggRegistrationPolicyConfigured',
+    'backupFolderAccessible', 'dailyBackupTriggerInstalled',
+    'recentSuccessfulBackup', 'backupReady', 'schemaReady', 'ready'
+  ]) {
+    assert.ok(diagnostic.includes(field), 'Diagnostic reports ' + field);
+  }
+  assert.match(diagnostic, /validateDatabaseSpreadsheet_\(spreadsheet\)/);
+  assert.match(diagnostic, /hasRecentSuccessfulDatabaseBackup_\(spreadsheet, 30, backupFolderId\)/);
+  assert.match(diagnostic, /Logger\.log\('HDOS BACKEND DIAGNOSTIC:/);
+  assert.doesNotMatch(diagnostic, /insertSheet|setValues|setProperty|deleteProperty|createDatabaseBackup\(/);
+});
