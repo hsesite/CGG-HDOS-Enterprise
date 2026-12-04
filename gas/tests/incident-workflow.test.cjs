@@ -150,7 +150,7 @@ test('corrective-action PIC assignment is bound to an active same-tenant immutab
 
 test('assigned corrective-action PIC can update progress and submit completion evidence only for their own action', () => {
   assert.match(storeSource, /isAssignedActionPIC/);
-  assert.match(storeSource, /PIC hanya dapat memperbarui status dan bukti pelaksanaan/);
+  assert.match(storeSource, /PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED/);
   assert.match(backendSource, /isAssignedActionPIC/);
   assert.match(backendSource, /PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED/);
   assert.match(backendSource, /Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai/);
@@ -254,4 +254,12 @@ test('corrective-action photo evidence is tenant-validated and uploaded through 
   assert.doesNotMatch(backendSource, /localEvidencePhotoId/);
   assert.match(storeSource, /String\(changedItem\.localEvidencePhotoId \|\| ''\) !== String\(oldItem\.localEvidencePhotoId \|\| ''\)/);
   assert.match(incidentUiSource, /disabled=\{Boolean\(item\.evidencePhotoUrl \|\| item\.localEvidencePhotoId\)\}/);
+});
+
+
+test('corrective-action item updates cannot replace, duplicate, add, or omit original item IDs', () => {
+  assert.match(backendSource, /oldIdSet\.size !== oldIds\.length \|\| nextIdSet\.size !== nextIds\.length/);
+  assert.match(backendSource, /Daftar ID tindakan koreksi tidak boleh ditambah, dihapus, digandakan, atau diganti setelah review/);
+  assert.match(storeSource, /oldIdSet\.size !== oldIds\.length \|\| nextIdSet\.size !== nextIds\.length/);
+  assert.match(storeSource, /oldIds\.some\(itemId => !itemId \|\| !nextIdSet\.has\(itemId\)\)/);
 });
