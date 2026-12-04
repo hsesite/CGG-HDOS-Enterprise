@@ -4034,6 +4034,74 @@ function getHealthReadiness_() {
   });
 }
 
+
+/**
+ * Read-only administrator diagnostic. Run manually from the Apps Script editor.
+ * Reports missing sheet names and readiness flags without exposing IDs, tokens,
+ * email domains, or changing the database.
+ */
+function diagnoseBackendSetup() {
+  const properties = PropertiesService.getScriptProperties();
+  const report = {
+    checkedAt: new Date().toISOString(),
+    spreadsheetConfigured: Boolean(String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim()),
+    googleOAuthConfigured: Boolean(String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim()),
+    cggRegistrationPolicyConfigured: Boolean(
+      String(properties.getProperty('CGG_EMAIL_DOMAINS') || '').trim() ||
+      String(properties.getProperty('CGG_ALLOWED_EMAILS') || '').trim()
+    ),
+    missingSheets: [],
+    invalidSchemaSheets: [],
+    backupFolderAccessible: false,
+    dailyBackupTriggerInstalled: false,
+    recentSuccessfulBackup: false
+  };
+
+  let spreadsheet = null;
+  try {
+    spreadsheet = getSpreadsheet_();
+    const validation = validateDatabaseSpreadsheet_(spreadsheet);
+    report.spreadsheetAccessible = true;
+    report.missingSheets = validation.missingSheets;
+    report.invalidSchemaSheets = validation.invalidSheets;
+  } catch (error) {
+    report.spreadsheetAccessible = false;
+    report.spreadsheetError = String(error && error.message || error);
+  }
+
+  const backupFolderId = String(properties.getProperty('HDOS_BACKUP_FOLDER_ID') || '').trim();
+  if (backupFolderId) {
+    try {
+      const folder = DriveApp.getFolderById(backupFolderId);
+      report.backupFolderAccessible = Boolean(folder && folder.getId() === backupFolderId);
+    } catch (error) {
+      report.backupFolderAccessible = false;
+    }
+  }
+
+  try {
+    report.dailyBackupTriggerInstalled = ScriptApp.getProjectTriggers().some(function(trigger) {
+      return trigger.getHandlerFunction() === 'createDatabaseBackup';
+    });
+  } catch (error) {
+    report.dailyBackupTriggerInstalled = false;
+  }
+
+  if (spreadsheet && backupFolderId) {
+    report.recentSuccessfulBackup = hasRecentSuccessfulDatabaseBackup_(spreadsheet, 30, backupFolderId);
+  }
+
+  report.backupReady = report.backupFolderAccessible &&
+    report.dailyBackupTriggerInstalled && report.recentSuccessfulBackup;
+  report.schemaReady = report.spreadsheetAccessible &&
+    report.missingSheets.length === 0 && report.invalidSchemaSheets.length === 0;
+  report.ready = report.schemaReady && report.googleOAuthConfigured &&
+    report.cggRegistrationPolicyConfigured && report.backupReady;
+
+  Logger.log('HDOS BACKEND DIAGNOSTIC: ' + JSON.stringify(report, null, 2));
+  return report;
+}
+
 function getSpreadsheet_() {
   const spreadsheetId = PropertiesService.getScriptProperties().getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID;
   if (!spreadsheetId) throw new Error('Script Property HDOS_SPREADSHEET_ID belum dikonfigurasi.');
