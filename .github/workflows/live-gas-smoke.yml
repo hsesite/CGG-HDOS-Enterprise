@@ -44,4 +44,5 @@ jobs:
       - name: Run non-destructive live smoke test
         env:
           HDOS_GAS_URL: ${{ secrets.VITE_GAS_URL }}
+          HDOS_UAT_REQUIRE_READY: "true"
         run: node scripts/live-gas-uat.mjs
