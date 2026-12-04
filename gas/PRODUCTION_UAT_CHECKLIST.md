@@ -61,6 +61,11 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] Investigation cannot be reviewed until each corrective-action item has its own description, named PIC, valid PIC email, and target date.
 - [ ] Each corrective-action PIC account is ACTIVE, belongs to the incident tenant, and is stored on that item by immutable user ID.
 - [ ] Assigned PIC can update only their own item to IN_PROGRESS / COMPLETED and submit evidence; they cannot change assignment or HSE verification metadata.
+- [ ] Each item can attach an optional JPG/PNG/WEBP photo up to 5 MB; offline upload persists the Blob and queue entry, then uploads to the incident tenant's configured Drive photo folder.
+- [ ] A lost upload/API response retries idempotently without creating duplicate Drive photos; local photo bytes are removed only after the incident update is acknowledged.
+- [ ] Backend rejects a photo file ID/URL from another tenant folder, mismatched URL, unsupported MIME, or incomplete photo reference pair.
+- [ ] HSE verification retains existing item photo metadata and cannot replace or remove the PIC's photo evidence.
+- [ ] Impossible calendar dates (e.g. 31 February), mismatched action descriptions/item counts, duplicate item IDs, and more than 100 items are rejected.
 - [ ] Verified independent Foreman Safety/SPV HSE can verify effectiveness one completed item at a time; verifier identity and timestamp are stamped per item.
 - [ ] KTT/Admin CGG closure is rejected while any corrective-action item lacks completion evidence or independent HSE effectiveness verification.
 - [ ] PIC account is ACTIVE, belongs to the incident's tenant, and is stored by immutable user ID; changing/recreating an email cannot inherit assignment.
