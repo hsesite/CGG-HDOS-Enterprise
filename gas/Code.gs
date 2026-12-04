@@ -1664,6 +1664,7 @@ function handleRoute_(
           const changedItem = changedItems[0];
           const oldItem = oldById[String(changedItem.id || '')];
           if (!oldItem) return error_(403, 'Item tindakan koreksi tidak dikenal.');
+          if (String(oldItem.verifiedAt || '').trim() || String(oldItem.verifiedByUserId || '').trim()) return error_(409, 'Item yang sudah diverifikasi tidak dapat diubah kembali; bukti dan persetujuannya terkunci.');
           // Restore the server-owned account ID when the optimistic local snapshot predates review assignment.
           if (!String(changedItem.picUserId || '').trim()) changedItem.picUserId = String(oldItem.picUserId || '').trim();
           const actorId = String(user.id || '').trim();
