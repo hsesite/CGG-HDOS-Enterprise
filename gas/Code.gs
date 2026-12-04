@@ -1773,7 +1773,11 @@ function handleRoute_(
       else delete scopedPayload[key];
     });
     let auditDetails = null;
-    if (entity === 'incidents' && String(scopedPayload.status || '') !== String(existingRecord.status || '')) {
+    if (entity === 'incidents' && (
+      String(scopedPayload.status || '') !== String(existingRecord.status || '') ||
+      String(scopedPayload.correctiveActionStatus || '') !== String(existingRecord.correctiveActionStatus || '') ||
+      String(scopedPayload.correctiveActionVerifiedAt || '') !== String(existingRecord.correctiveActionVerifiedAt || '')
+    )) {
       auditDetails = {
         statusFrom: existingRecord.status || '',
         statusTo: scopedPayload.status || '',
@@ -1787,7 +1791,17 @@ function handleRoute_(
         closedByUserId: requestedPayload.closedByUserId || null,
         closedByEmail: requestedPayload.closedByEmail || null,
         closedRole: requestedPayload.closedRole || null,
-        reviewNotes: requestedPayload.reviewNotes || null
+        reviewNotes: requestedPayload.reviewNotes || null,
+        correctiveActionStatus: scopedPayload.correctiveActionStatus || null,
+        correctiveActionPIC: scopedPayload.correctiveActionPIC || null,
+        correctiveActionPICEmail: scopedPayload.correctiveActionPICEmail || null,
+        correctiveActionTargetDate: scopedPayload.correctiveActionTargetDate || null,
+        correctiveActionEvidence: scopedPayload.correctiveActionEvidence || null,
+        correctiveActionEffectivenessNotes: scopedPayload.correctiveActionEffectivenessNotes || null,
+        correctiveActionVerifiedBy: scopedPayload.correctiveActionVerifiedBy || null,
+        correctiveActionVerifiedByUserId: scopedPayload.correctiveActionVerifiedByUserId || null,
+        correctiveActionVerifiedByEmail: scopedPayload.correctiveActionVerifiedByEmail || null,
+        correctiveActionVerifiedAt: scopedPayload.correctiveActionVerifiedAt || null
       };
     }
     if (entity === 'picas') {
