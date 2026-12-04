@@ -120,7 +120,7 @@ export const IncidentModule: React.FC = () => {
 
   const handleVerifyCorrectiveAction = async () => {
     if (!selectedIncident) return;
-    if (!correctiveActionEvidence.trim() || !correctiveActionEffectivenessNotes.trim()) {
+    if (!String(selectedIncident.correctiveActionEvidence || '').trim() || !correctiveActionEffectivenessNotes.trim()) {
       window.alert('Bukti pelaksanaan dan catatan verifikasi efektivitas wajib diisi.');
       return;
     }
