@@ -47,6 +47,9 @@ export const IncidentModule: React.FC = () => {
     (selectedIncident.investigatorEmails || []).some(email => String(email || '').trim().toLowerCase() === String(sessionUser?.email || '').trim().toLowerCase())
   ));
   const canVerifySelectedIncident = canVerifyCorrectiveAction && !isInvestigatorOnSelectedIncident;
+  const isLegacyReviewedIncident = Boolean(selectedIncident && selectedIncident.status === 'REVIEWED_KTT' && !(selectedIncident.correctiveActionItems || []).length);
+  const canUpdateLegacyCorrectiveAction = Boolean(isLegacyReviewedIncident && selectedIncident?.correctiveActionPICUserId && sessionUser?.id && String(selectedIncident.correctiveActionPICUserId) === String(sessionUser.id) && String(selectedIncident.correctiveActionPICEmail || '').trim().toLowerCase() === String(sessionUser.email || '').trim().toLowerCase() && selectedIncident?.correctiveActionStatus !== 'COMPLETED');
+  const canReconcileLegacyPIC = Boolean(isLegacyReviewedIncident && isAdminCGG && !String(selectedIncident?.correctiveActionPICUserId || '').trim());
   const selectedIncidentActionsVerified = Boolean(selectedIncident && (
     (selectedIncident.correctiveActionItems || []).length
       ? selectedIncident.correctiveActionItems!.every(item => item.status === 'COMPLETED' && String(item.evidence || '').trim() && String(item.effectivenessNotes || '').trim() && String(item.verifiedByUserId || '').trim() && String(item.verifiedAt || '').trim())
@@ -79,6 +82,10 @@ export const IncidentModule: React.FC = () => {
   const [actionEvidenceDrafts, setActionEvidenceDrafts] = useState<Record<string, string>>({});
   const [actionEvidenceFiles, setActionEvidenceFiles] = useState<Record<string, File | null>>({});
   const [actionEffectivenessDrafts, setActionEffectivenessDrafts] = useState<Record<string, string>>({});
+  const [legacyEvidenceDraft, setLegacyEvidenceDraft] = useState('');
+  const [legacyEffectivenessDraft, setLegacyEffectivenessDraft] = useState('');
+  const [legacyPICNameDraft, setLegacyPICNameDraft] = useState('');
+  const [legacyPICEmailDraft, setLegacyPICEmailDraft] = useState('');
   const [reviewNotesDraft, setReviewNotesDraft] = useState('');
 
   const selectIncident = (incident: Incident) => {
@@ -89,6 +96,10 @@ export const IncidentModule: React.FC = () => {
     setActionEvidenceDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.evidence || ''])));
     setActionEvidenceFiles({});
     setActionEffectivenessDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.effectivenessNotes || ''])));
+    setLegacyEvidenceDraft(incident.correctiveActionEvidence || '');
+    setLegacyEffectivenessDraft(incident.correctiveActionEffectivenessNotes || '');
+    setLegacyPICNameDraft(incident.correctiveActionPIC || '');
+    setLegacyPICEmailDraft(incident.correctiveActionPICEmail || '');
     setReviewNotesDraft(incident.reviewNotes || '');
   };
 
@@ -147,6 +158,43 @@ export const IncidentModule: React.FC = () => {
       if (updated) setSelectedIncident(updated);
       window.alert('Verifikasi efektivitas item berhasil dicatat.');
     } catch (error) { window.alert(error instanceof Error ? error.message : 'Verifikasi tindakan koreksi gagal.'); }
+  };
+
+  const handleUpdateLegacyCorrectiveAction = async (status: 'IN_PROGRESS' | 'COMPLETED') => {
+    if (!selectedIncident) return;
+    const evidence = legacyEvidenceDraft.trim();
+    if (status === 'COMPLETED' && !evidence) { window.alert('Uraian bukti pelaksanaan wajib diisi sebelum tindakan legacy ditandai selesai.'); return; }
+    try {
+      const updated = await store.updateIncident(selectedIncident.id, {
+        correctiveActionStatus: status,
+        ...(status === 'COMPLETED' ? { correctiveActionEvidence: evidence } : {}),
+      });
+      if (updated) setSelectedIncident(updated);
+      window.alert(status === 'COMPLETED' ? 'Bukti tindakan legacy berhasil dikirim untuk verifikasi HSE.' : 'Status tindakan legacy diperbarui.');
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'Pembaruan tindakan legacy gagal.'); }
+  };
+
+  const handleVerifyLegacyCorrectiveAction = async () => {
+    if (!selectedIncident) return;
+    if (!String(selectedIncident.correctiveActionEvidence || legacyEvidenceDraft || '').trim() || !legacyEffectivenessDraft.trim()) { window.alert('Bukti pelaksanaan dan catatan efektivitas wajib tersedia.'); return; }
+    try {
+      const updated = await store.updateIncident(selectedIncident.id, { correctiveActionEffectivenessNotes: legacyEffectivenessDraft.trim() });
+      if (updated) setSelectedIncident(updated);
+      window.alert('Verifikasi efektivitas tindakan legacy berhasil dicatat.');
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'Verifikasi tindakan legacy gagal.'); }
+  };
+
+  const handleReconcileLegacyPIC = async () => {
+    if (!selectedIncident) return;
+    if (!legacyPICNameDraft.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(legacyPICEmailDraft.trim())) { window.alert('Isi nama dan email akun PIC yang benar sebelum rekonsiliasi.'); return; }
+    try {
+      const updated = await store.updateIncident(selectedIncident.id, {
+        correctiveActionPIC: legacyPICNameDraft.trim(),
+        correctiveActionPICEmail: legacyPICEmailDraft.trim().toLowerCase(),
+      });
+      if (updated) setSelectedIncident(updated);
+      window.alert('Permintaan rekonsiliasi PIC legacy dikirim. Tunggu sinkronisasi server sebelum PIC melanjutkan.');
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'Rekonsiliasi PIC legacy gagal.'); }
   };
 
   const handleReviewIncident = async () => {
