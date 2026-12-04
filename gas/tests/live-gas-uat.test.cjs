@@ -20,9 +20,9 @@ function runSmokeTest(readiness, options = {}) {
       return new Response(JSON.stringify(responses[path]), { status: 200 });
     };
     process.env.HDOS_GAS_URL = 'https://script.google.com/macros/s/test/exec';
-    process.env.HDOS_UAT_ACCOUNTS_JSON = options.accountsJson || '[]';
-    process.env.HDOS_UAT_REQUIRE_READY = options.requireReady ? 'true' : '';
-    process.env.HDOS_UAT_REQUIRE_ACCOUNTS = options.requireAccounts ? 'true' : '';
+    process.env.HDOS_UAT_ACCOUNTS_JSON = ${JSON.stringify(options.accountsJson || '[]')};
+    process.env.HDOS_UAT_REQUIRE_READY = ${JSON.stringify(options.requireReady ? 'true' : '')};
+    process.env.HDOS_UAT_REQUIRE_ACCOUNTS = ${JSON.stringify(options.requireAccounts ? 'true' : '')};
     await import(${JSON.stringify(runnerUrl)});
   `;
   return spawnSync(process.execPath, ['--input-type=module', '-e', preload], { encoding: 'utf8' });
