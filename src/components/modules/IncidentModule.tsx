@@ -33,6 +33,7 @@ export const IncidentModule: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState<'list' | 'report'>(canCreateIncident ? 'report' : 'list');
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(store.incidents[0] || null);
+  const canUpdateCorrectiveAction = Boolean(selectedIncident && sessionUser?.email && String(selectedIncident.correctiveActionPICEmail || '').trim().toLowerCase() === String(sessionUser.email).trim().toLowerCase());
   const selectedIncidentReadyForReview = Boolean(selectedIncident && (selectedIncident.fiveWhyAnalysis || []).filter(item => String(item || '').trim()).length >= 5 && String(selectedIncident.rootCause || '').trim() && (selectedIncident.correctiveActions || []).some(item => String(item || '').trim()) && String(selectedIncident.correctiveActionPIC || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(selectedIncident.correctiveActionPICEmail || '').trim()) && /^\d{4}-\d{2}-\d{2}$/.test(String(selectedIncident.correctiveActionTargetDate || '').trim()));
 
   // New incident form state
@@ -99,6 +100,24 @@ export const IncidentModule: React.FC = () => {
     }
   };
 
+  const handleUpdateCorrectiveAction = async (status: 'IN_PROGRESS' | 'COMPLETED') => {
+    if (!selectedIncident) return;
+    if (status === 'COMPLETED' && !correctiveActionEvidence.trim()) {
+      window.alert('Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
+      return;
+    }
+    try {
+      const updated = await store.updateIncident(selectedIncident.id, {
+        correctiveActionStatus: status,
+        ...(status === 'COMPLETED' ? { correctiveActionEvidence: correctiveActionEvidence.trim() } : {}),
+      });
+      if (updated) setSelectedIncident(updated);
+      window.alert(status === 'COMPLETED' ? 'Bukti penyelesaian berhasil dikirim untuk verifikasi HSE.' : 'Status tindakan koreksi diperbarui menjadi IN_PROGRESS.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Pembaruan tindakan koreksi gagal.');
+    }
+  };
+
   const handleVerifyCorrectiveAction = async () => {
     if (!selectedIncident) return;
     if (!correctiveActionEvidence.trim() || !correctiveActionEffectivenessNotes.trim()) {
@@ -107,8 +126,6 @@ export const IncidentModule: React.FC = () => {
     }
     try {
       const updated = await store.updateIncident(selectedIncident.id, {
-        correctiveActionStatus: 'COMPLETED',
-        correctiveActionEvidence: correctiveActionEvidence.trim(),
         correctiveActionEffectivenessNotes: correctiveActionEffectivenessNotes.trim(),
       });
       if (updated) setSelectedIncident(updated);
@@ -377,7 +394,18 @@ export const IncidentModule: React.FC = () => {
                       <div>Target: <strong>{selectedIncident.correctiveActionTargetDate || '-'}</strong></div>
                     </div>
                     <div className="text-[11px] text-neutral-300">Status: <strong>{selectedIncident.correctiveActionStatus || 'OPEN'}</strong></div>
-                    {selectedIncident.correctiveActionStatus !== 'COMPLETED' && canVerifyCorrectiveAction && (
+                    {canUpdateCorrectiveAction && selectedIncident.correctiveActionStatus !== 'COMPLETED' && (
+                      <>
+                        <label className="block text-[11px] text-neutral-300">Bukti pelaksanaan tindakan koreksi
+                          <textarea rows={2} value={correctiveActionEvidence} onChange={event => setCorrectiveActionEvidence(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white" placeholder="Uraian bukti, nomor dokumen, atau tautan bukti"/>
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedIncident.correctiveActionStatus !== 'IN_PROGRESS' && <button type="button" onClick={() => void handleUpdateCorrectiveAction('IN_PROGRESS')} className="rounded-xl border border-amber-400/40 px-4 py-2 text-xs font-bold text-amber-200">Tandai Dalam Proses</button>}
+                          <button type="button" onClick={() => void handleUpdateCorrectiveAction('COMPLETED')} className="rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-black">Kirim Bukti Penyelesaian</button>
+                        </div>
+                      </>
+                    )}
+                    {selectedIncident.correctiveActionStatus === 'COMPLETED' && !selectedIncident.correctiveActionVerifiedAt && canVerifyCorrectiveAction && (
                       <>
                         <label className="block text-[11px] text-neutral-300">Bukti pelaksanaan (nomor dokumen, tautan, atau uraian bukti) *
                           <textarea rows={2} value={correctiveActionEvidence} onChange={event => setCorrectiveActionEvidence(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white"/>
