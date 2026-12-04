@@ -1644,7 +1644,8 @@ function handleRoute_(
         const isHseVerifier = isVerified && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; });
         const assignedActionEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
         const actorEmail = String(user.email || '').trim().toLowerCase();
-        const isAssignedActionPIC = Boolean(assignedActionEmail && assignedActionEmail === actorEmail);
+        const assignedActionUserId = String(existingRecord.correctiveActionPICUserId || '').trim();
+        const isAssignedActionPIC = Boolean(assignedActionUserId && assignedActionUserId === String(user.id || '').trim() && assignedActionEmail && assignedActionEmail === actorEmail);
         if (changedIncidentKeys.length && isAssignedActionPIC && changedIncidentKeys.every(function(key) { return ['correctiveActionStatus', 'correctiveActionEvidence'].indexOf(key) >= 0; })) {
           const actionStatus = String(requestedPayload.correctiveActionStatus || '');
           if (['IN_PROGRESS', 'COMPLETED'].indexOf(actionStatus) < 0) return error_(400, 'PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
@@ -1683,6 +1684,8 @@ function handleRoute_(
         if (!incidentCompanyCode || String(assignedActionUser.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
         requestedPayload.correctiveActionPIC = String(assignedActionUser.displayName || actionPIC).trim();
         requestedPayload.correctiveActionPICEmail = String(assignedActionUser.email || actionPICEmail).trim().toLowerCase();
+        requestedPayload.correctiveActionPICUserId = String(assignedActionUser.id || '').trim();
+        if (!requestedPayload.correctiveActionPICUserId) return error_(409, 'Identitas akun PIC tidak lengkap; PIC tidak dapat ditetapkan.');
         if (!isAdmin) {
           const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds : [];
           const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails : [];
@@ -1809,6 +1812,7 @@ function handleRoute_(
         correctiveActionStatus: scopedPayload.correctiveActionStatus || null,
         correctiveActionPIC: scopedPayload.correctiveActionPIC || null,
         correctiveActionPICEmail: scopedPayload.correctiveActionPICEmail || null,
+        correctiveActionPICUserId: scopedPayload.correctiveActionPICUserId || null,
         correctiveActionTargetDate: scopedPayload.correctiveActionTargetDate || null,
         correctiveActionEvidence: scopedPayload.correctiveActionEvidence || null,
         correctiveActionEffectivenessNotes: scopedPayload.correctiveActionEffectivenessNotes || null,
