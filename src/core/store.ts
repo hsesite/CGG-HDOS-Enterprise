@@ -1305,6 +1305,7 @@ export class HDOSCentralStore {
       }
       const actionItems = updates.correctiveActionItems || current.correctiveActionItems || [];
       if (actionItems.length) {
+        if (actionItems.length > 100 || actions.length !== actionItems.length || actionItems.some((item, index) => String(actions[index] || '').trim() !== String(item.description || '').trim())) throw new Error('Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya (maksimal 100 item).');
         const ids = new Set<string>();
         for (const item of actionItems) {
           if (!item.id || ids.has(item.id) || !String(item.description || '').trim() || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) || (!/^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || '').trim()) || isNaN(new Date(String(item.targetDate || '').trim() + 'T00:00:00Z').getTime()) || new Date(String(item.targetDate || '').trim() + 'T00:00:00Z').toISOString().slice(0, 10) !== String(item.targetDate || '').trim())) {
