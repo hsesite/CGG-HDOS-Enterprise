@@ -21,8 +21,9 @@ Use a separate test spreadsheet and a staging GAS deployment. Do not run destruc
 - [ ] Simultaneous Admin CGG/Company Admin user-access updates serialize without lost role, status, verification, or tenant fields; each successful update has exactly one audit event.
 - [ ] Simultaneous company-master upserts for the same company code do not create duplicate rows or overwrite a newer parent/status relationship; successful changes are audited after the master row is committed.
 
-- [ ] CGG self-registration rejects all domains unless explicitly configured and accepts only explicitly configured `CGG_EMAIL_DOMAINS` or exact `CGG_ALLOWED_EMAILS`; verify alternate company domains in staging.
-- [ ] CGG self-registration accepts only an explicitly configured corporate domain or exact allowlisted address.
+- [ ] Google self-registration accepts any Google-verified email domain only after server-side token/email verification; the user must select a company that exists and is ACTIVE.
+- [ ] New self-registered accounts receive only `Employee`, `ACTIVE`, and `roleVerified=false`; email/domain never grants Admin or elevated role.
+- [ ] Verify company tenant isolation and Contractor–Subkon parent relationships for every endpoint, including inactive/orphan company rejection.
 - [ ] Contractor/Subkon registration accepts a verified Google email only when the selected company exists and is ACTIVE.
 - [ ] Duplicate email registration is rejected, including concurrent requests.
 - [ ] Inactive contractor accounts cannot log in or keep using an existing session.
@@ -128,7 +129,6 @@ Use a separate test spreadsheet and a staging GAS deployment. Do not run destruc
 - [ ] Successful login clears that email's failure counter.
 - [ ] Legacy Express/PostgreSQL startup fails outside `development`/`test` unless `ENABLE_LEGACY_EXPRESS_BACKEND=true` is explicitly set, including when `NODE_ENV` is missing.
 - [ ] Confirm the active production GAS deployment version includes the current `gas/Code.gs` changes.
-- [ ] Confirm Script Properties contain the actual company-approved `CGG_EMAIL_DOMAINS` and/or `CGG_ALLOWED_EMAILS`; no corporate email domain is assumed by the code.
 
 ## Release gate
 
