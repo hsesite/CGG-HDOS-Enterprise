@@ -106,6 +106,7 @@ const ENTITY_SCHEMAS = {
     'sourceRefCode',
     'findingDescription',
     'correctiveAction',
+    'closureMethod',
     'preventiveAction',
     'picDepartment',
     'picName',
@@ -3165,6 +3166,7 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
     if (!isAssignedPIC) return error_(403, 'Hanya PIC yang ditugaskan dapat mengajukan penutupan PICA.');
     if (['OPEN', 'PROGRESS'].indexOf(oldStatus) === -1) return error_(409, 'Status PICA tidak dapat diajukan dari status saat ini.');
     if (!String(requestedPayload.correctiveAction || existingRecord.correctiveAction || '').trim()) return error_(400, 'Tindakan perbaikan wajib diisi.');
+    if (String(existingRecord.source || '').trim().toUpperCase() === 'HAZARD' && !String(requestedPayload.closureMethod || existingRecord.closureMethod || '').trim()) return error_(400, 'Metode penutupan temuan Hazard wajib diisi sebelum diajukan ke HSE.');
     if (!String(requestedPayload.evidencePhotoUrl || existingRecord.evidencePhotoUrl || '').trim() || !String(requestedPayload.evidencePhotoFileId || existingRecord.evidencePhotoFileId || '').trim()) return error_(400, 'Foto bukti penyelesaian wajib diunggah ke Drive.');
     try {
       const evidenceFileId = String(requestedPayload.evidencePhotoFileId || existingRecord.evidencePhotoFileId || '').trim();
