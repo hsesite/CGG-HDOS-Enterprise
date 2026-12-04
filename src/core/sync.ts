@@ -1256,7 +1256,7 @@ export class HDOSSyncEngine {
                   ? await hdosDB.getById<Record<string, unknown> & { id: string }>(localStoreName, recordId)
                   : null;
                 const persistedQueue = await hdosDB.getAll<SyncQueueItem>('queue');
-                const photoRefsByItemId = new Map(updatedActionItems.map(action => [String(action.id || ''), {
+                const photoRefsByItemId = new Map(updatedActionItems.filter(action => Boolean(action.evidencePhotoFileId && action.evidencePhotoUrl)).map(action => [String(action.id || ''), {
                   evidencePhotoFileId: action.evidencePhotoFileId,
                   evidencePhotoUrl: action.evidencePhotoUrl,
                   evidencePhotoFileName: action.evidencePhotoFileName,
