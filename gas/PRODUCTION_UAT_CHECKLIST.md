@@ -59,6 +59,7 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 
 ## 5. Incident workflow
 - [ ] Investigation cannot be reviewed until each corrective-action plan has a named PIC, valid PIC email, and target date.
+- [ ] PIC account is ACTIVE, belongs to the incident's tenant, and is stored by immutable user ID; changing/recreating an email cannot inherit assignment.
 - [ ] Assigned PIC account can move its action to IN_PROGRESS and submit completion evidence; another account cannot submit on its behalf.
 - [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify action completion/effectiveness.
 - [ ] Verification requires completion evidence and written effectiveness notes; server stamps verifier identity and timestamp.
