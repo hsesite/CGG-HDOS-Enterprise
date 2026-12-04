@@ -1732,7 +1732,7 @@ function handleRoute_(
         } else if (changedIncidentKeys.length && changedIncidentKeys.every(function(key) { return ['correctiveActionPIC', 'correctiveActionPICEmail'].indexOf(key) >= 0; }) && oldItems.length === 0 && isAdmin && !String(existingRecord.correctiveActionPICUserId || '').trim()) {
           const legacyPICName = String(requestedPayload.correctiveActionPIC || '').trim();
           const legacyPICEmail = String(requestedPayload.correctiveActionPICEmail || '').trim().toLowerCase();
-          if (!legacyPICName || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(legacyPICEmail)) return error_(400, 'Admin CGG harus mengisi nama dan email akun PIC legacy yang valid.');
+          if (!legacyPICName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyPICEmail)) return error_(400, 'Admin CGG harus mengisi nama dan email akun PIC legacy yang valid.');
           const legacyPICAccount = findUserByEmail_(legacyPICEmail);
           if (!legacyPICAccount || legacyPICAccount.status !== 'ACTIVE') return error_(400, 'Akun PIC legacy tidak ditemukan atau tidak aktif.');
           const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
