@@ -112,6 +112,8 @@ Dokumen ini adalah lembar uji operasional. Status implementasi kode, hasil CI, d
 | UAT-11 | Formulir inspeksi ditarik dari publikasi pada Repository | Setelah snapshot cloud berhasil diperbarui, formulir yang tidak lagi PUBLISHED tidak muncul sebagai pilihan inspeksi baru, termasuk setelah reload/offline cache reconciliation | | |
 | UAT-12 | Alur penutupan PICA | Persetujuan berurutan Foreman Safety → SPV HSE; penutupan selesai pada SPV HSE tanpa persetujuan KTT | | |
 | UAT-13 | Penutupan PICA dari Hazard | PIC tidak dapat mengajukan tanpa metode penutupan; pengajuan dengan metode dan foto valid diterima; metode tetap terlihat pada pemeriksaan HSE dan tersimpan setelah reload | | |
+| UAT-14 | Google onboarding lintas domain | Email Google terverifikasi dari Gmail/domain lain diterima tanpa allowlist domain; pendaftar wajib memilih perusahaan; akun baru role Employee, ACTIVE, roleVerified=false; perusahaan Contractor/Subkon nonaktif atau relasi Subkon tidak valid ditolak | | |
+| UAT-15 | Isolasi tenant dan cakupan pengawasan | Admin CGG full access; KTT/SPT/SPV terverifikasi dapat melihat seluruh Contractor aktif dan Subkon terkait secara baca-saja; Contractor hanya perusahaan sendiri dan Subkon di bawahnya; Subkon hanya perusahaan sendiri; tidak ada kebocoran lintas perusahaan | | |
 
 ## Kriteria keputusan
 
