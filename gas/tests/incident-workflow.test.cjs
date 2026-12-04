@@ -252,4 +252,6 @@ test('corrective-action photo evidence is tenant-validated and uploaded through 
   assert.match(backendSource, /HDOS_PHOTO_FOLDER_/);
   assert.match(backendSource, /Foto bukti tindakan tidak valid atau bukan milik folder perusahaan insiden/);
   assert.doesNotMatch(backendSource, /localEvidencePhotoId/);
+  assert.match(storeSource, /String\(changedItem\.localEvidencePhotoId \|\| ''\) !== String\(oldItem\.localEvidencePhotoId \|\| ''\)/);
+  assert.match(incidentUiSource, /disabled=\{Boolean\(item\.evidencePhotoUrl \|\| item\.localEvidencePhotoId\)\}/);
 });
