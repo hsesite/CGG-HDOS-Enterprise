@@ -115,6 +115,22 @@ export interface Hazard {
   actionTaken?: string;
 }
 
+export interface IncidentCorrectiveActionItem {
+  id: string;
+  description: string;
+  pic: string;
+  picEmail: string;
+  picUserId?: string;
+  targetDate: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
+  evidence?: string;
+  effectivenessNotes?: string;
+  verifiedBy?: string;
+  verifiedByUserId?: string;
+  verifiedByEmail?: string;
+  verifiedAt?: string;
+}
+
 export interface Incident {
   /** Server-assigned tenant ownership, mirrored locally for safe offline scoping. */
   companyCode?: string;
@@ -135,6 +151,8 @@ export interface Incident {
   fiveWhyAnalysis: string[];
   rootCause: string;
   correctiveActions: string[];
+  /** Independently assigned, tracked, evidenced, and verified incident actions. */
+  correctiveActionItems?: IncidentCorrectiveActionItem[];
   /** Accountable owner and deadline for the incident corrective-action package. */
   correctiveActionPIC?: string;
   correctiveActionPICEmail?: string;
