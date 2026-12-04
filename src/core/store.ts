@@ -1348,11 +1348,13 @@ export class HDOSCentralStore {
         const assignedPICId = String(oldItem.picUserId || '').trim();
         const isAssignedPIC = Boolean(assignedPICId ? assignedPICId === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail : actorEmail && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
         if (isAssignedPIC) {
+          if (oldItem.status === 'COMPLETED' || String(oldItem.verifiedAt || '').trim()) throw new Error('Item yang sudah selesai tidak dapat diubah kembali oleh PIC.');
           if (!['IN_PROGRESS', 'COMPLETED'].includes(String(changedItem.status || ''))) throw new Error('PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
           if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
           if (String(changedItem.effectivenessNotes || '') !== String(oldItem.effectivenessNotes || '') || String(changedItem.verifiedBy || '') !== String(oldItem.verifiedBy || '') || String(changedItem.verifiedByUserId || '') !== String(oldItem.verifiedByUserId || '') || String(changedItem.verifiedByEmail || '') !== String(oldItem.verifiedByEmail || '') || String(changedItem.verifiedAt || '') !== String(oldItem.verifiedAt || '')) throw new Error('PIC tidak dapat mengubah verifikasi efektivitas.');
         } else {
           if (!isHseVerifier || isInvestigatorConflict) throw new Error('Verifikasi efektivitas hanya dapat dilakukan HSE independen.');
+          if (String(oldItem.verifiedAt || '').trim()) throw new Error('Efektivitas item ini sudah diverifikasi dan tidak dapat diubah.');
           if (oldItem.status !== 'COMPLETED' || !String(oldItem.evidence || '').trim() || !String(changedItem.effectivenessNotes || '').trim()) throw new Error('Verifikasi item memerlukan status COMPLETED, bukti, dan catatan efektivitas.');
           if (changedItem.status !== oldItem.status || changedItem.evidence !== oldItem.evidence) throw new Error('HSE hanya dapat mencatat verifikasi efektivitas item.');
           changedItem.verifiedBy = user?.displayName || user?.email || 'HSE';
