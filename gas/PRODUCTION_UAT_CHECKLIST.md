@@ -5,9 +5,13 @@ Scope: live Google Apps Script Web App, central Google Spreadsheet, Google Drive
 
 > A green GitHub Actions workflow validates source code, automated tests, and the GitHub Pages build. It does not prove that the live Apps Script deployment, Spreadsheet permissions, Drive folders, OAuth configuration, or real user workflows are correct. Do not approve production until every critical test below has recorded evidence.
 
+Last known live baseline (2026-11-21): `health/live` smoke check passed, but `health/ready` was not READY (2 missing sheets, 2 invalid schemas, CGG registration policy false, and backup folder/daily trigger/recent successful backup unavailable). No dedicated UAT account set was configured at that time. This is historical evidence only; re-run against the current deployment before sign-off.
+
 ## 1. Deployment and central database
 
 - [ ] Run `npm run uat:live` using the supplied `/exec` deployment URL and dedicated UAT account(s); retain the sanitized `UAT_RESULT_JSON` output.
+- [ ] Configure GitHub Actions secret `HDOS_UAT_ACCOUNTS_JSON` with dedicated test accounts for each required role; never use production operator credentials.
+- [ ] Run the `Live GAS UAT` workflow manually; it must fail closed unless `health/ready=ready` and dedicated account checks are configured and successful.
 - [ ] Confirm the live `health/live` version equals the deployed `gas/Code.gs` release identifier (`C-1E-E` at the current source revision).
 
 - [ ] Confirm the deployed Apps Script version is the same source revision as the release commit in GitHub.
