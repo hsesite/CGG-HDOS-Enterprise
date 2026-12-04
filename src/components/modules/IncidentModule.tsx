@@ -35,7 +35,6 @@ export const IncidentModule: React.FC = () => {
   );
   const [activeTab, setActiveTab] = useState<'list' | 'report'>(canCreateIncident ? 'report' : 'list');
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(store.incidents[0] || null);
-  const canUpdateCorrectiveAction = Boolean(selectedIncident && sessionUser?.email && String(selectedIncident.correctiveActionPICEmail || '').trim().toLowerCase() === String(sessionUser.email).trim().toLowerCase() && (selectedIncident.correctiveActionPICUserId ? String(selectedIncident.correctiveActionPICUserId) === String(sessionUser.id || '') : true));
   const selectedIncidentReadyForReview = Boolean(selectedIncident && (selectedIncident.fiveWhyAnalysis || []).filter(item => String(item || '').trim()).length >= 5 && String(selectedIncident.rootCause || '').trim() && (selectedIncident.correctiveActionItems || []).length > 0 && (selectedIncident.correctiveActionItems || []).every(item => String(item.description || '').trim() && String(item.pic || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) && /^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || '').trim())));
 
   // New incident form state
@@ -57,30 +56,18 @@ export const IncidentModule: React.FC = () => {
   const submittingRef = useRef(false);
   const [fiveWhyDraft, setFiveWhyDraft] = useState(store.incidents[0]?.fiveWhyAnalysis.join('\n') || '');
   const [rootCauseDraft, setRootCauseDraft] = useState(store.incidents[0]?.rootCause || '');
-  const [correctiveActionsDraft, setCorrectiveActionsDraft] = useState(store.incidents[0]?.correctiveActions.join('\n') || '');
   const [actionDrafts, setActionDrafts] = useState<CorrectiveActionDraft[]>([{ id: `action-${Date.now()}`, description: '', pic: '', picEmail: '', targetDate: '' }]);
   const [actionEvidenceDrafts, setActionEvidenceDrafts] = useState<Record<string, string>>({});
   const [actionEffectivenessDrafts, setActionEffectivenessDrafts] = useState<Record<string, string>>({});
-  const [correctiveActionPIC, setCorrectiveActionPIC] = useState(store.incidents[0]?.correctiveActionPIC || '');
-  const [correctiveActionPICEmail, setCorrectiveActionPICEmail] = useState(store.incidents[0]?.correctiveActionPICEmail || '');
-  const [correctiveActionTargetDate, setCorrectiveActionTargetDate] = useState(store.incidents[0]?.correctiveActionTargetDate || '');
-  const [correctiveActionEvidence, setCorrectiveActionEvidence] = useState('');
-  const [correctiveActionEffectivenessNotes, setCorrectiveActionEffectivenessNotes] = useState('');
   const [reviewNotesDraft, setReviewNotesDraft] = useState('');
 
   const selectIncident = (incident: Incident) => {
     setSelectedIncident(incident);
     setFiveWhyDraft((incident.fiveWhyAnalysis || []).join('\n'));
     setRootCauseDraft(incident.rootCause || '');
-    setCorrectiveActionsDraft((incident.correctiveActions || []).join('\n'));
     setActionDrafts((incident.correctiveActionItems || (incident.correctiveActions || []).map((description, index) => ({ id: `legacy-${incident.id}-${index}`, description, pic: incident.correctiveActionPIC || '', picEmail: incident.correctiveActionPICEmail || '', targetDate: incident.correctiveActionTargetDate || '' }))).map(item => ({ id: item.id, description: item.description, pic: item.pic, picEmail: item.picEmail, targetDate: item.targetDate })));
     setActionEvidenceDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.evidence || ''])));
     setActionEffectivenessDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.effectivenessNotes || ''])));
-    setCorrectiveActionPIC(incident.correctiveActionPIC || '');
-    setCorrectiveActionPICEmail(incident.correctiveActionPICEmail || '');
-    setCorrectiveActionTargetDate(incident.correctiveActionTargetDate || '');
-    setCorrectiveActionEvidence(incident.correctiveActionEvidence || '');
-    setCorrectiveActionEffectivenessNotes(incident.correctiveActionEffectivenessNotes || '');
     setReviewNotesDraft(incident.reviewNotes || '');
   };
 
@@ -207,7 +194,7 @@ export const IncidentModule: React.FC = () => {
     setSelectedIncident(newInc);
     setFiveWhyDraft(fiveWhyAnalysis.join('\n'));
     setRootCauseDraft(rootCause.trim());
-    setCorrectiveActionsDraft(correctiveAction.trim());
+    setActionDrafts([{ id: `action-${Date.now()}`, description: correctiveAction.trim(), pic: '', picEmail: '', targetDate: '' }]);
     setReviewNotesDraft('');
     setTitle('');
     setType('Near Miss');
