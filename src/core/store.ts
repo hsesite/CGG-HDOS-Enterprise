@@ -112,7 +112,7 @@ export class HDOSCentralStore {
     const verificationRequiredRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'PJO'];
     const readOnlyControllerRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'];
     if (roles.includes('Admin CGG')) return;
-    if (roles.includes('Employee') && !roles.includes('Admin CGG') && !roles.includes('Company Admin') && !['inspection', 'hazard'].includes(action)) {
+    if (roles.includes('Employee') && !roles.includes('Admin CGG') && !roles.includes('Company Admin') && !['inspection', 'hazard', 'incident'].includes(action)) {
       throw new Error('Akun umum hanya dapat membuat laporan Inspeksi dan Hazard.');
     }
     if (roles.some(candidate => verificationRequiredRoles.includes(candidate)) &&
@@ -1320,11 +1320,19 @@ export class HDOSCentralStore {
       }
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh menutup insiden yang diinvestigasinya sendiri. Gunakan akun KTT lain.');
     } else if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT') {
-      if (!isVerified || !roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role))) throw new Error('Verifikasi tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
-      if (isInvestigatorConflict) throw new Error('Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
-      const allowedKeys = ['correctiveActionStatus', 'correctiveActionEvidence', 'correctiveActionEffectivenessNotes'];
-      if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('Field yang dikirim tidak diizinkan untuk verifikasi tindakan koreksi.');
-      if (updates.correctiveActionStatus !== 'COMPLETED' || !String(updates.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Status selesai memerlukan bukti pelaksanaan dan catatan verifikasi efektivitas.');
+      const isAssignedActionPIC = Boolean(actorEmail && actorEmail === String(current.correctiveActionPICEmail || '').trim().toLowerCase());
+      const isHseVerifier = isVerified && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
+      if (isAssignedActionPIC) {
+        const allowedKeys = ['correctiveActionStatus', 'correctiveActionEvidence'];
+        if (Object.keys(updates).some(key => !allowedKeys.includes(key))) throw new Error('PIC hanya dapat memperbarui status dan bukti pelaksanaan tindakan koreksi.');
+        if (!['IN_PROGRESS', 'COMPLETED'].includes(String(updates.correctiveActionStatus || ''))) throw new Error('PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED.');
+        if (updates.correctiveActionStatus === 'COMPLETED' && !String(updates.correctiveActionEvidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai.');
+      } else {
+        if (!isHseVerifier) throw new Error('Verifikasi efektivitas tindakan koreksi hanya dapat dilakukan Foreman Safety/SPV HSE terverifikasi.');
+        if (isInvestigatorConflict) throw new Error('Investigator tidak boleh memverifikasi efektivitas tindakan koreksi pada insiden yang diinvestigasinya sendiri.');
+        if (Object.keys(updates).some(key => key !== 'correctiveActionEffectivenessNotes')) throw new Error('HSE hanya dapat mencatat verifikasi efektivitas pada tahap ini.');
+        if (current.correctiveActionStatus !== 'COMPLETED' || !String(current.correctiveActionEvidence || '').trim() || !String(updates.correctiveActionEffectivenessNotes || '').trim()) throw new Error('Verifikasi efektivitas memerlukan status COMPLETED, bukti pelaksanaan, dan catatan efektivitas.');
+      }
     } else {
       if (!isAdminCGG && !isInvestigator) throw new Error('Pembaruan investigasi hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
       if (current.status !== 'INVESTIGATING' || nextStatus !== 'INVESTIGATING') throw new Error('Data investigasi hanya dapat diperbarui selama status Investigating.');
@@ -1351,7 +1359,7 @@ export class HDOSCentralStore {
       updated.reviewedByEmail = actorEmail;
       updated.reviewedRole = isAdminCGG ? 'Admin CGG' : roles.includes('KTT') ? 'KTT' : roles.includes('SPT') ? 'SPT' : 'SPV';
     }
-    if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT' && updates.correctiveActionStatus === 'COMPLETED') {
+    if (current.status === 'REVIEWED_KTT' && nextStatus === 'REVIEWED_KTT' && Object.prototype.hasOwnProperty.call(updates, 'correctiveActionEffectivenessNotes')) {
       updated.correctiveActionVerifiedBy = user?.displayName || user?.email || 'HSE';
       updated.correctiveActionVerifiedByUserId = actorId;
       updated.correctiveActionVerifiedByEmail = actorEmail;
