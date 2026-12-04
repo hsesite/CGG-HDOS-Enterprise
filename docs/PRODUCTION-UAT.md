@@ -111,6 +111,7 @@ Dokumen ini adalah lembar uji operasional. Status implementasi kode, hasil CI, d
 | UAT-10 | Go-live approval | Temuan kritis ditutup; pemilik proses, HSE, IT/admin, dan KTT menyetujui | | |
 | UAT-11 | Formulir inspeksi ditarik dari publikasi pada Repository | Setelah snapshot cloud berhasil diperbarui, formulir yang tidak lagi PUBLISHED tidak muncul sebagai pilihan inspeksi baru, termasuk setelah reload/offline cache reconciliation | | |
 | UAT-12 | Alur penutupan PICA | Persetujuan berurutan Foreman Safety → SPV HSE; penutupan selesai pada SPV HSE tanpa persetujuan KTT | | |
+| UAT-13 | Penutupan PICA dari Hazard | PIC tidak dapat mengajukan tanpa metode penutupan; pengajuan dengan metode dan foto valid diterima; metode tetap terlihat pada pemeriksaan HSE dan tersimpan setelah reload | | |
 
 ## Kriteria keputusan
 
