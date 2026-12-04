@@ -138,6 +138,7 @@ export interface Incident {
   /** Accountable owner and deadline for the incident corrective-action package. */
   correctiveActionPIC?: string;
   correctiveActionPICEmail?: string;
+  correctiveActionPICUserId?: string;
   correctiveActionTargetDate?: string;
   correctiveActionStatus?: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
   /** Evidence reference/description submitted when the action is implemented. */
