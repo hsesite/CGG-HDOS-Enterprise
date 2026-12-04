@@ -3456,3 +3456,22 @@ test('read-only backend diagnostic reports exact blockers without mutating produ
   assert.match(diagnostic, /Logger\.log\('HDOS BACKEND DIAGNOSTIC:/);
   assert.doesNotMatch(diagnostic, /insertSheet|setValues|setProperty|deleteProperty|createDatabaseBackup\(/);
 });
+
+
+test('backend preparation verifies a full pre-migration backup before schema setup and installs verified backup trigger', () => {
+  assert.match(source, /function compareAllSpreadsheetSnapshots_\(sourceSpreadsheet, copySpreadsheet\)/);
+  assert.match(source, /const snapshotComparison = compareAllSpreadsheetSnapshots_\(spreadsheet, backupSpreadsheet\)/);
+  assert.doesNotMatch(source.slice(source.indexOf('function createDatabaseBackup()'), source.indexOf('function createDatabaseRecoveryCopy(')), /validateDatabaseSpreadsheet_\(backupSpreadsheet\)/);
+  const start = source.indexOf('function prepareBackendAfterVerifiedBackup()');
+  const end = source.indexOf('function diagnoseBackendSetup()', start);
+  assert.ok(start >= 0 && end > start);
+  const workflow = source.slice(start, end);
+  const backupAt = workflow.indexOf('createDatabaseBackup()');
+  const setupAt = workflow.indexOf('setup()');
+  const triggerAt = workflow.indexOf('installDailyDatabaseBackupTrigger()');
+  const secondBackupAt = workflow.lastIndexOf('createDatabaseBackup()');
+  const diagnosticAt = workflow.indexOf('diagnoseBackendSetup()');
+  assert.ok(backupAt >= 0 && backupAt < setupAt);
+  assert.ok(setupAt < triggerAt && triggerAt < secondBackupAt && secondBackupAt < diagnosticAt);
+  assert.doesNotMatch(workflow, /clearOperationalDataForCleanStart|CONFIRM_CLEAN_START|setProperty\('CGG_EMAIL_DOMAINS'/);
+});
