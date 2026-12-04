@@ -1667,7 +1667,7 @@ function handleRoute_(
         const actionPIC = String(existingRecord.correctiveActionPIC || '').trim();
         const actionPICEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
         const actionTargetDate = String(existingRecord.correctiveActionTargetDate || '').trim();
-        if (!actionPIC || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(actionPICEmail) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(actionTargetDate)) {
+        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate)) {
           return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
         }
         if (!isAdmin) {
