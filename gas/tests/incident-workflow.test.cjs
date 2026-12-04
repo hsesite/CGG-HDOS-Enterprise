@@ -219,3 +219,9 @@ test('corrective-action target dates must be real calendar dates, not normalized
   assert.equal(context.isValidISODateString_('04-12-2026'), false);
   assert.match(storeSource, /toISOString\(\)\.slice\(0, 10\) !== String\(item\.targetDate/);
 });
+
+
+test('review requires one-to-one correspondence between corrective-action descriptions and item assignments', () => {
+  assert.match(backendSource, /Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya/);
+  assert.match(storeSource, /actionItems\.length > 100 \|\| actions\.length !== actionItems\.length/);
+});
