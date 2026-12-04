@@ -135,6 +135,12 @@ test('incident closure is blocked until corrective action is completed and HSE e
   assert.match(backendSource, /efektivitas telah diverifikasi HSE/);
 });
 
+test('corrective-action verification produces a dedicated audit transition without requiring incident status change', () => {
+  assert.match(backendSource, /String\(scopedPayload\.correctiveActionStatus \|\| ''\) !== String\(existingRecord\.correctiveActionStatus \|\| ''\)/);
+  assert.match(backendSource, /correctiveActionVerifiedByUserId: scopedPayload\.correctiveActionVerifiedByUserId/);
+  assert.match(backendSource, /correctiveActionVerifiedAt: scopedPayload\.correctiveActionVerifiedAt/);
+});
+
 test('only an independent verified HSE account can verify corrective-action effectiveness', () => {
   assert.match(storeSource, /Foreman Safety', 'SPV HSE'\]\.includes\(role\)/);
   assert.match(storeSource, /if \(isInvestigatorConflict\) throw new Error\('Investigator tidak boleh memverifikasi efektivitas/);
