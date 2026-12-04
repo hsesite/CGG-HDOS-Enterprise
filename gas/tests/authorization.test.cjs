@@ -2185,17 +2185,16 @@ test('Frontend module access and PICA approval helper match server-enforced role
 });
 
 
-test('CGG self-registration is restricted to approved domains or exact allowlisted emails', () => {
+test('Google self-registration accepts any valid verified email domain', () => {
   const gasSource = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
-  const start = gasSource.indexOf('function isCggEmailAllowed_(email, companyCode) {');
+  const start = gasSource.indexOf('function isCggEmailAllowed_(email) {');
   const end = gasSource.indexOf('function appendUniqueUser_', start);
   assert.ok(start >= 0 && end > start);
   const block = gasSource.slice(start, end);
-  assert.ok(block.includes("properties.getProperty('CGG_EMAIL_DOMAINS')"));
-  assert.ok(block.includes("properties.getProperty('CGG_ALLOWED_EMAILS')"));
-  assert.ok(block.includes("properties.getProperty('CGG_EMAIL_DOMAINS')"));
-  assert.ok(block.includes("domains.indexOf(emailDomain) >= 0 || allowlist.indexOf(normalizedEmail) >= 0"));
-  assert.ok(block.includes("if (String(companyCode || '').trim().toUpperCase() !== 'CGG') return true;"));
+  assert.match(block, /return \/\^\[\^\\s@\]\+@\[\^\\s@\]\+\\\.\[\^\\s@\]\+\$\//);
+  assert.doesNotMatch(block, /CGG_EMAIL_DOMAINS|CGG_ALLOWED_EMAILS/);
+  assert.match(gasSource, /email_verified.*true/);
+  assert.match(gasSource, /if \(!isCggEmailAllowed_\(email\)\)/);
 });
 
 
@@ -2204,8 +2203,6 @@ test('GAS readiness validates required sheet headers without exposing configurat
   const properties = {
     HDOS_SPREADSHEET_ID: 'test-sheet-id',
     GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
-    CGG_EMAIL_DOMAINS: 'cgg.example',
-    CGG_ALLOWED_EMAILS: '',
     HDOS_BACKUP_FOLDER_ID: 'test-backup-folder'
   };
   const requiredSheets = ['users','companies','locations','forms','inspections','hazards','picas','incidents','audit_logs','backup_logs','contractor_reports','contractor_fleet','contractor_p2h_history','repository'];
@@ -2256,7 +2253,6 @@ test('GAS readiness validates required sheet headers without exposing configurat
     spreadsheetAccessible: true,
     schemaReady: true,
     googleOAuthConfigured: true,
-    cggRegistrationPolicyConfigured: true,
     backupFolderAccessible: true,
     dailyBackupTriggerInstalled: true,
     recentSuccessfulBackup: true,
@@ -2297,11 +2293,6 @@ test('GAS readiness validates required sheet headers without exposing configurat
   assert.equal(missingSheet.data.checks.missingSheetCount, 1);
   assert.equal(missingSheet.data.checks.invalidSchemaSheetCount, 0);
 
-  properties.CGG_EMAIL_DOMAINS = '';
-  properties.CGG_ALLOWED_EMAILS = '';
-  const notReady = context.getHealthReadiness_();
-  assert.equal(notReady.data.status, 'not_ready');
-  assert.equal(notReady.data.checks.cggRegistrationPolicyConfigured, false);
 });
 
 
@@ -3445,7 +3436,7 @@ test('read-only backend diagnostic reports exact blockers without mutating produ
   const diagnostic = source.slice(start, end);
   for (const field of [
     'missingSheets', 'invalidSchemaSheets', 'spreadsheetAccessible',
-    'googleOAuthConfigured', 'cggRegistrationPolicyConfigured',
+    'googleOAuthConfigured',
     'backupFolderAccessible', 'dailyBackupTriggerInstalled',
     'recentSuccessfulBackup', 'backupReady', 'schemaReady', 'ready'
   ]) {
