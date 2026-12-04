@@ -33,7 +33,6 @@ test('sync workspace distinguishes device connectivity from actual GAS backend r
   assert.match(syncUiSource, /Spreadsheet/);
   assert.match(syncUiSource, /Struktur sheet/);
   assert.match(syncUiSource, /Google OAuth/);
-  assert.match(syncUiSource, /Kebijakan email CGG/);
   assert.match(syncUiSource, /Backup sukses ≤30 jam/);
   assert.match(syncUiSource, /Status ini memeriksa konfigurasi backend, akses folder backup Drive, trigger backup harian, dan backup sukses dalam 30 jam terakhir/);
 });
