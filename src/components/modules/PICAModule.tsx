@@ -13,6 +13,7 @@ export const PICAModule: React.FC = () => {
   const [selectedPica, setSelectedPica] = useState<PICA | null>(null);
   const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'ALL' | 'CLOSED'>('ACTIVE');
   const [correctiveAction, setCorrectiveAction] = useState('');
+  const [closureMethod, setClosureMethod] = useState('');
   const [evidencePhotoUrl, setEvidencePhotoUrl] = useState('');
   const [evidencePhotoFileId, setEvidencePhotoFileId] = useState('');
   const [evidencePhotoFile, setEvidencePhotoFile] = useState<File | null>(null);
@@ -31,6 +32,7 @@ export const PICAModule: React.FC = () => {
   useEffect(() => {
     if (!selectedPica) return;
     setCorrectiveAction(selectedPica.correctiveAction || '');
+    setClosureMethod(selectedPica.closureMethod || '');
     setEvidencePhotoUrl(selectedPica.evidencePhotoUrl || '');
     setEvidencePhotoFileId(selectedPica.evidencePhotoFileId || '');
     setEvidencePhotoFile(null);
@@ -86,12 +88,13 @@ export const PICAModule: React.FC = () => {
   const submitForHSE = async () => {
     if (!selectedPica) return;
     if (!correctiveAction.trim() || (!evidencePhotoUrl.trim() && !evidencePhotoFile)) { window.alert('Tindakan perbaikan dan foto bukti wajib diisi.'); return; }
+    if (selectedPica.source === 'HAZARD' && !closureMethod.trim()) { window.alert('Metode penutupan temuan Hazard wajib diisi sebelum diajukan ke HSE.'); return; }
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
       const evidence = await uploadEvidenceIfSelected();
-      const updated = await store.updatePICAStatus(selectedPica.id, { status: 'WAITING_HSE', correctiveAction, ...evidence });
+      const updated = await store.updatePICAStatus(selectedPica.id, { status: 'WAITING_HSE', correctiveAction, ...(selectedPica.source === 'HAZARD' ? { closureMethod: closureMethod.trim() } : {}), ...evidence });
       if (updated) setSelectedPica(updated);
     } catch (error) { window.alert(error instanceof Error ? error.message : 'Gagal mengajukan PICA.'); }
     finally { busyRef.current = false; setBusy(false); }
@@ -171,6 +174,7 @@ export const PICAModule: React.FC = () => {
           <div className="border-b border-white/10 pb-3"><p className="text-xs font-bold text-amber-300">{selectedPica.code}</p><p className="text-sm font-semibold text-white mt-1">{selectedPica.picDepartment} · {selectedPica.picName}</p><p className="text-[10px] text-neutral-400">Akun PIC: {selectedPica.assignedToEmail || 'Belum ditautkan'}</p></div>
           <div><p className="text-[10px] text-neutral-400">Temuan</p><p className="text-xs text-white mt-1">{selectedPica.findingDescription}</p></div>
           <div><p className="text-[10px] text-neutral-400">Tindakan perbaikan</p><textarea value={correctiveAction} onChange={(e) => setCorrectiveAction(e.target.value)} disabled={!isPIC(selectedPica) || selectedPica.status === 'CLOSED' || selectedPica.status === 'WAITING_HSE'} rows={4} className="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white disabled:opacity-60" /></div>
+          {selectedPica.source === 'HAZARD' && <div><p className="text-[10px] text-neutral-400">Metode penutupan temuan Hazard *</p><textarea value={closureMethod} onChange={(e) => setClosureMethod(e.target.value)} disabled={!isPIC(selectedPica) || selectedPica.status === 'CLOSED' || selectedPica.status === 'WAITING_HSE'} rows={3} placeholder="Jelaskan cara temuan diperbaiki dan dikendalikan agar tidak terulang" className="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white disabled:opacity-60" /><p className="mt-1 text-[10px] text-neutral-500">Wajib diisi PIC sebelum pengajuan validasi HSE.</p></div>}
           <div>
             <p className="text-[10px] text-neutral-400">Foto bukti penyelesaian *</p>
             {evidencePhotoUrl && <a href={evidencePhotoUrl} target="_blank" rel="noreferrer" className="inline-flex mt-2 text-xs text-blue-300 underline">Lihat foto bukti tersimpan</a>}
