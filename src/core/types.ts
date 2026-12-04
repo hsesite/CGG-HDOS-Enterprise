@@ -165,6 +165,10 @@ export interface Incident {
   correctiveActionPIC?: string;
   correctiveActionPICEmail?: string;
   correctiveActionPICUserId?: string;
+  correctiveActionPICReconciledBy?: string;
+  correctiveActionPICReconciledByUserId?: string;
+  correctiveActionPICReconciledByEmail?: string;
+  correctiveActionPICReconciledAt?: string;
   correctiveActionTargetDate?: string;
   correctiveActionStatus?: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
   /** Evidence reference/description submitted when the action is implemented. */
