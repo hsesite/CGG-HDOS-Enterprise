@@ -135,6 +135,17 @@ test('incident closure is blocked until corrective action is completed and HSE e
   assert.match(backendSource, /efektivitas telah diverifikasi HSE/);
 });
 
+test('assigned corrective-action PIC can update progress and submit completion evidence only for their own action', () => {
+  assert.match(storeSource, /isAssignedActionPIC/);
+  assert.match(storeSource, /PIC hanya dapat memperbarui status dan bukti pelaksanaan/);
+  assert.match(backendSource, /isAssignedActionPIC/);
+  assert.match(backendSource, /PIC hanya dapat mengubah status menjadi IN_PROGRESS atau COMPLETED/);
+  assert.match(backendSource, /Bukti pelaksanaan wajib diisi sebelum tindakan ditandai selesai/);
+  assert.match(incidentUiSource, /canUpdateCorrectiveAction/);
+  assert.match(incidentUiSource, /Tandai Dalam Proses/);
+  assert.match(incidentUiSource, /Kirim Bukti Penyelesaian/);
+});
+
 test('corrective-action verification produces a dedicated audit transition without requiring incident status change', () => {
   assert.match(backendSource, /String\(scopedPayload\.correctiveActionStatus \|\| ''\) !== String\(existingRecord\.correctiveActionStatus \|\| ''\)/);
   assert.match(backendSource, /correctiveActionVerifiedByUserId: scopedPayload\.correctiveActionVerifiedByUserId/);
