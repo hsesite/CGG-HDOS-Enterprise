@@ -1306,7 +1306,7 @@ export class HDOSCentralStore {
       const actionPIC = String(updates.correctiveActionPIC ?? current.correctiveActionPIC ?? '').trim();
       const actionPICEmail = String(updates.correctiveActionPICEmail ?? current.correctiveActionPICEmail ?? '').trim().toLowerCase();
       const actionTargetDate = String(updates.correctiveActionTargetDate ?? current.correctiveActionTargetDate ?? '').trim();
-      if (!actionPIC || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(actionPICEmail) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(actionTargetDate)) {
+      if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate)) {
         throw new Error('Review memerlukan PIC tindakan koreksi, email PIC aktif, dan target penyelesaian yang valid.');
       }
       if (!isAdminCGG && investigatorIds.length === 0 && investigatorEmails.length === 0) throw new Error('Identitas investigator belum tercatat. Simpan hasil investigasi terlebih dahulu sebelum review.');
