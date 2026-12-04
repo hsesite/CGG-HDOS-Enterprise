@@ -2111,29 +2111,12 @@ function googleLogin_(payload) {
   return createSessionResponse_(user);
 }
 
-function isCggEmailAllowed_(email, companyCode) {
+function isCggEmailAllowed_(email) {
+  // HDOS accepts any valid, Google-verified email address. Company access
+  // boundaries are enforced by companyCode, role, and server authorization,
+  // not by restricting users to a corporate email domain.
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return false;
-
-  // CGG accounts can access internal company information. Fail closed to the
-  // explicitly approved corporate domain (ptcgg.com by default) and exact
-  // addresses approved by the company. Contractor/Subkon onboarding is
-  // validated separately against the active company master.
-  if (String(companyCode || '').trim().toUpperCase() !== 'CGG') return true;
-
-  const properties = PropertiesService.getScriptProperties();
-  const configuredDomains = properties.getProperty('CGG_EMAIL_DOMAINS');
-  const domains = String(configuredDomains || '')
-    .split(/[;,\\s]+/)
-    .map(function(value) { return value.trim().toLowerCase().replace(/^@/, ''); })
-    .filter(Boolean);
-  const allowlist = String(properties.getProperty('CGG_ALLOWED_EMAILS') || '')
-    .split(/[;,\\s]+/)
-    .map(function(value) { return value.trim().toLowerCase(); })
-    .filter(Boolean);
-
-  const emailDomain = normalizedEmail.split('@').pop();
-  return domains.indexOf(emailDomain) >= 0 || allowlist.indexOf(normalizedEmail) >= 0;
+  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail);
 }
 
 function appendUniqueUser_(email, rowValues) {
@@ -2173,7 +2156,7 @@ function googleOnboard_(payload) {
     return error_(401, 'Identitas Google tidak dapat diverifikasi untuk aplikasi ini.');
   }
   const email = String(tokenInfo.email).trim().toLowerCase();
-  if (!isCggEmailAllowed_(email, companyCode)) return error_(403, companyCode === 'CGG' ? 'Email tidak diizinkan untuk pendaftaran personel CGG. Gunakan domain resmi atau minta Admin CGG memasukkan email Anda ke allowlist.' : 'Alamat email tidak valid.');
+  if (!isCggEmailAllowed_(email)) return error_(400, 'Alamat email Google tidak valid.');
   let parentCode = '';
   if (companyCode === 'CGG') {
     // CGG personnel may register using their own verified Google/Gmail account.
@@ -4035,10 +4018,6 @@ function getHealthReadiness_() {
   const properties = PropertiesService.getScriptProperties();
   const spreadsheetId = String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim();
   const googleOAuthConfigured = Boolean(String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim());
-  const cggRegistrationPolicyConfigured = Boolean(
-    String(properties.getProperty('CGG_EMAIL_DOMAINS') || '').trim() ||
-    String(properties.getProperty('CGG_ALLOWED_EMAILS') || '').trim()
-  );
   if (!spreadsheetId) return error_(503, 'Backend belum siap: Spreadsheet belum dikonfigurasi.');
 
   let spreadsheet;
@@ -4069,14 +4048,13 @@ function getHealthReadiness_() {
   }
   const recentSuccessfulBackup = hasRecentSuccessfulDatabaseBackup_(spreadsheet, 30, backupFolderId);
   const backupReady = backupFolderAccessible && dailyBackupTriggerInstalled && recentSuccessfulBackup;
-  const ready = validation.valid && googleOAuthConfigured && cggRegistrationPolicyConfigured && backupReady;
+  const ready = validation.valid && googleOAuthConfigured && backupReady;
   return success_({
     status: ready ? 'ready' : 'not_ready',
     checks: {
       spreadsheetAccessible: true,
       schemaReady: validation.valid,
       googleOAuthConfigured: googleOAuthConfigured,
-      cggRegistrationPolicyConfigured: cggRegistrationPolicyConfigured,
       backupFolderAccessible: backupFolderAccessible,
       dailyBackupTriggerInstalled: dailyBackupTriggerInstalled,
       recentSuccessfulBackup: recentSuccessfulBackup,
@@ -4141,10 +4119,6 @@ function diagnoseBackendSetup() {
     checkedAt: new Date().toISOString(),
     spreadsheetConfigured: Boolean(String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim()),
     googleOAuthConfigured: Boolean(String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim()),
-    cggRegistrationPolicyConfigured: Boolean(
-      String(properties.getProperty('CGG_EMAIL_DOMAINS') || '').trim() ||
-      String(properties.getProperty('CGG_ALLOWED_EMAILS') || '').trim()
-    ),
     missingSheets: [],
     invalidSchemaSheets: [],
     backupFolderAccessible: false,
@@ -4190,8 +4164,7 @@ function diagnoseBackendSetup() {
     report.dailyBackupTriggerInstalled && report.recentSuccessfulBackup;
   report.schemaReady = report.spreadsheetAccessible &&
     report.missingSheets.length === 0 && report.invalidSchemaSheets.length === 0;
-  report.ready = report.schemaReady && report.googleOAuthConfigured &&
-    report.cggRegistrationPolicyConfigured && report.backupReady;
+  report.ready = report.schemaReady && report.googleOAuthConfigured && report.backupReady;
 
   Logger.log('HDOS BACKEND DIAGNOSTIC: ' + JSON.stringify(report, null, 2));
   return report;
