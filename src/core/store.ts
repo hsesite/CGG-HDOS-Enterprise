@@ -104,7 +104,7 @@ export class HDOSCentralStore {
     const user = AuthState.getUser();
     const roles = user?.roles || [role];
     if (action === 'pica') {
-      const allowedKeys = ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedAt', 'completionDate', 'rejectionReason', 'approvalStages', 'updatedAt'];
+      const allowedKeys = ['status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedAt', 'completionDate', 'rejectionReason', 'approvalStages', 'updatedAt'];
       if (updates && Object.keys(updates).every((key) => allowedKeys.includes(key))) return;
       throw new Error('Perubahan PICA hanya dapat dilakukan oleh PIC yang ditugaskan atau HSE validator.');
     }
