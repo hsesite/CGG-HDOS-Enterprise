@@ -8,9 +8,9 @@ Configure these in **Apps Script → Project Settings → Script Properties** be
 
 - `HDOS_SPREADSHEET_ID`: ID of the production or test Google Spreadsheet used by this deployment.
 - `GOOGLE_CLIENT_ID`: OAuth Web Client ID used by Google Sign-In; must match the frontend `VITE_GOOGLE_CLIENT_ID`.
-- `CGG_EMAIL_DOMAINS`: comma- or semicolon-separated approved CGG email domains. CGG self-registration is denied until at least one real corporate domain or exact email is configured; there is no assumed default domain.
-- `CGG_ALLOWED_EMAILS`: optional comma- or semicolon-separated exact email allowlist. Use this to permit specific CGG personnel who use Gmail or another personal email provider without allowing every public Gmail account to self-register as CGG.
 - `HDOS_REPOSITORY_FOLDER_ID`: optional Google Drive folder ID for controlled Repository documents. If absent, the script creates a folder on first upload/authorization.
+
+All Google-verified email domains may register by selecting an active company; the initial role is `Employee`. Company access and role permissions are enforced server-side, not by email domain. Legacy `CGG_EMAIL_DOMAINS` and `CGG_ALLOWED_EMAILS` properties are not required and are not used by the current source.
 
 Never commit Spreadsheet IDs, OAuth secrets, session tokens, passwords, or production data to this public repository. Use separate test and production Script Properties and spreadsheets.
 
@@ -24,7 +24,7 @@ Never commit Spreadsheet IDs, OAuth secrets, session tokens, passwords, or produ
 ## Health checks
 
 - `GET /api/health/live` confirms the Apps Script Web App is responding.
-- `GET /api/health/ready` confirms the configured Spreadsheet is accessible, every required sheet exists, and each sheet contains its mandatory header columns. It also checks that Google OAuth and the CGG registration domain/email policy are explicitly configured.
+- `GET /api/health/ready` confirms the configured Spreadsheet is accessible, every required sheet exists, and each sheet contains its mandatory header columns. It also checks that Google OAuth is configured and that the backup folder, daily trigger, and recent successful backup are ready.
 - Schema validation is read-only: it checks required headers by name and allows additional legacy/custom columns. It does not expose sheet names, header values, or configuration secrets in the response; only aggregate missing-sheet and invalid-schema counts are returned.
 - Readiness returns HTTP-style status 503 when the Spreadsheet is missing or inaccessible. A successful response with `status: "not_ready"` means one or more required sheets, required columns, or authentication settings still need setup.
 - The readiness response exposes configuration status only; it never returns Spreadsheet IDs, OAuth Client IDs, or allowlisted email addresses.
