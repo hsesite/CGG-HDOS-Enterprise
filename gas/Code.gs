@@ -1667,9 +1667,14 @@ function handleRoute_(
         const actionPIC = String(existingRecord.correctiveActionPIC || '').trim();
         const actionPICEmail = String(existingRecord.correctiveActionPICEmail || '').trim().toLowerCase();
         const actionTargetDate = String(existingRecord.correctiveActionTargetDate || '').trim();
-        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate)) {
+        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || isNaN(new Date(actionTargetDate + 'T00:00:00Z').getTime())) {
           return error_(400, 'Review memerlukan PIC tindakan koreksi, email PIC, dan target penyelesaian yang valid.');
         }
+        const assignedActionUser = findUserByEmail_(actionPICEmail);
+        if (!assignedActionUser || assignedActionUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tindakan koreksi tidak ditemukan atau tidak aktif.');
+        if (String(assignedActionUser.companyCode || '').trim().toUpperCase() !== String(existingRecord.companyCode || '').trim().toUpperCase()) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
+        requestedPayload.correctiveActionPIC = String(assignedActionUser.displayName || actionPIC).trim();
+        requestedPayload.correctiveActionPICEmail = String(assignedActionUser.email || actionPICEmail).trim().toLowerCase();
         if (!isAdmin) {
           const investigatorIds = Array.isArray(existingRecord.investigatorUserIds) ? existingRecord.investigatorUserIds : [];
           const investigatorEmails = Array.isArray(existingRecord.investigatorEmails) ? existingRecord.investigatorEmails : [];
