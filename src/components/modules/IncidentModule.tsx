@@ -377,7 +377,7 @@ export const IncidentModule: React.FC = () => {
                   <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 space-y-3">
                     <h4 className="text-xs font-bold text-emerald-200">Pengendalian Tindakan Koreksi per Item</h4>
                     {(selectedIncident.correctiveActionItems || []).map((item, index) => {
-                      const isAssignedPIC = Boolean(sessionUser?.id && String(item.picUserId || '') === String(sessionUser.id) && String(item.picEmail || '').toLowerCase() === String(sessionUser.email || '').toLowerCase());
+                      const isAssignedPIC = Boolean(item.picUserId ? sessionUser?.id && String(item.picUserId) === String(sessionUser.id) && String(item.picEmail || '').toLowerCase() === String(sessionUser.email || '').toLowerCase() : sessionUser?.email && String(item.picEmail || '').toLowerCase() === String(sessionUser.email).toLowerCase());
                       return <div key={item.id} className="rounded-lg border border-white/10 bg-black/25 p-3 space-y-2">
                         <div className="text-xs font-semibold text-white">{index + 1}. {item.description}</div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] text-neutral-300"><div>PIC: <strong>{item.pic}</strong></div><div>Email: <strong>{item.picEmail}</strong></div><div>Target: <strong>{item.targetDate}</strong></div></div>
