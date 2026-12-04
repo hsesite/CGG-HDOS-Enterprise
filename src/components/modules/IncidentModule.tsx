@@ -49,7 +49,7 @@ export const IncidentModule: React.FC = () => {
   const canVerifySelectedIncident = canVerifyCorrectiveAction && !isInvestigatorOnSelectedIncident;
   const isLegacyReviewedIncident = Boolean(selectedIncident && selectedIncident.status === 'REVIEWED_KTT' && !(selectedIncident.correctiveActionItems || []).length);
   const canUpdateLegacyCorrectiveAction = Boolean(isLegacyReviewedIncident && selectedIncident?.correctiveActionPICUserId && sessionUser?.id && String(selectedIncident.correctiveActionPICUserId) === String(sessionUser.id) && String(selectedIncident.correctiveActionPICEmail || '').trim().toLowerCase() === String(sessionUser.email || '').trim().toLowerCase() && selectedIncident?.correctiveActionStatus !== 'COMPLETED');
-  const canReconcileLegacyPIC = Boolean(isLegacyReviewedIncident && isAdminCGG && !String(selectedIncident?.correctiveActionPICUserId || '').trim());
+  const canReconcileLegacyPIC = Boolean(isLegacyReviewedIncident && isAdminCGG && !String(selectedIncident?.correctiveActionPICUserId || '').trim() && selectedIncident?.correctiveActionStatus !== 'COMPLETED' && !String(selectedIncident?.correctiveActionVerifiedAt || '').trim());
   const selectedIncidentActionsVerified = Boolean(selectedIncident && (
     (selectedIncident.correctiveActionItems || []).length
       ? selectedIncident.correctiveActionItems!.every(item => item.status === 'COMPLETED' && String(item.evidence || '').trim() && String(item.effectivenessNotes || '').trim() && String(item.verifiedByUserId || '').trim() && String(item.verifiedAt || '').trim())
