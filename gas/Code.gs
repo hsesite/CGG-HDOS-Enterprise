@@ -1672,7 +1672,8 @@ function handleRoute_(
         }
         const assignedActionUser = findUserByEmail_(actionPICEmail);
         if (!assignedActionUser || assignedActionUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tindakan koreksi tidak ditemukan atau tidak aktif.');
-        if (String(assignedActionUser.companyCode || '').trim().toUpperCase() !== String(existingRecord.companyCode || '').trim().toUpperCase()) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
+        const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
+        if (!incidentCompanyCode || String(assignedActionUser.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'PIC tindakan koreksi harus berasal dari perusahaan yang sama dengan pemilik insiden.');
         requestedPayload.correctiveActionPIC = String(assignedActionUser.displayName || actionPIC).trim();
         requestedPayload.correctiveActionPICEmail = String(assignedActionUser.email || actionPICEmail).trim().toLowerCase();
         if (!isAdmin) {
