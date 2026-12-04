@@ -3882,6 +3882,59 @@ function normalizeDatabaseCellForComparison_(value) {
  * This verifies cell contents as well as sheet dimensions and headers, while avoiding
  * one oversized Spreadsheet read for large operational registers.
  */
+
+/**
+ * Verify a full Drive copy of a Spreadsheet without requiring HDOS schema
+ * readiness. This is used for the mandatory pre-migration backup so that
+ * legacy/missing sheets can be preserved before setup() changes anything.
+ */
+function compareAllSpreadsheetSnapshots_(sourceSpreadsheet, copySpreadsheet) {
+  if (!sourceSpreadsheet || !copySpreadsheet) throw new Error('Spreadsheet sumber dan salinan wajib tersedia.');
+  const mismatches = [];
+  const sourceSheets = sourceSpreadsheet.getSheets();
+  const copySheets = copySpreadsheet.getSheets();
+  const sourceNames = sourceSheets.map(function(sheet) { return sheet.getName(); }).sort();
+  const copyNames = copySheets.map(function(sheet) { return sheet.getName(); }).sort();
+  if (JSON.stringify(sourceNames) !== JSON.stringify(copyNames)) {
+    return { valid: false, mismatches: ['Daftar nama sheet sumber dan salinan berbeda.'] };
+  }
+  const chunkSize = 500;
+  sourceSheets.forEach(function(sourceSheet) {
+    const name = sourceSheet.getName();
+    const copySheet = copySpreadsheet.getSheetByName(name);
+    const sourceRows = sourceSheet.getLastRow();
+    const copyRows = copySheet.getLastRow();
+    const sourceColumns = sourceSheet.getLastColumn();
+    const copyColumns = copySheet.getLastColumn();
+    if (sourceRows !== copyRows || sourceColumns !== copyColumns) {
+      mismatches.push(name + ': dimensi sumber ' + sourceRows + 'x' + sourceColumns +
+        ', salinan ' + copyRows + 'x' + copyColumns);
+      return;
+    }
+    if (sourceRows === 0 || sourceColumns === 0) return;
+    for (let startRow = 1; startRow <= sourceRows; startRow += chunkSize) {
+      const rowCount = Math.min(chunkSize, sourceRows - startRow + 1);
+      const sourceValues = sourceSheet.getRange(startRow, 1, rowCount, sourceColumns).getValues();
+      const copyValues = copySheet.getRange(startRow, 1, rowCount, copyColumns).getValues();
+      let different = false;
+      for (let row = 0; row < rowCount && !different; row++) {
+        for (let column = 0; column < sourceColumns; column++) {
+          if (normalizeDatabaseCellForComparison_(sourceValues[row][column]) !==
+              normalizeDatabaseCellForComparison_(copyValues[row][column])) {
+            different = true;
+            break;
+          }
+        }
+      }
+      if (different) {
+        mismatches.push(name + ': isi berbeda pada baris ' + startRow + '-' + (startRow + rowCount - 1));
+        break;
+      }
+    }
+  });
+  return { valid: mismatches.length === 0, mismatches: mismatches };
+}
+
 function compareDatabaseSpreadsheetSnapshots_(sourceSpreadsheet, copySpreadsheet) {
   if (!sourceSpreadsheet || !copySpreadsheet) throw new Error('Spreadsheet sumber dan salinan wajib tersedia.');
   const requiredSheets = CONFIG.SHEETS.concat(['repository']);
@@ -4040,6 +4093,48 @@ function getHealthReadiness_() {
  * Reports missing sheet names and readiness flags without exposing IDs, tokens,
  * email domains, or changing the database.
  */
+
+/**
+ * One-time administrator workflow for a legacy/incomplete database.
+ * Sequence: verified full snapshot -> non-destructive schema reconciliation
+ * -> daily backup trigger -> verified post-migration backup -> readiness report.
+ * Never clears operational records and never changes registration policy.
+ */
+function prepareBackendAfterVerifiedBackup() {
+  const properties = PropertiesService.getScriptProperties();
+  const spreadsheetId = String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim();
+  if (!spreadsheetId) throw new Error('Isi Script Property HDOS_SPREADSHEET_ID terlebih dahulu.');
+  if (!String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim()) {
+    throw new Error('Isi Script Property GOOGLE_CLIENT_ID sebelum persiapan backend.');
+  }
+
+  // The backup routine creates a dedicated folder if none is configured and
+  // verifies the entire copied spreadsheet before returning success.
+  const preMigrationBackup = createDatabaseBackup();
+  if (!preMigrationBackup || preMigrationBackup.success !== true) {
+    throw new Error('Backup sebelum migrasi belum terverifikasi; setup dibatalkan.');
+  }
+
+  // setup() reconciles sheet/header schemas by field name and preserves
+  // unknown columns. It does not clear operational rows or create demo users.
+  setup();
+  const triggerId = installDailyDatabaseBackupTrigger();
+
+  // Readiness requires a recent successful backup of the post-migration schema.
+  const postMigrationBackup = createDatabaseBackup();
+  const diagnostic = diagnoseBackendSetup();
+  return {
+    success: true,
+    preMigrationBackup: preMigrationBackup,
+    postMigrationBackup: postMigrationBackup,
+    dailyBackupTriggerId: triggerId,
+    diagnostic: diagnostic,
+    note: diagnostic.ready
+      ? 'Backend siap menurut pemeriksaan konfigurasi; lanjutkan UAT akun dan modul.'
+      : 'Migrasi schema dan backup selesai, tetapi readiness masih memerlukan konfigurasi administrator yang ditampilkan pada diagnostic.'
+  };
+}
+
 function diagnoseBackendSetup() {
   const properties = PropertiesService.getScriptProperties();
   const report = {
@@ -5245,16 +5340,11 @@ function createDatabaseBackup() {
     // Verify that the copied spreadsheet opens and retains every required HDOS
     // sheet/header before logging the backup as successful.
     const backupSpreadsheet = SpreadsheetApp.openById(verifiedBackup.getId());
-    const backupValidation = validateDatabaseSpreadsheet_(backupSpreadsheet);
-    if (!backupValidation.valid) {
-      throw new Error(
-        'Validasi struktur backup gagal. Sheet hilang: ' +
-        backupValidation.missingSheets.join(', ') +
-        '; skema tidak valid: ' +
-        backupValidation.invalidSheets.join(', ')
-      );
-    }
-    const snapshotComparison = compareDatabaseSpreadsheetSnapshots_(spreadsheet, backupSpreadsheet);
+    // This is deliberately a pre-migration snapshot: do not require the live
+    // database schema to be ready before allowing a backup. Compare every
+    // existing source sheet and every populated cell so legacy/incomplete
+    // schemas can still be safely backed up before setup() reconciles headers.
+    const snapshotComparison = compareAllSpreadsheetSnapshots_(spreadsheet, backupSpreadsheet);
     if (!snapshotComparison.valid) throw new Error('Salinan backup berbeda dari sumber: ' + snapshotComparison.mismatches.join('; '));
 
     logSheet.appendRow([backupId, createdAt, verifiedBackup.getId(), verifiedBackup.getName(), 'SUCCESS', 'SCRIPT', 'Database Spreadsheet berhasil dicadangkan dan diverifikasi di Google Drive.']);
