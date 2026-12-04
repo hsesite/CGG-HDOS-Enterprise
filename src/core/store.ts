@@ -1307,7 +1307,7 @@ export class HDOSCentralStore {
       if (actionItems.length) {
         const ids = new Set<string>();
         for (const item of actionItems) {
-          if (!item.id || ids.has(item.id) || !String(item.description || '').trim() || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || '').trim())) {
+          if (!item.id || ids.has(item.id) || !String(item.description || '').trim() || !String(item.pic || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.picEmail || '').trim()) || (!/^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || '').trim()) || isNaN(new Date(String(item.targetDate || '').trim() + 'T00:00:00Z').getTime()) || new Date(String(item.targetDate || '').trim() + 'T00:00:00Z').toISOString().slice(0, 10) !== String(item.targetDate || '').trim())) {
             throw new Error('Setiap item tindakan wajib memiliki uraian, PIC, email PIC, dan target penyelesaian yang valid.');
           }
           ids.add(item.id);
@@ -1316,7 +1316,7 @@ export class HDOSCentralStore {
         const actionPIC = String(updates.correctiveActionPIC ?? current.correctiveActionPIC ?? '').trim();
         const actionPICEmail = String(updates.correctiveActionPICEmail ?? current.correctiveActionPICEmail ?? '').trim().toLowerCase();
         const actionTargetDate = String(updates.correctiveActionTargetDate ?? current.correctiveActionTargetDate ?? '').trim();
-        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || !/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate)) throw new Error('Review memerlukan PIC tindakan koreksi, email PIC aktif, dan target penyelesaian yang valid.');
+        if (!actionPIC || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actionPICEmail) || (!/^\d{4}-\d{2}-\d{2}$/.test(actionTargetDate) || isNaN(new Date(actionTargetDate + 'T00:00:00Z').getTime()) || new Date(actionTargetDate + 'T00:00:00Z').toISOString().slice(0, 10) !== actionTargetDate)) throw new Error('Review memerlukan PIC tindakan koreksi, email PIC aktif, dan target penyelesaian yang valid.');
       }
       if (!isAdminCGG && investigatorIds.length === 0 && investigatorEmails.length === 0) throw new Error('Identitas investigator belum tercatat. Simpan hasil investigasi terlebih dahulu sebelum review.');
       if (!isAdminCGG && isInvestigatorConflict) throw new Error('Investigator tidak boleh mereview insiden yang diinvestigasinya sendiri. Gunakan akun pejabat lain.');
