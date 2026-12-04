@@ -1339,6 +1339,11 @@ export class HDOSCentralStore {
       if (Object.prototype.hasOwnProperty.call(updates, 'correctiveActionItems')) {
         if (Object.keys(updates).length !== 1) throw new Error('Pembaruan item tindakan harus dikirim secara terpisah.');
         const nextItems = updates.correctiveActionItems || [];
+        const oldIds = oldItems.map(item => String(item.id || '').trim());
+        const nextIds = nextItems.map(item => String(item.id || '').trim());
+        const oldIdSet = new Set(oldIds);
+        const nextIdSet = new Set(nextIds);
+        if (oldIds.length !== nextIds.length || oldIdSet.size !== oldIds.length || nextIdSet.size !== nextIds.length || oldIds.some(itemId => !itemId || !nextIdSet.has(itemId))) throw new Error('Daftar ID tindakan koreksi tidak boleh ditambah, dihapus, digandakan, atau diganti setelah review.');
         const oldById = new Map(oldItems.map(item => [item.id, item]));
         const changedItems = nextItems.filter(item => JSON.stringify(item) !== JSON.stringify(oldById.get(item.id)));
         if (changedItems.length !== 1 || nextItems.length !== oldItems.length) throw new Error('Satu pembaruan hanya boleh mengubah satu item tindakan koreksi.');
