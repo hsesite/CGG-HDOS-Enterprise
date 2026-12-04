@@ -141,7 +141,7 @@ test('corrective-action PIC assignment is bound to an active same-tenant immutab
   assert.match(backendSource, /assignedActionUser\.companyCode/);
   assert.match(backendSource, /requestedPayload\.correctiveActionPICUserId = String\(assignedActionUser\.id/);
   assert.match(backendSource, /assignedActionUserId === String\(user\.id/);
-  assert.match(storeSource, /assignedActionPICId \? actorId && actorId === assignedActionPICId/);
+  assert.match(storeSource, /assignedPICId \? assignedPICId === actorId/);
 });
 
 test('assigned corrective-action PIC can update progress and submit completion evidence only for their own action', () => {
