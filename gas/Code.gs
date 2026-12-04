@@ -1536,6 +1536,23 @@ function handleRoute_(
   ) {
     // Employees may submit new operational records; edits remain restricted below.
     const scopedCreatePayload = applyRecordScope_(entity, params.payload || {}, user, true);
+    if (entity === 'incidents') {
+      // Reporter-controlled create payloads must never pre-populate investigator/reviewer/closer identities or satisfy the legacy package workflow.
+      scopedCreatePayload.status = 'INVESTIGATING';
+      scopedCreatePayload.correctiveActionWorkflowVersion = 'PER_ITEM_V1';
+      scopedCreatePayload.smkpReportSubmitted = false;
+      [
+        'investigatorUserIds', 'investigatorEmails', 'investigatorUserId', 'investigatorEmail',
+        'reviewedBy', 'reviewedAt', 'reviewedByUserId', 'reviewedByEmail', 'reviewedRole',
+        'closedBy', 'closedAt', 'closedByUserId', 'closedByEmail', 'closedRole',
+        'correctiveActionItems', 'correctiveActionPIC', 'correctiveActionPICEmail',
+        'correctiveActionPICUserId', 'correctiveActionTargetDate', 'correctiveActionStatus',
+        'correctiveActionEvidence', 'correctiveActionEffectivenessNotes',
+        'correctiveActionVerifiedBy', 'correctiveActionVerifiedByUserId',
+        'correctiveActionVerifiedByEmail', 'correctiveActionVerifiedAt', 'reviewNotes',
+        'adminOverride'
+      ].forEach(function(key) { delete scopedCreatePayload[key]; });
+    }
     if (entity === 'inspections' || entity === 'hazards') {
       const photoFileId = String(scopedCreatePayload.photoFileId || '').trim();
       const photoUrl = String(scopedCreatePayload.photoUrl || '').trim();
@@ -1744,6 +1761,7 @@ function handleRoute_(
           return error_(400, 'Review memerlukan lima tahapan Why, akar penyebab, dan tindakan koreksi yang lengkap.');
         }
         const actionItems = Array.isArray(existingRecord.correctiveActionItems) ? existingRecord.correctiveActionItems : [];
+        if (existingRecord.correctiveActionWorkflowVersion === 'PER_ITEM_V1' && actionItems.length === 0) return error_(400, 'Insiden baru wajib memiliki minimal satu item tindakan koreksi dengan PIC dan target masing-masing.');
         if (actionItems.length) {
           if (actions.length !== actionItems.length || actionItems.some(function(item, index) { return String(actions[index] || '').trim() !== String(item.description || '').trim(); })) return error_(400, 'Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya.');
           if (actionItems.length > 100) return error_(400, 'Jumlah tindakan koreksi dalam satu insiden tidak boleh melebihi 100 item.');
