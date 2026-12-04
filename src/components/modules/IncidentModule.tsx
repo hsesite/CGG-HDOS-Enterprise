@@ -44,9 +44,12 @@ export const IncidentModule: React.FC = () => {
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(store.incidents[0] || null);
   const isInvestigatorOnSelectedIncident = Boolean(selectedIncident && (
     (selectedIncident.investigatorUserIds || []).includes(String(sessionUser?.id || '')) ||
-    (selectedIncident.investigatorEmails || []).some(email => String(email || '').trim().toLowerCase() === String(sessionUser?.email || '').trim().toLowerCase())
+    (selectedIncident.investigatorEmails || []).some(email => String(email || '').trim().toLowerCase() === String(sessionUser?.email || '').trim().toLowerCase()) ||
+    (selectedIncident.investigatorUserId && String(selectedIncident.investigatorUserId) === String(sessionUser?.id || '')) ||
+    (selectedIncident.investigatorEmail && String(selectedIncident.investigatorEmail).trim().toLowerCase() === String(sessionUser?.email || '').trim().toLowerCase())
   ));
   const canVerifySelectedIncident = canVerifyCorrectiveAction && !isInvestigatorOnSelectedIncident;
+  const canReviewSelectedIncident = canReviewIncident && !isInvestigatorOnSelectedIncident;
   const isLegacyReviewedIncident = Boolean(selectedIncident && selectedIncident.status === 'REVIEWED_KTT' && !(selectedIncident.correctiveActionItems || []).length);
   const canUpdateLegacyCorrectiveAction = Boolean(isLegacyReviewedIncident && selectedIncident?.correctiveActionPICUserId && sessionUser?.id && String(selectedIncident.correctiveActionPICUserId) === String(sessionUser.id) && String(selectedIncident.correctiveActionPICEmail || '').trim().toLowerCase() === String(sessionUser.email || '').trim().toLowerCase() && selectedIncident?.correctiveActionStatus !== 'COMPLETED');
   const canReconcileLegacyPIC = Boolean(isLegacyReviewedIncident && isAdminCGG && !String(selectedIncident?.correctiveActionPICUserId || '').trim() && selectedIncident?.correctiveActionStatus !== 'COMPLETED' && !String(selectedIncident?.correctiveActionVerifiedAt || '').trim());
@@ -507,7 +510,7 @@ export const IncidentModule: React.FC = () => {
                   </div>
                 )}
 
-                {canReviewIncident && selectedIncident.status === 'INVESTIGATING' && (
+                {canReviewSelectedIncident && selectedIncident.status === 'INVESTIGATING' && (
                   <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-4 space-y-3">
                     <label className="block text-[11px] text-neutral-300">Catatan review KTT / SPT / SPV
                       <textarea rows={2} value={reviewNotesDraft} onChange={event => setReviewNotesDraft(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-white" placeholder="Catatan hasil review (opsional)"/>
