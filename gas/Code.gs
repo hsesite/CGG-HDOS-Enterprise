@@ -1898,7 +1898,7 @@ function handleRoute_(
       const allowedKeys = nextStatus === 'CLOSED' || (nextStatus === 'PROGRESS' && oldStatus === 'WAITING_HSE')
         ? ['status', 'rejectionReason', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedAt', 'completionDate', 'adminOverride', 'updatedAt']
         : nextStatus === 'WAITING_HSE'
-          ? ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'rejectionReason', 'approvalStages', 'updatedAt'].concat(approvalAuditFields)
+          ? ['status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'rejectionReason', 'approvalStages', 'updatedAt'].concat(approvalAuditFields)
           : ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'updatedAt'];
       const changedKeys = Object.keys(requestedPayload).filter(function(key) {
         return JSON.stringify(requestedPayload[key]) !== JSON.stringify(existingRecord[key]);
