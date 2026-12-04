@@ -1,6 +1,6 @@
 // ============================================================
 // CGG HDOS — Google Apps Script Backend
-// C-1E-E Normalized HSE Register Connector
+// C-1E-F Normalized HSE Register Connector
 //
 // Architecture:
 //   GitHub Pages
@@ -15,7 +15,7 @@
 // - No PostgreSQL
 // - IndexedDB remains the local/offline source
 //
-// C-1E-E:
+// C-1E-F:
 // - Normalized Hazard Register
 // - Normalized PICA Register
 // - Legacy 6-column migration
@@ -223,7 +223,7 @@ function setup() {
   SpreadsheetApp.flush();
 
   Logger.log(
-    'HDOS C-1E-E setup selesai. Database siap digunakan.'
+    'HDOS C-1E-F setup selesai. Database siap digunakan.'
   );
 }
 
@@ -586,7 +586,7 @@ function doGet(
           service:
             'CGG HDOS Google Apps Script',
           version:
-            'C-1E-E'
+            'C-1E-F'
         })
       );
     }
@@ -850,7 +850,7 @@ function handleRoute_(
       service:
         'CGG HDOS Google Apps Script',
       version:
-        'C-1E-E'
+        'C-1E-F'
     });
   }
 
