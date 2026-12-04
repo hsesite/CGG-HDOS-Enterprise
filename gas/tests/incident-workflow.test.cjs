@@ -135,6 +135,15 @@ test('incident closure is blocked until corrective action is completed and HSE e
   assert.match(backendSource, /efektivitas telah diverifikasi HSE/);
 });
 
+test('corrective-action PIC assignment is bound to an active same-tenant immutable account ID', () => {
+  assert.match(backendSource, /const assignedActionUser = findUserByEmail_\(actionPICEmail\)/);
+  assert.match(backendSource, /assignedActionUser\.status !== 'ACTIVE'/);
+  assert.match(backendSource, /assignedActionUser\.companyCode/);
+  assert.match(backendSource, /requestedPayload\.correctiveActionPICUserId = String\(assignedActionUser\.id/);
+  assert.match(backendSource, /assignedActionUserId === String\(user\.id/);
+  assert.match(storeSource, /assignedActionPICId \? actorId && actorId === assignedActionPICId/);
+});
+
 test('assigned corrective-action PIC can update progress and submit completion evidence only for their own action', () => {
   assert.match(storeSource, /isAssignedActionPIC/);
   assert.match(storeSource, /PIC hanya dapat memperbarui status dan bukti pelaksanaan/);
