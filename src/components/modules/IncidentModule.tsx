@@ -9,6 +9,7 @@ import { Incident, IncidentCorrectiveActionItem, MiningArea } from '../../core/t
 import { hdosAuth } from '../../core/auth';
 import { createIncidentAction } from '../../core/module-actions';
 import { getCurrentUser } from '../../core/auth-utils';
+import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
 
 type CorrectiveActionDraft = { id: string; description: string; pic: string; picEmail: string; targetDate: string };
 
@@ -76,6 +77,7 @@ export const IncidentModule: React.FC = () => {
   const [rootCauseDraft, setRootCauseDraft] = useState(store.incidents[0]?.rootCause || '');
   const [actionDrafts, setActionDrafts] = useState<CorrectiveActionDraft[]>(() => { const first = store.incidents[0]; return first?.correctiveActionItems?.length ? first.correctiveActionItems.map(item => ({ id: item.id, description: item.description, pic: item.pic, picEmail: item.picEmail, targetDate: item.targetDate })) : first?.correctiveActions?.length ? first.correctiveActions.map((description, index) => ({ id: `legacy-${first.id}-${index}`, description, pic: first.correctiveActionPIC || '', picEmail: first.correctiveActionPICEmail || '', targetDate: first.correctiveActionTargetDate || '' })) : [{ id: `action-${Date.now()}`, description: '', pic: '', picEmail: '', targetDate: '' }]; });
   const [actionEvidenceDrafts, setActionEvidenceDrafts] = useState<Record<string, string>>({});
+  const [actionEvidenceFiles, setActionEvidenceFiles] = useState<Record<string, File | null>>({});
   const [actionEffectivenessDrafts, setActionEffectivenessDrafts] = useState<Record<string, string>>({});
   const [reviewNotesDraft, setReviewNotesDraft] = useState('');
 
@@ -85,6 +87,7 @@ export const IncidentModule: React.FC = () => {
     setRootCauseDraft(incident.rootCause || '');
     setActionDrafts((incident.correctiveActionItems || (incident.correctiveActions || []).map((description, index) => ({ id: `legacy-${incident.id}-${index}`, description, pic: incident.correctiveActionPIC || '', picEmail: incident.correctiveActionPICEmail || '', targetDate: incident.correctiveActionTargetDate || '' }))).map(item => ({ id: item.id, description: item.description, pic: item.pic, picEmail: item.picEmail, targetDate: item.targetDate })));
     setActionEvidenceDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.evidence || ''])));
+    setActionEvidenceFiles({});
     setActionEffectivenessDrafts(Object.fromEntries((incident.correctiveActionItems || []).map(item => [item.id, item.effectivenessNotes || ''])));
     setReviewNotesDraft(incident.reviewNotes || '');
   };
@@ -119,10 +122,13 @@ export const IncidentModule: React.FC = () => {
     const index = items.findIndex(item => item.id === itemId);
     if (index < 0) return;
     const evidence = String(actionEvidenceDrafts[itemId] || '').trim();
-    if (status === 'COMPLETED' && !evidence) { window.alert('Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.'); return; }
-    items[index] = { ...items[index], status, ...(status === 'COMPLETED' ? { evidence } : {}) };
+    if (status === 'COMPLETED' && !evidence) { window.alert('Uraian bukti pelaksanaan wajib diisi sebelum item ditandai selesai.'); return; }
     try {
+      const selectedFile = actionEvidenceFiles[itemId];
+      const localEvidencePhotoId = selectedFile ? await saveOfflineOperationalPhoto(selectedFile) : items[index].localEvidencePhotoId;
+      items[index] = { ...items[index], status, ...(status === 'COMPLETED' ? { evidence } : {}), ...(localEvidencePhotoId ? { localEvidencePhotoId } : {}) };
       const updated = await store.updateIncident(selectedIncident.id, { correctiveActionItems: items });
+      if (selectedFile) setActionEvidenceFiles(state => ({ ...state, [itemId]: null }));
       if (updated) setSelectedIncident(updated);
       window.alert(status === 'COMPLETED' ? 'Bukti item berhasil dikirim untuk verifikasi HSE.' : 'Status item diperbarui menjadi IN_PROGRESS.');
     } catch (error) { window.alert(error instanceof Error ? error.message : 'Pembaruan tindakan koreksi gagal.'); }
@@ -401,10 +407,15 @@ export const IncidentModule: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] text-neutral-300"><div>PIC: <strong>{item.pic}</strong></div><div>Email: <strong>{item.picEmail}</strong></div><div>Target: <strong>{item.targetDate}</strong></div></div>
                         <div className="text-[10px] text-neutral-300">Status: <strong>{item.status || 'OPEN'}</strong></div>
                         {isAssignedPIC && item.status !== 'COMPLETED' && <>
-                          <textarea rows={2} value={actionEvidenceDrafts[item.id] || ''} onChange={event => setActionEvidenceDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Bukti pelaksanaan / nomor dokumen / tautan"/>
+                          <textarea rows={2} value={actionEvidenceDrafts[item.id] || ''} onChange={event => setActionEvidenceDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Uraian bukti pelaksanaan / nomor dokumen"/>
+                          <label className="block text-[10px] text-neutral-300">Foto bukti tindakan (opsional, JPG/PNG/WEBP maks. 5 MB)
+                            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => setActionEvidenceFiles(state => ({ ...state, [item.id]: event.target.files?.[0] || null }))} className="mt-1 block w-full text-[10px] text-neutral-300 file:mr-2 file:rounded-lg file:border-0 file:bg-amber-400/15 file:px-2 file:py-1.5 file:text-[10px] file:text-amber-200"/>
+                            <span className="mt-1 block text-[10px] text-neutral-500">{actionEvidenceFiles[item.id]?.name || item.evidencePhotoFileName || (item.localEvidencePhotoId ? 'Foto tersimpan di perangkat; menunggu sinkronisasi' : 'Foto akan disimpan offline lalu diunggah ke Drive saat tersambung')}</span>
+                          </label>
                           <div className="flex flex-wrap gap-2">{item.status !== 'IN_PROGRESS' && <button type="button" onClick={() => void handleUpdateCorrectiveAction(item.id, 'IN_PROGRESS')} className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-[10px] text-amber-200">Dalam Proses</button>}<button type="button" onClick={() => void handleUpdateCorrectiveAction(item.id, 'COMPLETED')} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Kirim Bukti</button></div>
                         </>}
                         {item.evidence && <div className="text-[10px] text-neutral-300">Bukti: {item.evidence}</div>}
+                        {item.evidencePhotoUrl && <a href={item.evidencePhotoUrl} target="_blank" rel="noreferrer" className="inline-flex text-[10px] text-sky-300 underline">Lihat foto bukti tersimpan</a>}
                         {item.status === 'COMPLETED' && !item.verifiedAt && canVerifyCorrectiveAction && <>
                           <textarea rows={2} value={actionEffectivenessDrafts[item.id] || ''} onChange={event => setActionEffectivenessDrafts(state => ({ ...state, [item.id]: event.target.value }))} className="w-full rounded-lg border border-white/10 bg-black/40 p-2 text-xs text-white" placeholder="Catatan verifikasi efektivitas HSE *"/>
                           <button type="button" onClick={() => void handleVerifyCorrectiveAction(item.id)} className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[10px] font-bold text-black">Verifikasi Efektivitas</button>
