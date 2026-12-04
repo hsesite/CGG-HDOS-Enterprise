@@ -164,8 +164,8 @@ test('corrective-action verification produces a dedicated audit transition witho
 
 test('only an independent verified HSE account can verify corrective-action effectiveness', () => {
   assert.match(storeSource, /Foreman Safety', 'SPV HSE'\]\.includes\(role\)/);
-  assert.match(storeSource, /if \(isInvestigatorConflict\) throw new Error\('Investigator tidak boleh memverifikasi efektivitas/);
-  assert.match(backendSource, /if \(!isHseVerifier\) return error_\(403, 'Verifikasi tindakan koreksi/);
+  assert.match(storeSource, /!isHseVerifier \|\| isInvestigatorConflict/);
+  assert.match(backendSource, /if \(!isHseVerifier\) return error_\(403, 'Verifikasi efektivitas tindakan koreksi/);
   assert.match(backendSource, /incidentActorHasInvestigationConflict_\(existingRecord, user\)/);
   assert.match(incidentUiSource, /handleVerifyCorrectiveAction/);
   assert.match(incidentUiSource, /Verifikasi Efektivitas/);
