@@ -135,6 +135,18 @@ export interface Incident {
   fiveWhyAnalysis: string[];
   rootCause: string;
   correctiveActions: string[];
+  /** Accountable owner and deadline for the incident corrective-action package. */
+  correctiveActionPIC?: string;
+  correctiveActionPICEmail?: string;
+  correctiveActionTargetDate?: string;
+  correctiveActionStatus?: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
+  /** Evidence reference/description submitted when the action is implemented. */
+  correctiveActionEvidence?: string;
+  correctiveActionEffectivenessNotes?: string;
+  correctiveActionVerifiedBy?: string;
+  correctiveActionVerifiedByUserId?: string;
+  correctiveActionVerifiedByEmail?: string;
+  correctiveActionVerifiedAt?: string;
   reviewNotes?: string;
   /** Immutable account IDs participating in the investigation; used for separation of duties. */
   investigatorUserIds?: string[];
