@@ -1345,7 +1345,8 @@ export class HDOSCentralStore {
         const oldItem = oldById.get(changedItem.id);
         if (!oldItem) throw new Error('Item tindakan koreksi tidak dikenal.');
         if (['id', 'description', 'pic', 'picEmail', 'picUserId', 'targetDate'].some(key => String((changedItem as any)[key] || '') !== String((oldItem as any)[key] || ''))) throw new Error('Identitas dan penugasan item tidak dapat diubah setelah review.');
-        const isAssignedPIC = Boolean(String(oldItem.picUserId || '').trim() && String(oldItem.picUserId).trim() === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
+        const assignedPICId = String(oldItem.picUserId || '').trim();
+        const isAssignedPIC = Boolean(assignedPICId ? assignedPICId === actorId && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail : actorEmail && String(oldItem.picEmail || '').trim().toLowerCase() === actorEmail);
         if (isAssignedPIC) {
           if (!['IN_PROGRESS', 'COMPLETED'].includes(String(changedItem.status || ''))) throw new Error('PIC hanya dapat mengubah status item menjadi IN_PROGRESS atau COMPLETED.');
           if (changedItem.status === 'COMPLETED' && !String(changedItem.evidence || '').trim()) throw new Error('Bukti pelaksanaan wajib diisi sebelum item ditandai selesai.');
