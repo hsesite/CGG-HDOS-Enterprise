@@ -296,4 +296,8 @@ test('reviewed legacy incidents retain PIC progress and HSE verification control
   assert.match(backendSource, /Akun PIC legacy harus berasal dari perusahaan pemilik insiden/);
   assert.match(backendSource, /oldItems\.length === 0 && isAdmin && !String\(existingRecord\.correctiveActionPICUserId/);
   assert.match(storeSource, /Admin CGG harus mengisi nama dan email akun PIC legacy yang valid/);
+  assert.match(backendSource, /Tindakan legacy yang sudah selesai atau diverifikasi tidak dapat diubah kembali oleh PIC/);
+  assert.match(backendSource, /Tindakan legacy sudah diverifikasi dan tidak dapat diverifikasi ulang/);
+  assert.match(storeSource, /Tindakan legacy yang sudah selesai atau diverifikasi tidak dapat diubah kembali oleh PIC/);
+  assert.match(storeSource, /Tindakan legacy sudah diverifikasi dan tidak dapat diverifikasi ulang/);
 });
