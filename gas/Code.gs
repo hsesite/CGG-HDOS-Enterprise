@@ -1717,6 +1717,8 @@ function handleRoute_(
         }
         const actionItems = Array.isArray(existingRecord.correctiveActionItems) ? existingRecord.correctiveActionItems : [];
         if (actionItems.length) {
+          if (actions.length !== actionItems.length || actionItems.some(function(item, index) { return String(actions[index] || '').trim() !== String(item.description || '').trim(); })) return error_(400, 'Daftar tindakan koreksi dan detail setiap item harus sama urutan dan jumlahnya.');
+          if (actionItems.length > 100) return error_(400, 'Jumlah tindakan koreksi dalam satu insiden tidak boleh melebihi 100 item.');
           const incidentCompanyCode = String(existingRecord.companyCode || existingRecord.contractorCode || existingRecord.ownerCompanyCode || '').trim().toUpperCase();
           if (!incidentCompanyCode) return error_(403, 'Perusahaan pemilik insiden tidak dapat diverifikasi.');
           const assignedItems = [];
