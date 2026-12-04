@@ -274,3 +274,14 @@ test('PIC cannot alter evidence after completion or after HSE verification; exis
   assert.match(backendSource, /PIC tidak dapat mengubah verifikasi efektivitas/);
   assert.match(storeSource, /PIC tidak dapat mengubah verifikasi efektivitas/);
 });
+
+
+test('new incident creation server-stamps the per-item workflow and ignores client-supplied actor/approval metadata', () => {
+  assert.match(backendSource, /scopedCreatePayload\.correctiveActionWorkflowVersion = 'PER_ITEM_V1'/);
+  assert.match(backendSource, /'investigatorUserIds', 'investigatorEmails', 'investigatorUserId', 'investigatorEmail'/);
+  assert.match(backendSource, /'reviewedBy', 'reviewedAt', 'reviewedByUserId', 'reviewedByEmail', 'reviewedRole'/);
+  assert.match(backendSource, /'closedBy', 'closedAt', 'closedByUserId', 'closedByEmail', 'closedRole'/);
+  assert.match(backendSource, /'correctiveActionItems', 'correctiveActionPIC', 'correctiveActionPICEmail'/);
+  assert.match(backendSource, /PER_ITEM_V1' && actionItems\.length === 0/);
+  assert.match(storeSource, /PER_ITEM_V1' && actionItems\.length === 0/);
+});
