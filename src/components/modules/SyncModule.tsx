@@ -45,7 +45,6 @@ export const SyncModule: React.FC = () => {
       spreadsheetAccessible: boolean;
       schemaReady: boolean;
       googleOAuthConfigured: boolean;
-      cggRegistrationPolicyConfigured: boolean;
       backupFolderAccessible: boolean;
       dailyBackupTriggerInstalled: boolean;
       recentSuccessfulBackup: boolean;
@@ -388,7 +387,6 @@ export const SyncModule: React.FC = () => {
               ['Spreadsheet', cloudReadiness.checks.spreadsheetAccessible],
               ['Struktur sheet', cloudReadiness.checks.schemaReady],
               ['Google OAuth', cloudReadiness.checks.googleOAuthConfigured],
-              ['Kebijakan email CGG', cloudReadiness.checks.cggRegistrationPolicyConfigured],
               ['Folder backup Drive', cloudReadiness.checks.backupFolderAccessible],
               ['Trigger backup harian', cloudReadiness.checks.dailyBackupTriggerInstalled],
               ['Backup sukses ≤30 jam', cloudReadiness.checks.recentSuccessfulBackup],
