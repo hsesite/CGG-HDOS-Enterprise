@@ -2969,7 +2969,7 @@ function isUserCompanyActive_(user) {
 
 function isValidISODateString_(value) {
   const dateValue = String(value || '').trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return false;
   const parsed = new Date(dateValue + 'T00:00:00Z');
   return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === dateValue;
 }
