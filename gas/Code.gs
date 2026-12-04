@@ -1647,6 +1647,11 @@ function handleRoute_(
         if (changedIncidentKeys.length === 1 && changedIncidentKeys[0] === 'correctiveActionItems') {
           const oldById = {};
           oldItems.forEach(function(item) { oldById[String(item.id || '')] = item; });
+          // The client may still hold the optimistic pre-review snapshot; restore server-assigned PIC IDs for every unchanged item before diffing.
+          nextItems.forEach(function(item) {
+            const previous = oldById[String(item.id || '')];
+            if (previous && !String(item.picUserId || '').trim()) item.picUserId = String(previous.picUserId || '').trim();
+          });
           const changedItems = nextItems.filter(function(item) { return JSON.stringify(item) !== JSON.stringify(oldById[String(item.id || '')]); });
           if (changedItems.length !== 1 || nextItems.length !== oldItems.length) return error_(400, 'Satu pembaruan hanya boleh mengubah satu item tindakan koreksi.');
           const changedItem = changedItems[0];
@@ -1728,7 +1733,9 @@ function handleRoute_(
             if (String(picAccount.companyCode || '').trim().toUpperCase() !== incidentCompanyCode) return error_(403, 'Setiap PIC tindakan harus berasal dari perusahaan pemilik insiden.');
             const picUserId = String(picAccount.id || '').trim();
             if (!picUserId) return error_(409, 'Identitas akun PIC tidak lengkap: ' + picEmail);
-            assignedItems.push(Object.assign({}, item, { pic: String(picAccount.displayName || item.pic).trim(), picEmail: String(picAccount.email || picEmail).trim().toLowerCase(), picUserId: picUserId, status: 'OPEN', evidence: '', effectivenessNotes: '', verifiedBy: '', verifiedByUserId: '', verifiedByEmail: '', verifiedAt: '' }));
+            const assignedItem = Object.assign({}, item, { pic: String(picAccount.displayName || item.pic).trim(), picEmail: String(picAccount.email || picEmail).trim().toLowerCase(), picUserId: picUserId, status: 'OPEN' });
+            ['evidence', 'effectivenessNotes', 'verifiedBy', 'verifiedByUserId', 'verifiedByEmail', 'verifiedAt'].forEach(function(key) { delete assignedItem[key]; });
+            assignedItems.push(assignedItem);
           }
           requestedPayload.correctiveActionItems = assignedItems;
         } else {
