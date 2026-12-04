@@ -58,6 +58,11 @@ Use separate, real test accounts for CGG Admin, CGG KTT/SPT/SPV/Foreman Safety/S
 - [ ] Closed PICA leaves the active worklist but remains available in history/audit.
 
 ## 5. Incident workflow
+- [ ] Investigation cannot be reviewed until each corrective-action plan has a named PIC, valid PIC email, and target date.
+- [ ] After review, only verified Foreman Safety/SPV HSE who did not investigate the same incident can verify action completion/effectiveness.
+- [ ] Verification requires completion evidence and written effectiveness notes; server stamps verifier identity and timestamp.
+- [ ] KTT/Admin CGG closure is rejected until corrective action status is COMPLETED and evidence, effectiveness notes, verifier identity, and verification timestamp are present.
+- [ ] Corrective-action verification transition creates an audit event with PIC, due date, evidence, effectiveness notes, verifier identity, and timestamp.
 
 - [ ] Eligible roles can submit an incident; ineligible and unverified elevated roles cannot.
 - [ ] Verified Foreman Safety/SPV HSE can complete investigation fields through the Incident-specific local and backend authorization paths.
