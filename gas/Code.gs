@@ -2080,34 +2080,78 @@ function register_(payload) {
 }
 
 
-function googleLogin_(payload) {
-  const input = isObject_(payload) ? payload : {};
-  const credential = String(input.credential || '');
-  if (!credential) return error_(400, 'Kredensial Google diperlukan.');
-  const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
-  if (!clientId) return error_(503, 'Google OAuth belum dikonfigurasi oleh administrator.');
+/**
+ * Verify a Google Identity Services ID token in one shared place.
+ * Never log the credential itself. The tokeninfo endpoint validates the
+ * signature with Google; HDOS additionally checks audience, email and expiry.
+ */
+function verifyGoogleIdToken_(credential, expectedClientId) {
+  const token = String(credential || '').trim();
+  const clientId = String(expectedClientId || '').trim();
+  if (!token) return { ok: false, status: 400, message: 'Kredensial Google diperlukan.' };
+  if (!clientId) return { ok: false, status: 503, message: 'Google OAuth belum dikonfigurasi oleh administrator.' };
+
+  let response;
+  try {
+    response = UrlFetchApp.fetch(
+      'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token),
+      { muteHttpExceptions: true, followRedirects: true }
+    );
+  } catch (err) {
+    console.error('[HDOS Google Auth] UrlFetchApp gagal: ' + String(err && err.message || err));
+    return { ok: false, status: 502, message: 'Tidak dapat menghubungi layanan verifikasi Google. Periksa otorisasi external request Apps Script.' };
+  }
+
+  const responseCode = response.getResponseCode();
+  if (responseCode !== 200) {
+    console.warn('[HDOS Google Auth] Token ditolak Google. HTTP ' + responseCode);
+    return { ok: false, status: 401, message: 'Token Google tidak valid atau sudah kedaluwarsa. Silakan ulangi login Google.' };
+  }
 
   let tokenInfo;
   try {
-    const response = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), { muteHttpExceptions: true });
-    if (response.getResponseCode() !== 200) return error_(401, 'Token Google tidak valid.');
-    tokenInfo = JSON.parse(response.getContentText());
+    tokenInfo = JSON.parse(response.getContentText() || '{}');
   } catch (err) {
-    return error_(502, 'Verifikasi token Google gagal.');
+    console.error('[HDOS Google Auth] Respons tokeninfo bukan JSON valid: ' + String(err && err.message || err));
+    return { ok: false, status: 502, message: 'Respons verifikasi Google tidak dapat dibaca. Silakan coba kembali.' };
   }
-  if (String(tokenInfo.aud || '') !== clientId || String(tokenInfo.email_verified || '') !== 'true' || !tokenInfo.email) {
-    return error_(401, 'Identitas Google tidak dapat diverifikasi untuk aplikasi ini.');
+
+  const expiry = Number(tokenInfo.exp || 0);
+  const emailVerified = tokenInfo.email_verified === true || String(tokenInfo.email_verified || '').toLowerCase() === 'true';
+  if (String(tokenInfo.aud || '') !== clientId) {
+    console.warn('[HDOS Google Auth] Audience token tidak cocok dengan GOOGLE_CLIENT_ID.');
+    return { ok: false, status: 401, message: 'Token Google berasal dari aplikasi yang berbeda. Periksa GOOGLE_CLIENT_ID.' };
+  }
+  if (!emailVerified || !tokenInfo.email || !tokenInfo.sub) {
+    console.warn('[HDOS Google Auth] Klaim email_verified, email, atau sub tidak lengkap.');
+    return { ok: false, status: 401, message: 'Identitas Google belum terverifikasi atau data akun tidak lengkap.' };
+  }
+  if (!Number.isFinite(expiry) || expiry <= Math.floor(Date.now() / 1000)) {
+    console.warn('[HDOS Google Auth] Token kedaluwarsa atau klaim exp tidak valid.');
+    return { ok: false, status: 401, message: 'Token Google sudah kedaluwarsa. Silakan ulangi login Google.' };
   }
 
   const email = String(tokenInfo.email).trim().toLowerCase();
-  let user = findUserByEmail_(email);
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    return { ok: false, status: 401, message: 'Alamat email pada akun Google tidak valid.' };
+  }
+  tokenInfo.email = email;
+  return { ok: true, tokenInfo: tokenInfo };
+}
+
+function googleLogin_(payload) {
+  const input = isObject_(payload) ? payload : {};
+  const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
+  const verification = verifyGoogleIdToken_(input.credential, clientId);
+  if (!verification.ok) return error_(verification.status, verification.message);
+  const tokenInfo = verification.tokenInfo;
+
+  let user = findUserByEmail_(tokenInfo.email);
   if (user && user.status === 'PENDING') return error_(403, 'Profil akun sudah diterima dan sedang menunggu persetujuan Admin CGG.');
   if (user && user.status !== 'ACTIVE') return error_(403, 'Akun tidak aktif. Hubungi administrator.');
   if (!user) return error_(403, 'Akun Google belum didaftarkan. Lengkapi profil untuk mengajukan akses HDOS.');
-  if (user && user.googleSub && String(user.googleSub) !== String(tokenInfo.sub || '')) return error_(403, 'Akun Google tidak cocok dengan akun yang telah ditautkan. Hubungi Admin CGG.');
-  if (user && tokenInfo.sub) {
-    setGoogleSubject_(user.id, String(tokenInfo.sub));
-  }
+  if (user.googleSub && String(user.googleSub) !== String(tokenInfo.sub)) return error_(403, 'Akun Google tidak cocok dengan akun yang telah ditautkan. Hubungi Admin CGG.');
+  setGoogleSubject_(user.id, String(tokenInfo.sub));
   return createSessionResponse_(user);
 }
 
@@ -2143,18 +2187,9 @@ function googleOnboard_(payload) {
   if (displayName.length < 2 || !companyCode || !department || !section) return error_(400, 'Nama lengkap, perusahaan, departemen, dan bagian wajib diisi.');
   if (!/^[A-Z0-9][A-Z0-9 .&_-]{1,39}$/.test(companyCode)) return error_(400, 'Kode/nama perusahaan tidak valid. Gunakan kode seperti CGG, SLS, atau VIP.');
   const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
-  if (!clientId) return error_(503, 'Google OAuth belum dikonfigurasi oleh administrator.');
-  let tokenInfo;
-  try {
-    const response = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), { muteHttpExceptions: true });
-    if (response.getResponseCode() !== 200) return error_(401, 'Token Google tidak valid. Silakan mulai ulang login Google.');
-    tokenInfo = JSON.parse(response.getContentText());
-  } catch (err) {
-    return error_(502, 'Verifikasi token Google gagal.');
-  }
-  if (String(tokenInfo.aud || '') !== clientId || String(tokenInfo.email_verified || '') !== 'true' || !tokenInfo.email || !tokenInfo.sub) {
-    return error_(401, 'Identitas Google tidak dapat diverifikasi untuk aplikasi ini.');
-  }
+  const verification = verifyGoogleIdToken_(credential, clientId);
+  if (!verification.ok) return error_(verification.status, verification.message);
+  const tokenInfo = verification.tokenInfo;
   const email = String(tokenInfo.email).trim().toLowerCase();
   if (!isCggEmailAllowed_(email)) return error_(400, 'Alamat email Google tidak valid.');
   let parentCode = '';
