@@ -2132,7 +2132,7 @@ function verifyGoogleIdToken_(credential, expectedClientId) {
   }
 
   const email = String(tokenInfo.email).trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, status: 401, message: 'Alamat email pada akun Google tidak valid.' };
   }
   tokenInfo.email = email;
