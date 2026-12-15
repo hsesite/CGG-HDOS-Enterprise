@@ -1,6 +1,6 @@
 // ============================================================
 // CGG HDOS — Google Apps Script Backend
-// C-1E-F Normalized HSE Register Connector
+// C-1E-G Normalized HSE Register Connector
 //
 // Architecture:
 //   GitHub Pages
@@ -15,7 +15,7 @@
 // - No PostgreSQL
 // - IndexedDB remains the local/offline source
 //
-// C-1E-F:
+// C-1E-G:
 // - Normalized Hazard Register
 // - Normalized PICA Register
 // - Legacy 6-column migration
@@ -223,7 +223,7 @@ function setup() {
   SpreadsheetApp.flush();
 
   Logger.log(
-    'HDOS C-1E-F setup selesai. Database siap digunakan.'
+    'HDOS C-1E-G setup selesai. Database siap digunakan.'
   );
 }
 
@@ -586,7 +586,7 @@ function doGet(
           service:
             'CGG HDOS Google Apps Script',
           version:
-            'C-1E-F'
+            'C-1E-G'
         })
       );
     }
@@ -850,7 +850,7 @@ function handleRoute_(
       service:
         'CGG HDOS Google Apps Script',
       version:
-        'C-1E-F'
+        'C-1E-G'
     });
   }
 
@@ -2088,8 +2088,14 @@ function register_(payload) {
 function verifyGoogleIdToken_(credential, expectedClientId) {
   const token = String(credential || '').trim();
   const clientId = String(expectedClientId || '').trim();
-  if (!token) return { ok: false, status: 400, message: 'Kredensial Google diperlukan.' };
-  if (!clientId) return { ok: false, status: 503, message: 'Google OAuth belum dikonfigurasi oleh administrator.' };
+  if (!token) {
+    console.warn('[HDOS Google Auth C-1E-G] Credential kosong.');
+    return { ok: false, status: 400, message: 'Kredensial Google diperlukan.' };
+  }
+  if (!clientId) {
+    console.error('[HDOS Google Auth C-1E-G] Script Property GOOGLE_CLIENT_ID kosong.');
+    return { ok: false, status: 503, message: 'Google OAuth belum dikonfigurasi oleh administrator.' };
+  }
 
   let response;
   try {
@@ -2098,13 +2104,13 @@ function verifyGoogleIdToken_(credential, expectedClientId) {
       { muteHttpExceptions: true, followRedirects: true }
     );
   } catch (err) {
-    console.error('[HDOS Google Auth] UrlFetchApp gagal: ' + String(err && err.message || err));
+    console.error('[HDOS Google Auth C-1E-G] UrlFetchApp gagal: ' + String(err && err.message || err));
     return { ok: false, status: 502, message: 'Tidak dapat menghubungi layanan verifikasi Google. Periksa otorisasi external request Apps Script.' };
   }
 
   const responseCode = response.getResponseCode();
   if (responseCode !== 200) {
-    console.warn('[HDOS Google Auth] Token ditolak Google. HTTP ' + responseCode);
+    console.warn('[HDOS Google Auth C-1E-G] Token ditolak Google. HTTP ' + responseCode);
     return { ok: false, status: 401, message: 'Token Google tidak valid atau sudah kedaluwarsa. Silakan ulangi login Google.' };
   }
 
@@ -2112,22 +2118,22 @@ function verifyGoogleIdToken_(credential, expectedClientId) {
   try {
     tokenInfo = JSON.parse(response.getContentText() || '{}');
   } catch (err) {
-    console.error('[HDOS Google Auth] Respons tokeninfo bukan JSON valid: ' + String(err && err.message || err));
+    console.error('[HDOS Google Auth C-1E-G] Respons tokeninfo bukan JSON valid: ' + String(err && err.message || err));
     return { ok: false, status: 502, message: 'Respons verifikasi Google tidak dapat dibaca. Silakan coba kembali.' };
   }
 
   const expiry = Number(tokenInfo.exp || 0);
   const emailVerified = tokenInfo.email_verified === true || String(tokenInfo.email_verified || '').toLowerCase() === 'true';
   if (String(tokenInfo.aud || '') !== clientId) {
-    console.warn('[HDOS Google Auth] Audience token tidak cocok dengan GOOGLE_CLIENT_ID.');
+    console.warn('[HDOS Google Auth C-1E-G] Audience token tidak cocok dengan GOOGLE_CLIENT_ID.');
     return { ok: false, status: 401, message: 'Token Google berasal dari aplikasi yang berbeda. Periksa GOOGLE_CLIENT_ID.' };
   }
   if (!emailVerified || !tokenInfo.email || !tokenInfo.sub) {
-    console.warn('[HDOS Google Auth] Klaim email_verified, email, atau sub tidak lengkap.');
+    console.warn('[HDOS Google Auth C-1E-G] Klaim email_verified, email, atau sub tidak lengkap.');
     return { ok: false, status: 401, message: 'Identitas Google belum terverifikasi atau data akun tidak lengkap.' };
   }
   if (!Number.isFinite(expiry) || expiry <= Math.floor(Date.now() / 1000)) {
-    console.warn('[HDOS Google Auth] Token kedaluwarsa atau klaim exp tidak valid.');
+    console.warn('[HDOS Google Auth C-1E-G] Token kedaluwarsa atau klaim exp tidak valid.');
     return { ok: false, status: 401, message: 'Token Google sudah kedaluwarsa. Silakan ulangi login Google.' };
   }
 
