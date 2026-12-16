@@ -9,7 +9,7 @@ Dokumen ini memisahkan **implementasi yang terlihat di kode** dari **perilaku ya
 - [x] Source backend terbaru berada di `gas/Code.gs` pada branch `main`; mencakup email global, closure method PICA dari Hazard, diagnosis backend, backup-first, rekonsiliasi schema non-destruktif, dan trigger backup.
 - [x] Workflow validasi HDOS untuk commit `343f57aac416bc7f2f6116899d6cb5e988d786d3` berhasil: typecheck, authorization tests, regression tests, dan production build.
 - [x] Workflow deploy GitHub Pages untuk commit tersebut berhasil sampai job deploy.
-- [x] Panduan GAS/UAT/keamanan diperbarui untuk email global, role awal Employee, verifikasi role, isolasi tenant, dan kontrak readiness tanpa allowlist domain. Identitas source GAS dinaikkan ke `C-1E-F` untuk memudahkan verifikasi deployment.
+- [x] Panduan GAS/UAT/keamanan diperbarui untuk email global, role awal Employee, verifikasi role, isolasi tenant, dan kontrak readiness tanpa allowlist domain. Identitas source GAS dinaikkan ke `C-1E-G` untuk memudahkan verifikasi deployment.
 - [ ] Pasang source GAS terbaru pada project Apps Script yang benar dan deploy sebagai versi Web App baru.
 - [ ] Set Script Properties yang diwajibkan, otorisasi Drive, lalu jalankan `prepareBackendAfterVerifiedBackup()` satu kali dan periksa Execution Log.
 - [ ] Pastikan readiness `ready`: seluruh sheet dan header valid, folder Drive dapat diakses, trigger harian terpasang, serta backup sukses terbaru tercatat.
