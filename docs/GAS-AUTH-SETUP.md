@@ -8,7 +8,7 @@ Gunakan `gas/Code.gs` pada repository ini sebagai sumber backend GAS. Perubahan 
 
 - Pendaftaran mandiri melalui password dinonaktifkan. `POST /api/users` hanya dapat dipanggil oleh `Admin CGG` atau `Company Admin` yang terautentikasi; backend membatasi role dan perusahaan yang dapat dikelola.
 - `POST /api/auth/google` — memverifikasi ID token Google dan membuat sesi untuk akun yang sudah aktif.
-- `POST /api/auth/google/onboard` — memverifikasi ID token Google, menyimpan nama lengkap, kode perusahaan, jabatan, departemen, dan bagian, membuat akun `ACTIVE` ber-role awal `Employee`, lalu mengembalikan `{ pending: false }`. Frontend kemudian login melalui `/api/auth/google`.
+- `POST /api/auth/google/onboard` — memverifikasi ID token Google, menyimpan nama lengkap, kode perusahaan, departemen, dan jabatan/posisi yang diketik bebas (tanpa daftar pilihan tetap), membuat akun `ACTIVE` ber-role awal `Employee`, lalu mengembalikan `{ pending: false }`. Frontend kemudian login melalui `/api/auth/google`.
 - `GET /api/users` — `Admin CGG` melihat seluruh akun; `Company Admin` hanya melihat akun di perusahaannya dan Subkon yang berada di bawah Contractor tersebut.
 - `POST /api/users` — `Admin CGG` membuat akun perusahaan dan menunjuk `Company Admin`; `Company Admin` membuat akun pekerja sesuai role yang diizinkan dalam cakupannya.
 - `PATCH /api/users/:id` — `Admin CGG` mengelola role, perusahaan, status, dan verifikasi; `Company Admin` hanya dapat menetapkan role operasional, posisi, dan status akun dalam cakupannya. `Company Admin` tidak dapat mengubah perusahaan, menunjuk `Company Admin`, atau memverifikasi role.
