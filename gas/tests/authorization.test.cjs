@@ -372,6 +372,29 @@ test('Company Admin can assign an operational role in its own company but cannot
   const cannotMoveCompany=context.updateUserAccess_('user-1',{companyCode:'VIP'},actor);
   assert.equal(cannotMoveCompany.status,403);
 });
+test('role assignment is constrained by the target company category', () => {
+  const start = source.indexOf('function isRoleAllowedForCompany_(');
+  const end = source.indexOf('function updateUserAccessCore_(', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source.slice(start, end), context);
+  const allowed = context.isRoleAllowedForCompany_;
+  assert.equal(allowed('KTT', 'CGG', 'CGG'), true);
+  assert.equal(allowed('Project Manager', 'CGG', 'CGG'), true);
+  assert.equal(allowed('Company Admin', 'CGG', 'CGG'), true);
+  assert.equal(allowed('PJO', 'SLS', 'Contractor'), true);
+  assert.equal(allowed('PJO', 'SUB1', 'Subkon'), true);
+  assert.equal(allowed('Superintendent', 'SLS', 'Contractor'), true);
+  assert.equal(allowed('Crew', 'CGG', 'CGG'), false);
+  assert.equal(allowed('KTT', 'SLS', 'Contractor'), false);
+  assert.equal(allowed('Project Manager', 'SUB1', 'Subkon'), false);
+  assert.equal(allowed('Company Admin', 'SLS', 'Contractor'), false);
+  assert.equal(allowed('Admin CGG', 'CGG', 'CGG'), false);
+  assert.equal(allowed('Contractor', 'SUB1', 'Subkon'), false);
+});
+
 test('only Admin CGG and Company Admin can publish shared forms', () => {
   const context = {
     isAdminCGG_: user => (user.roles || []).includes('Admin CGG'),
