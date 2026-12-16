@@ -300,6 +300,16 @@ test('all supervisory roles are accepted and new elevated accounts start unverif
   assert.ok(source.includes("const allowedRoles = ['Company Admin', 'Contractor', 'Subkon', 'KTT', 'SPT', 'SPV', 'Project Manager'"));
   assert.ok(source.includes('const roleVerified = false;'));
 });
+test('Google onboarding requires and persists free-text department and position without a fixed option list', () => {
+  const start = source.indexOf('function googleOnboard_(payload)');
+  const end = source.indexOf('function listPublicCompanies_(', start);
+  assert.ok(start >= 0 && end > start);
+  const onboarding = source.slice(start, end);
+  assert.match(onboarding, /!department \|\| !position/);
+  assert.match(onboarding, /department\.length > 80 \|\| position\.length > 100/);
+  assert.match(onboarding, /parentCode, position, department, '', false/);
+  assert.match(onboarding, /position: position, department: department/);
+});
 test('Google self-registration accepts any valid verified email domain', () => {
   const helperStart = source.indexOf('function isCggEmailAllowed_(email)');
   const helperEnd = source.indexOf('function appendUniqueUser_(', helperStart + 1);
