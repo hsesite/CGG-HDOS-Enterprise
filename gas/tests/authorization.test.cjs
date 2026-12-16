@@ -356,11 +356,12 @@ test('Company Admin can assign an operational role in its own company but cannot
     logAudit_: () => lockEvents.push('audit')
   };
   vm.createContext(context);
+  const roleHelperStart=source.indexOf('function isRoleAllowedForCompany_(');
   const coreStart=source.indexOf('function updateUserAccessCore_(');
   const wrapperStart=source.indexOf('function updateUserAccess_(',coreStart+1);
   const end=source.indexOf('function isOversightRole_(',wrapperStart+1);
-  assert.notEqual(coreStart,-1); assert.notEqual(wrapperStart,-1); assert.notEqual(end,-1);
-  vm.runInContext(source.slice(coreStart,end),context);
+  assert.notEqual(roleHelperStart,-1); assert.notEqual(coreStart,-1); assert.notEqual(wrapperStart,-1); assert.notEqual(end,-1);
+  vm.runInContext(source.slice(roleHelperStart,end),context);
   const actor={id:'admin-sls',roles:['Company Admin'],companyCode:'SLS'};
   const result=context.updateUserAccess_('user-1',{role:'Foreman Safety',position:'Foreman',status:'ACTIVE'},actor);
   assert.equal(result.success,true);
