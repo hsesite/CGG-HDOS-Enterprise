@@ -88,6 +88,7 @@ export type ApiUser = {
   position?: string;
   department?: string;
   section?: string;
+  requestedLevel?: string;
   /** Set only by an authorized verifier on the server. */
   roleVerified?: boolean;
 };
@@ -397,7 +398,7 @@ export const hseApi = {
     return data.user;
   },
 
-  async submitGoogleProfile(input: { credential: string; displayName: string; companyCode: string; position: string; department: string; section: string }): Promise<{ pending?: boolean; message?: string; token?: string; user?: ApiUser }> {
+  async submitGoogleProfile(input: { credential: string; displayName: string; companyCode: string; requestedLevel: string; position: string; department: string; section: string }): Promise<{ pending?: boolean; message?: string; token?: string; user?: ApiUser }> {
     const sessionGeneration = beginSessionMutation();
     const result = await request<{ pending?: boolean; message?: string; token?: string; user?: ApiUser }>('POST', '/api/auth/google/onboard', input);
     if (result.token) commitSessionToken(result.token, sessionGeneration);
