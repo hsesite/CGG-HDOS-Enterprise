@@ -246,7 +246,7 @@ function setupUsersSheet_(ss) {
   const sheet = ss.getSheetByName('users');
   if (!sheet) throw new Error('Sheet users tidak ditemukan.');
 
-  const headers = ['id', 'email', 'password', 'displayName', 'role', 'status', 'passwordHash', 'passwordSalt', 'googleSub', 'companyCode', 'parentCompanyCode', 'position', 'department', 'section', 'roleVerified'];
+  const headers = ['id', 'email', 'password', 'displayName', 'role', 'status', 'passwordHash', 'passwordSalt', 'googleSub', 'companyCode', 'parentCompanyCode', 'position', 'department', 'section', 'roleVerified', 'requestedLevel'];
   ensureSheetSchema_(sheet, headers);
   sheet.setFrozenRows(1);
   // Intentionally do not create a hard-coded demo administrator or default password.
@@ -2189,8 +2189,9 @@ function googleOnboard_(payload) {
   const position = String(input.position || '').trim();
   const department = String(input.department || '').trim();
   const section = String(input.section || '').trim();
+  const requestedLevel = String(input.requestedLevel || '').trim();
   if (!credential) return error_(400, 'Kredensial Google diperlukan.');
-  if (displayName.length < 2 || !companyCode || !department || !position) return error_(400, 'Nama lengkap, perusahaan, departemen, dan jabatan wajib diisi.');
+  if (displayName.length < 2 || !companyCode || !department || !position || !requestedLevel) return error_(400, 'Nama lengkap, perusahaan, level jabatan, departemen, dan jabatan wajib diisi.');
   if (department.length > 80 || position.length > 100) return error_(400, 'Departemen maksimal 80 karakter dan jabatan maksimal 100 karakter.');
   if (!/^[A-Z0-9][A-Z0-9 .&_-]{1,39}$/.test(companyCode)) return error_(400, 'Kode/nama perusahaan tidak valid. Gunakan kode seperti CGG, SLS, atau VIP.');
   const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
@@ -2222,9 +2223,9 @@ function googleOnboard_(payload) {
   // Self-registration activates an Employee account immediately. The job title is profile metadata only;
   // elevated application roles are assigned separately by Admin CGG, never inferred from free-text fields.
   const id = Utilities.getUuid();
-  const userRow = [id, email, '', displayName, 'Employee', 'ACTIVE', '', '', String(tokenInfo.sub), companyCode, parentCode, position, department, '', false];
+  const userRow = [id, email, '', displayName, 'Employee', 'ACTIVE', '', '', String(tokenInfo.sub), companyCode, parentCode, position, department, section, false, requestedLevel];
   if (!appendUniqueUser_(email, userRow)) return error_(409, 'Email ini sudah terdaftar. Silakan masuk atau hubungi Admin CGG.');
-  logAudit_({ id: 'SYSTEM', email: 'system@hdos.local', roles: ['SYSTEM'] }, 'GOOGLE_SELF_REGISTERED_ACTIVE_ACCOUNT', 'users', id, { targetEmail: email, role: 'Employee', position: position, department: department, companyCode: companyCode, parentCompanyCode: parentCode, status: 'ACTIVE', roleVerified: false });
+  logAudit_({ id: 'SYSTEM', email: 'system@hdos.local', roles: ['SYSTEM'] }, 'GOOGLE_SELF_REGISTERED_ACTIVE_ACCOUNT', 'users', id, { targetEmail: email, role: 'Employee', requestedLevel: requestedLevel, position: position, department: department, companyCode: companyCode, parentCompanyCode: parentCode, status: 'ACTIVE', roleVerified: false });
   return success_({ pending: false, message: 'Akun berhasil dibuat dan langsung aktif. Akun CGG memiliki akses internal sesuai kebijakan perusahaan; akun kontraktor/subkon tetap terbatas pada akses lihat.' });
 }
 
@@ -3243,7 +3244,7 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
 function createSessionResponse_(user) {
   if (!isUserCompanyActive_(user)) return error_(403, 'Perusahaan akun tidak aktif atau relasi Contractor induk tidak valid.');
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  const sessionUser = { id: user.id, email: user.email, displayName: user.displayName, roles: user.roles, status: user.status, companyCode: user.companyCode || '', parentCompanyCode: user.parentCompanyCode || '', position: user.position || '', department: user.department || '', section: user.section || '', roleVerified: user.roleVerified === true };
+  const sessionUser = { id: user.id, email: user.email, displayName: user.displayName, roles: user.roles, status: user.status, companyCode: user.companyCode || '', parentCompanyCode: user.parentCompanyCode || '', position: user.position || '', department: user.department || '', section: user.section || '', roleVerified: user.roleVerified === true, requestedLevel: user.requestedLevel || '' };
   const sessionRecord = Object.assign({}, sessionUser, {
     issuedAt: Date.now(),
     expiresAt: Date.now() + (CONFIG.SESSION_TTL * 1000)
@@ -3346,7 +3347,7 @@ function listPublicUsers_() {
     id: String(row[0]), email: String(row[1] || ''), displayName: String(row[3] || ''),
     roles: [String(row[4] || 'Subkon')], status: String(row[5] || 'INACTIVE'),
     companyCode: String(row[9] || ''), parentCompanyCode: String(row[10] || ''),
-    position: String(row[11] || ''), department: String(row[12] || ''), section: String(row[13] || ''), roleVerified: String(row[14] || '').toUpperCase() === 'TRUE' || row[14] === true
+    position: String(row[11] || ''), department: String(row[12] || ''), section: String(row[13] || ''), roleVerified: String(row[14] || '').toUpperCase() === 'TRUE' || row[14] === true, requestedLevel: String(row[15] || '')
   }));
 }
 
@@ -3799,7 +3800,7 @@ function findUserByEmail_(email) {
     return {
       id: String(rows[i][0] || ''), email: String(rows[i][1] || ''), password: String(rows[i][2] || ''),
       displayName: String(rows[i][3] || ''), roles: [String(rows[i][4] || 'Employee')], status: String(rows[i][5] || 'INACTIVE'),
-      passwordHash: String(rows[i][6] || ''), passwordSalt: String(rows[i][7] || ''), googleSub: String(rows[i][8] || ''), companyCode: String(rows[i][9] || ''), parentCompanyCode: String(rows[i][10] || ''), position: String(rows[i][11] || ''), department: String(rows[i][12] || ''), section: String(rows[i][13] || ''), roleVerified: String(rows[i][14] || '').toUpperCase() === 'TRUE' || rows[i][14] === true
+      passwordHash: String(rows[i][6] || ''), passwordSalt: String(rows[i][7] || ''), googleSub: String(rows[i][8] || ''), companyCode: String(rows[i][9] || ''), parentCompanyCode: String(rows[i][10] || ''), position: String(rows[i][11] || ''), department: String(rows[i][12] || ''), section: String(rows[i][13] || ''), roleVerified: String(rows[i][14] || '').toUpperCase() === 'TRUE' || rows[i][14] === true, requestedLevel: String(rows[i][15] || '')
     };
   }
   return null;
@@ -3867,7 +3868,7 @@ function publicUser_(
       user.status,
     companyCode: user.companyCode || '',
     parentCompanyCode: user.parentCompanyCode || '',
-    position: user.position || '', department: user.department || '', section: user.section || '', roleVerified: user.roleVerified === true
+    position: user.position || '', department: user.department || '', section: user.section || '', roleVerified: user.roleVerified === true, requestedLevel: user.requestedLevel || ''
   };
 }
 
