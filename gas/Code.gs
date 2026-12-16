@@ -2190,7 +2190,8 @@ function googleOnboard_(payload) {
   const department = String(input.department || '').trim();
   const section = String(input.section || '').trim();
   if (!credential) return error_(400, 'Kredensial Google diperlukan.');
-  if (displayName.length < 2 || !companyCode || !department || !section) return error_(400, 'Nama lengkap, perusahaan, departemen, dan bagian wajib diisi.');
+  if (displayName.length < 2 || !companyCode || !department || !position) return error_(400, 'Nama lengkap, perusahaan, departemen, dan jabatan wajib diisi.');
+  if (department.length > 80 || position.length > 100) return error_(400, 'Departemen maksimal 80 karakter dan jabatan maksimal 100 karakter.');
   if (!/^[A-Z0-9][A-Z0-9 .&_-]{1,39}$/.test(companyCode)) return error_(400, 'Kode/nama perusahaan tidak valid. Gunakan kode seperti CGG, SLS, atau VIP.');
   const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
   const verification = verifyGoogleIdToken_(credential, clientId);
@@ -2221,9 +2222,9 @@ function googleOnboard_(payload) {
   // Self-registration activates an Employee account immediately. The job title is profile metadata only;
   // elevated application roles are assigned separately by Admin CGG, never inferred from free-text fields.
   const id = Utilities.getUuid();
-  const userRow = [id, email, '', displayName, 'Employee', 'ACTIVE', '', '', String(tokenInfo.sub), companyCode, parentCode, '', department, section, false];
+  const userRow = [id, email, '', displayName, 'Employee', 'ACTIVE', '', '', String(tokenInfo.sub), companyCode, parentCode, position, department, '', false];
   if (!appendUniqueUser_(email, userRow)) return error_(409, 'Email ini sudah terdaftar. Silakan masuk atau hubungi Admin CGG.');
-  logAudit_({ id: 'SYSTEM', email: 'system@hdos.local', roles: ['SYSTEM'] }, 'GOOGLE_SELF_REGISTERED_ACTIVE_ACCOUNT', 'users', id, { targetEmail: email, role: 'Employee', companyCode: companyCode, parentCompanyCode: parentCode, status: 'ACTIVE', roleVerified: false });
+  logAudit_({ id: 'SYSTEM', email: 'system@hdos.local', roles: ['SYSTEM'] }, 'GOOGLE_SELF_REGISTERED_ACTIVE_ACCOUNT', 'users', id, { targetEmail: email, role: 'Employee', position: position, department: department, companyCode: companyCode, parentCompanyCode: parentCode, status: 'ACTIVE', roleVerified: false });
   return success_({ pending: false, message: 'Akun berhasil dibuat dan langsung aktif. Akun CGG memiliki akses internal sesuai kebijakan perusahaan; akun kontraktor/subkon tetap terbatas pada akses lihat.' });
 }
 
