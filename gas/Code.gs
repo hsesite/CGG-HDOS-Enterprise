@@ -3410,6 +3410,22 @@ function revokeUserSessions_(userId) {
   return revokedCount;
 }
 
+function isRoleAllowedForCompany_(role, companyCode, companyRole) {
+  const code = String(companyCode || '').trim().toUpperCase();
+  const assignedRole = String(role || '').trim();
+  if (!code || !assignedRole) return false;
+  if (assignedRole === 'Admin CGG') return false; // Bootstrap/admin promotion is a separate controlled process.
+  if (code === 'CGG') {
+    const cggRoles = ['Company Admin', 'KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+    return cggRoles.indexOf(assignedRole) >= 0;
+  }
+  if (assignedRole === 'Company Admin') return false;
+  if (assignedRole === 'Contractor') return companyRole === 'Contractor';
+  if (assignedRole === 'Subkon') return companyRole === 'Subkon';
+  const contractorRoles = ['PJO', 'SPV HSE', 'Foreman Safety', 'Superintendent', 'Supervisor', 'Foreman', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+  return (companyRole === 'Contractor' || companyRole === 'Subkon') && contractorRoles.indexOf(assignedRole) >= 0;
+}
+
 function updateUserAccessCore_(userId, payload, actor, auditOut) {
   const input = isObject_(payload) ? payload : {};
   const allowedRoles = ['Company Admin', 'Contractor', 'Subkon', 'KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'PJO', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
@@ -3438,6 +3454,11 @@ function updateUserAccessCore_(userId, payload, actor, auditOut) {
     if (!isAdminCGG_(actor) && (!canManageCompany_(actor, existingCompanyCode) || String(rows[i][4] || '') === 'Company Admin')) return error_(403, 'Admin Perusahaan tidak dapat mengelola akun di luar cakupannya atau mengubah Admin Perusahaan.');
     const nextCompany = companyCode === null ? String(rows[i][9] || '') : companyCode;
     const nextParent = parentCompanyCode === null ? String(rows[i][10] || '') : parentCompanyCode;
+    const nextCompanyRegistry = nextCompany === 'CGG' ? null : findCompanyRegistry_(nextCompany);
+    const effectiveCompanyRole = nextCompany === 'CGG' ? 'CGG' : (nextCompanyRegistry && nextCompanyRegistry.role);
+    if (!isRoleAllowedForCompany_(nextRole, nextCompany, effectiveCompanyRole)) {
+      return error_(403, 'Jabatan tidak sesuai dengan kategori perusahaan. KTT/PM dan Admin Perusahaan hanya untuk CGG; PJO dan jabatan operasional mengikuti master Contractor/Subkon.');
+    }
     if (role !== null || companyCode !== null || parentCompanyCode !== null) {
       if (nextCompany !== 'CGG') {
         if (!nextCompany) return error_(400, 'Kode perusahaan wajib untuk akun perusahaan.');
