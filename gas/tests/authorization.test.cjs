@@ -2534,6 +2534,34 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true, ktt: true } }, { status: 'CLOSED' }, foreman).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true } }, { status: 'CLOSED' }, { email: 'spv@example.test', displayName: 'SPV HSE', roles: ['SPV HSE'], roleVerified: true }), null);
+  const multiRoleCloser = {
+    id: 'user-spv-1',
+    email: 'spv@example.test',
+    displayName: 'SPV HSE',
+    roles: ['Foreman Safety', 'SPV HSE'],
+    roleVerified: true
+  };
+  const serverStampedClosure = {
+    status: 'CLOSED',
+    hseValidatedBy: 'forged name',
+    hseValidatedRole: 'Foreman Safety',
+    hseValidatedByUserId: 'forged-user',
+    hseValidatedByEmail: 'forged@example.test',
+    hseValidatedAt: 'forged-time'
+  };
+  assert.equal(enforce({
+    ...pica,
+    status: 'WAITING_HSE',
+    approvalStages: { foreman: true, spvHse: true }
+  }, serverStampedClosure, multiRoleCloser), null);
+  assert.equal(serverStampedClosure.hseValidatedBy, 'SPV HSE');
+  assert.equal(serverStampedClosure.hseValidatedRole, 'SPV HSE',
+    'Final closer role must be SPV HSE even when the account also has Foreman Safety.');
+  assert.equal(serverStampedClosure.hseValidatedByUserId, 'user-spv-1');
+  assert.equal(serverStampedClosure.hseValidatedByEmail, 'spv@example.test');
+  assert.notEqual(serverStampedClosure.hseValidatedAt, 'forged-time');
+  assert.match(source, /hseValidatedByUserId: scopedPayload\.hseValidatedByUserId \|\| null/);
+  assert.match(source, /hseValidatedByEmail: scopedPayload\.hseValidatedByEmail \|\| null/);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true } }, { status: 'PROGRESS', rejectionReason: 'Perlu perbaikan' }, foreman).status, 409);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'PROGRESS' }, foreman).status, 400);
   assert.equal(enforce(pica, { status: 'NOT_A_STATUS' }, pic).status, 400);
