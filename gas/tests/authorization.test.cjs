@@ -300,15 +300,26 @@ test('all supervisory roles are accepted and new elevated accounts start unverif
   assert.ok(source.includes("const allowedRoles = ['Company Admin', 'Contractor', 'Subkon', 'KTT', 'SPT', 'SPV', 'Project Manager'"));
   assert.ok(source.includes('const roleVerified = false;'));
 });
-test('Google onboarding requires and persists free-text department and position without a fixed option list', () => {
+test('Google onboarding requires a requested level and persists it separately from the authorized Employee role', () => {
   const start = source.indexOf('function googleOnboard_(payload)');
   const end = source.indexOf('function listPublicCompanies_(', start);
   assert.ok(start >= 0 && end > start);
   const onboarding = source.slice(start, end);
-  assert.match(onboarding, /!department \|\| !position/);
+  assert.match(onboarding, /!department \|\| !position \|\| !requestedLevel/);
   assert.match(onboarding, /department\.length > 80 \|\| position\.length > 100/);
-  assert.match(onboarding, /parentCode, position, department, '', false/);
-  assert.match(onboarding, /position: position, department: department/);
+  assert.match(onboarding, /'Employee', 'ACTIVE',[\s\S]*?parentCode, position, department, section, false, requestedLevel/);
+  assert.match(onboarding, /role: 'Employee', requestedLevel: requestedLevel/);
+  assert.match(source, /requestedLevel/);
+  const helperStart = source.indexOf('function isRequestedLevelAllowed_(');
+  const helperEnd = source.indexOf('function googleOnboard_(', helperStart);
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source.slice(helperStart, helperEnd), context);
+  assert.equal(context.isRequestedLevelAllowed_('KTT', 'CGG', 'CGG'), true);
+  assert.equal(context.isRequestedLevelAllowed_('PM', 'SLS', 'Contractor'), false);
+  assert.equal(context.isRequestedLevelAllowed_('PJO', 'SLS', 'Contractor'), true);
+  assert.equal(context.isRequestedLevelAllowed_('PJO', 'SUB1', 'Subkon'), true);
+  assert.equal(context.isRequestedLevelAllowed_('KTT', 'SUB1', 'Subkon'), false);
 });
 test('Google self-registration accepts any valid verified email domain', () => {
   const helperStart = source.indexOf('function isCggEmailAllowed_(email)');
