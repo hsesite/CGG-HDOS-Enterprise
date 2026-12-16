@@ -2181,6 +2181,14 @@ function appendUniqueUser_(email, rowValues) {
   }
 }
 
+function isRequestedLevelAllowed_(level, companyCode, companyRole) {
+  const cggLevels = ['KTT', 'PM', 'Superintendent', 'Supervisor', 'Foreman', 'Officer', 'Staff', 'Crew'];
+  const externalLevels = ['PJO', 'Superintendent', 'Supervisor', 'Foreman', 'Staff', 'Crew'];
+  const allowed = String(companyCode || '').trim().toUpperCase() === 'CGG' ? cggLevels : externalLevels;
+  return allowed.indexOf(String(level || '').trim()) >= 0 &&
+    (String(companyCode || '').trim().toUpperCase() === 'CGG' || ['Contractor', 'Subkon'].indexOf(String(companyRole || '')) >= 0);
+}
+
 function googleOnboard_(payload) {
   const input = isObject_(payload) ? payload : {};
   const credential = String(input.credential || '');
@@ -2201,6 +2209,7 @@ function googleOnboard_(payload) {
   const email = String(tokenInfo.email).trim().toLowerCase();
   if (!isCggEmailAllowed_(email)) return error_(400, 'Alamat email Google tidak valid.');
   let parentCode = '';
+  let registrationCompanyRole = 'CGG';
   if (companyCode === 'CGG') {
     // CGG personnel may register using their own verified Google/Gmail account.
     // Self-registration always receives only the Employee role and roleVerified=false.
@@ -2211,6 +2220,7 @@ function googleOnboard_(payload) {
       return error_(400, 'Perusahaan belum terdaftar atau belum aktif pada master perusahaan HDOS. Hubungi Admin CGG untuk menambahkan perusahaan.');
     }
     const role = String(company.role || '').trim();
+    registrationCompanyRole = role;
     if (['Contractor', 'Subkon'].indexOf(role) === -1) return error_(400, 'Kategori perusahaan pada master tidak valid.');
     parentCode = role === 'Subkon' ? String(company.parentCompanyCode || '').trim().toUpperCase() : '';
     if (role === 'Subkon') {
@@ -2220,6 +2230,7 @@ function googleOnboard_(payload) {
       }
     }
   }
+  if (!isRequestedLevelAllowed_(requestedLevel, companyCode, registrationCompanyRole)) return error_(400, 'Level jabatan tidak sesuai dengan kategori perusahaan. Pilih level yang tersedia untuk perusahaan tersebut.');
   // Self-registration activates an Employee account immediately. The job title is profile metadata only;
   // elevated application roles are assigned separately by Admin CGG, never inferred from free-text fields.
   const id = Utilities.getUuid();
@@ -3881,7 +3892,7 @@ function validateDatabaseSpreadsheet_(spreadsheet) {
   if (!spreadsheet) throw new Error('Spreadsheet database tidak tersedia untuk validasi.');
   const requiredSheets = CONFIG.SHEETS.concat(['repository']);
   const requiredHeaders = Object.assign({}, ENTITY_SCHEMAS, {
-    users: ['id', 'email', 'password', 'displayName', 'role', 'status', 'passwordHash', 'passwordSalt', 'googleSub', 'companyCode', 'parentCompanyCode', 'position', 'department', 'section', 'roleVerified'],
+    users: ['id', 'email', 'password', 'displayName', 'role', 'status', 'passwordHash', 'passwordSalt', 'googleSub', 'companyCode', 'parentCompanyCode', 'position', 'department', 'section', 'roleVerified', 'requestedLevel'],
     companies: ['companyCode', 'companyName', 'role', 'parentCompanyCode', 'emailDomains', 'autoProvision', 'status', 'passportStatus', 'picName', 'picContact', 'safetyPassportExpiry']
   });
   const missingSheets = [];
