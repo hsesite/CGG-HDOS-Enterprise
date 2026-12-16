@@ -19,6 +19,8 @@ declare global {
 }
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Hauling', 'Warehouse', 'HRGA'] as const;
+const POSITIONS: Record<string, string[]> = { HSE: ['Safety Officer', 'Safety Man', 'HSE Admin'], Produksi: ['Operator Excavator', 'Operator Dozer', 'Operator Grader', 'Operator DT'], Plant: ['Welder', 'Mechanic', 'Electrician', 'Tyreman', 'Lubricator'], Engineering: ['Mine Engineer', 'Surveyor', 'Drafter'], Geology: ['Geologist', 'Grade Control', 'Sampler'], Hauling: ['Driver DT', 'Road Maintenance', 'Dispatcher'], Warehouse: ['Storekeeper', 'Warehouse Admin'], HRGA: ['HR Officer', 'HR Admin', 'General Affairs'] };
 
 export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactElement {
   const [email, setEmail] = useState('');
@@ -30,9 +32,12 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
   const [googleCredential, setGoogleCredential] = useState('');
   const [registrationIntent, setRegistrationIntent] = useState(false);
   const registrationIntentRef = useRef(false);
-  const [googleProfile, setGoogleProfile] = useState({ displayName: '', companyCode: '', position: '', department: '' });
+  const [googleProfile, setGoogleProfile] = useState({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '' });
   const [companies, setCompanies] = useState<Array<{ code: string; name: string; role: string; parentCompanyCode?: string }>>([]);
   const registrationCompanies = [{ code: 'CGG', name: 'PT Cahaya Ginda Ganda (CGG)', role: 'CGG' }, ...companies.filter((company) => company.code.trim().toUpperCase() !== 'CGG')];
+  const selectedCompany = registrationCompanies.find((company) => company.code === googleProfile.companyCode);
+  const requestedLevels = selectedCompany?.role === 'CGG' ? ['KTT', 'PM', 'Superintendent', 'Supervisor', 'Foreman', 'Officer', 'Staff', 'Crew'] : ['PJO', 'Superintendent', 'Supervisor', 'Foreman', 'Staff', 'Crew'];
+  const availablePositions = POSITIONS[googleProfile.department] || [];
 
   useEffect(() => {
     void hseApi.listPublicCompanies().then((items) => {
@@ -128,7 +133,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
     setNotice('');
     if (!googleCredential) {
       setError('Sesi verifikasi Google tidak ditemukan. Silakan mulai kembali dengan tombol Google.');
-      setGoogleProfile({ displayName: '', companyCode: '', position: '', department: '' });
+      setGoogleProfile({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '' });
       return;
     }
     setPending(true);
@@ -137,6 +142,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
         credential: googleCredential,
         displayName: googleProfile.displayName.trim(),
         companyCode: googleProfile.companyCode.trim().toUpperCase(),
+        requestedLevel: googleProfile.requestedLevel,
         position: googleProfile.position.trim(),
         department: googleProfile.department.trim(),
         section: '',
@@ -196,13 +202,13 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
 
         {googleCredential && (
           <form onSubmit={handleGoogleProfileSubmit} className="mt-5 space-y-3 rounded-2xl border border-[#00E676]/20 bg-[#00E676]/5 p-4">
-            <div><h2 className="font-semibold text-white">Lengkapi Profil Pengguna</h2><p className="mt-1 text-xs leading-relaxed text-neutral-400">Pilih perusahaan, lalu isi departemen dan jabatan sesuai pekerjaan Anda. Keduanya dapat diketik bebas. Akun baru mendapat akses dasar; hak akses tambahan tetap mengikuti kebijakan dan penetapan Admin.</p></div>
+            <div><h2 className="font-semibold text-white">Lengkapi Profil Pengguna</h2><p className="mt-1 text-xs leading-relaxed text-neutral-400">Pilih perusahaan, level jabatan, departemen, lalu posisi. Level yang dipilih hanya menjadi data pengajuan profil; hak akses HDOS tetap ditetapkan dan diverifikasi administrator yang berwenang.</p></div>
             <label className="block text-xs text-neutral-300">Nama Lengkap<input required minLength={2} autoComplete="name" className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676]" placeholder="Nama lengkap sesuai identitas" value={googleProfile.displayName} onChange={e=>setGoogleProfile({...googleProfile,displayName:e.target.value})}/></label>
-            <label className="block text-xs text-neutral-300">Perusahaan<select required className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676]" value={googleProfile.companyCode} onChange={e=>setGoogleProfile({...googleProfile,companyCode:e.target.value})}><option value="">Pilih perusahaan terdaftar</option>{registrationCompanies.map(company=><option key={company.code} value={company.code}>{company.name} ({company.code}){company.role === 'CGG' ? ' · Internal CGG' : ` · ${company.role === 'Subkon' ? 'Subkon' : 'Kontraktor'}${company.parentCompanyCode ? ` · Induk: ${company.parentCompanyCode}` : ''}`}</option>)}</select>{companies.length===0 && <span className="mt-1 block text-xs text-amber-300">Master kontraktor belum tersedia dari server. Pilihan CGG tetap ditampilkan; pendaftaran kontraktor memerlukan master perusahaan aktif di GAS.</span>}</label>
-            
-            <label className="block text-xs text-neutral-300">Departemen<input required maxLength={80} className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676]" placeholder="Ketik departemen Anda, misalnya HSE atau Plant" value={googleProfile.department} onChange={e=>setGoogleProfile({...googleProfile,department:e.target.value})}/></label>
-            <label className="block text-xs text-neutral-300">Jabatan / Posisi<input required maxLength={100} className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676]" placeholder="Ketik jabatan Anda, misalnya Safety Officer atau Mekanik" value={googleProfile.position} onChange={e=>setGoogleProfile({...googleProfile,position:e.target.value})}/></label>
-            <button type="submit" disabled={pending} className="w-full rounded-xl bg-[#00E676] px-4 py-3 font-semibold text-black disabled:opacity-60">{pending?'Membuat akun...':'Buat Akun & Masuk'}</button>
+            <label className="block text-xs text-neutral-300">1. Perusahaan<select required className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676]" value={googleProfile.companyCode} onChange={e=>setGoogleProfile({...googleProfile,companyCode:e.target.value,requestedLevel:'',department:'',position:''})}><option value="">Pilih perusahaan terdaftar</option>{registrationCompanies.map(company=><option key={company.code} value={company.code}>{company.name} ({company.code}){company.role === 'CGG' ? ' · Internal CGG' : ' · ' + (company.role === 'Subkon' ? 'Subkon' : 'Kontraktor') + (company.parentCompanyCode ? ' · Induk: ' + company.parentCompanyCode : '')}</option>)}</select>{companies.length===0 && <span className="mt-1 block text-xs text-amber-300">Master kontraktor belum tersedia dari server. Pilihan CGG tetap ditampilkan; pendaftaran kontraktor memerlukan master perusahaan aktif di GAS.</span>}</label>
+            <label className="block text-xs text-neutral-300">2. Level Jabatan<select required disabled={!selectedCompany} className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676] disabled:opacity-50" value={googleProfile.requestedLevel} onChange={e=>setGoogleProfile({...googleProfile,requestedLevel:e.target.value})}><option value="">Pilih level jabatan</option>{requestedLevels.map(level=><option key={level} value={level}>{level}</option>)}</select></label>
+            <label className="block text-xs text-neutral-300">3. Departemen<select required disabled={!googleProfile.requestedLevel} className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676] disabled:opacity-50" value={googleProfile.department} onChange={e=>setGoogleProfile({...googleProfile,department:e.target.value,position:''})}><option value="">Pilih departemen</option>{DEPARTMENTS.map(department=><option key={department} value={department}>{department}</option>)}</select></label>
+            <label className="block text-xs text-neutral-300">4. Posisi / Jabatan<select required disabled={!googleProfile.department} className="mt-1 w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2.5 text-sm text-white outline-none focus:border-[#00E676] disabled:opacity-50" value={googleProfile.position} onChange={e=>setGoogleProfile({...googleProfile,position:e.target.value})}><option value="">Pilih posisi</option>{availablePositions.map(position=><option key={position} value={position}>{position}</option>)}</select></label>
+            <button type="submit" disabled={pending || !googleProfile.companyCode || !googleProfile.requestedLevel || !googleProfile.department || !googleProfile.position} className="w-full rounded-xl bg-[#00E676] px-4 py-3 font-semibold text-black disabled:opacity-60">{pending?'Membuat akun...':'Buat Akun & Masuk'}</button>
           </form>
         )}
 
