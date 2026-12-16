@@ -1896,7 +1896,7 @@ function handleRoute_(
       const nextStatus = String(requestedPayload.status || oldStatus).toUpperCase();
       const approvalAuditFields = ['foremanApprovedByUserId', 'foremanApprovedByEmail', 'foremanApprovedBy', 'foremanApprovedAt', 'spvHseApprovedByUserId', 'spvHseApprovedByEmail', 'spvHseApprovedBy', 'spvHseApprovedAt'];
       const allowedKeys = nextStatus === 'CLOSED' || (nextStatus === 'PROGRESS' && oldStatus === 'WAITING_HSE')
-        ? ['status', 'rejectionReason', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedAt', 'completionDate', 'adminOverride', 'updatedAt']
+        ? ['status', 'rejectionReason', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedByUserId', 'hseValidatedByEmail', 'hseValidatedAt', 'completionDate', 'adminOverride', 'updatedAt']
         : nextStatus === 'WAITING_HSE'
           ? ['status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'rejectionReason', 'approvalStages', 'updatedAt'].concat(approvalAuditFields)
           : ['status', 'correctiveAction', 'evidencePhotoUrl', 'evidencePhotoFileId', 'updatedAt'];
@@ -1994,6 +1994,8 @@ function handleRoute_(
           assignedToEmail: scopedPayload.assignedToEmail || existingRecord.assignedToEmail || null,
           hseValidatedBy: scopedPayload.hseValidatedBy || null,
           hseValidatedRole: scopedPayload.hseValidatedRole || null,
+          hseValidatedByUserId: scopedPayload.hseValidatedByUserId || null,
+          hseValidatedByEmail: scopedPayload.hseValidatedByEmail || null,
           hseValidatedAt: scopedPayload.hseValidatedAt || null,
           rejectionReason: scopedPayload.rejectionReason || null,
           submittedAt: scopedPayload.submittedAt || null,
@@ -3231,7 +3233,9 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
       return error_(409, 'Penutupan PICA memerlukan persetujuan Foreman Safety dan SPV HSE secara berurutan.');
     }
     requestedPayload.hseValidatedBy = String(user.displayName || user.email || '');
-    requestedPayload.hseValidatedRole = isAdmin ? 'Admin CGG' : role;
+    requestedPayload.hseValidatedRole = isAdmin ? 'Admin CGG' : 'SPV HSE';
+    requestedPayload.hseValidatedByUserId = String(user.id || '').trim();
+    requestedPayload.hseValidatedByEmail = String(user.email || '').trim().toLowerCase();
     requestedPayload.adminOverride = isAdmin;
     requestedPayload.hseValidatedAt = new Date().toISOString();
     requestedPayload.completionDate = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd');
