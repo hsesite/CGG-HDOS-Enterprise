@@ -48,7 +48,7 @@ jobs:
             echo "::error::Repository secret VITE_GAS_URL belum dikonfigurasi."
             exit 1
           fi
-          node -e "const u = new URL(process.env.VITE_GAS_URL); if (u.protocol !== 'https:' || u.hostname !== 'script.google.com' || !/^\\/macros\\/s\\/[^/]+\\/exec\\/?$/.test(u.pathname) || u.username || u.password) { console.error('VITE_GAS_URL harus berupa URL deployment Google Apps Script /exec yang valid.'); process.exit(1); }"
+          node -e "const fs = require('node:fs'); const raw = process.env.VITE_GAS_URL.trim().replace(/^['\" ]+|['\" ]+$/g, ''); let u; try { u = new URL(raw); } catch { console.error('VITE_GAS_URL bukan URL absolut yang valid. Periksa GitHub Secret.'); process.exit(1); } if (u.protocol !== 'https:' || u.hostname !== 'script.google.com' || !/^\\/macros\\/s\\/[^/]+\\/exec\\/?$/.test(u.pathname) || u.username || u.password) { console.error('VITE_GAS_URL harus berupa URL deployment Google Apps Script /exec yang valid.'); process.exit(1); } fs.appendFileSync(process.env.GITHUB_ENV, 'VITE_GAS_URL=' + raw + '\\n');"
           if [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
             echo "::error::Repository secret VITE_GOOGLE_CLIENT_ID belum dikonfigurasi."
             exit 1
@@ -60,7 +60,6 @@ jobs:
       - name: Build frontend
         env:
           GITHUB_PAGES: 'true'
-          VITE_GAS_URL: ${{ secrets.VITE_GAS_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
         run: bun run build
       - name: Validate PWA production artifacts
