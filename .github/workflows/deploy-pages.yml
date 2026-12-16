@@ -48,10 +48,7 @@ jobs:
             echo "::error::Repository secret VITE_GAS_URL belum dikonfigurasi."
             exit 1
           fi
-          case "$VITE_GAS_URL" in
-            https://script.google.com/macros/s/*/exec) ;;
-            *) echo "::error::VITE_GAS_URL harus berupa URL deployment Google Apps Script /exec."; exit 1 ;;
-          esac
+          node -e "const u = new URL(process.env.VITE_GAS_URL); if (u.protocol !== 'https:' || u.hostname !== 'script.google.com' || !/^\\/macros\\/s\\/[^/]+\\/exec\\/?$/.test(u.pathname) || u.username || u.password) { console.error('VITE_GAS_URL harus berupa URL deployment Google Apps Script /exec yang valid.'); process.exit(1); }"
           if [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
             echo "::error::Repository secret VITE_GOOGLE_CLIENT_ID belum dikonfigurasi."
             exit 1
