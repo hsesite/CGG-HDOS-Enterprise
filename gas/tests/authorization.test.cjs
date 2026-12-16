@@ -2234,7 +2234,7 @@ test('GAS readiness validates required sheet headers without exposing configurat
   };
   const requiredSheets = ['users','companies','locations','forms','inspections','hazards','picas','incidents','audit_logs','backup_logs','contractor_reports','contractor_fleet','contractor_p2h_history','repository'];
   const headersBySheet = {
-    users: ['id','email','password','displayName','role','status','passwordHash','passwordSalt','googleSub','companyCode','parentCompanyCode','position','department','section','roleVerified'],
+    users: ['id','email','password','displayName','role','status','passwordHash','passwordSalt','googleSub','companyCode','parentCompanyCode','position','department','section','roleVerified','requestedLevel'],
     companies: ['companyCode','companyName','role','parentCompanyCode','emailDomains','autoProvision','status','passportStatus','picName','picContact','safetyPassportExpiry']
   };
   const schemaNames = ['locations','repository','forms','hazards','picas','inspections','incidents','audit_logs','backup_logs','contractor_reports','contractor_fleet','contractor_p2h_history'];
