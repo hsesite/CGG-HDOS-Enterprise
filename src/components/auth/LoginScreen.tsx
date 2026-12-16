@@ -153,7 +153,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
       {
         const user = result.user || await hseApi.loginWithGoogle(googleCredential);
         setGoogleCredential('');
-        setGoogleProfile({ displayName: '', companyCode: '', position: '', department: '' });
+        setGoogleProfile({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '' });
         await completeLogin(user);
         return;
       }
