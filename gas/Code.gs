@@ -3456,7 +3456,8 @@ function updateUserAccessCore_(userId, payload, actor, auditOut) {
     const nextParent = parentCompanyCode === null ? String(rows[i][10] || '') : parentCompanyCode;
     const nextCompanyRegistry = nextCompany === 'CGG' ? null : findCompanyRegistry_(nextCompany);
     const effectiveCompanyRole = nextCompany === 'CGG' ? 'CGG' : (nextCompanyRegistry && nextCompanyRegistry.role);
-    if (!isRoleAllowedForCompany_(nextRole, nextCompany, effectiveCompanyRole)) {
+    const isExistingAdminAccount = nextRole === 'Admin CGG' && previousRole === 'Admin CGG' && isAdminCGG_(actor);
+    if (!isExistingAdminAccount && !isRoleAllowedForCompany_(nextRole, nextCompany, effectiveCompanyRole)) {
       return error_(403, 'Jabatan tidak sesuai dengan kategori perusahaan. KTT/PM dan Admin Perusahaan hanya untuk CGG; PJO dan jabatan operasional mengikuti master Contractor/Subkon.');
     }
     if (role !== null || companyCode !== null || parentCompanyCode !== null) {
