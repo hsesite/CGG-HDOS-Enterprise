@@ -451,8 +451,8 @@ export const InspectionModule: React.FC = () => {
                 );
               })}
               <label className="block text-xs text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, maks. 5 MB)
-                <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required onChange={(event) => setInspectionPhoto(event.target.files?.[0] || null)} className="mt-2 block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#42A5F5]/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#8CCBFF]" />
-                <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhoto ? `Terpilih: ${inspectionPhoto.name}` : 'Lampirkan foto kondisi aktual saat pemeriksaan.'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setInspectionPhoto(event.target.files?.[0] || null)} className="mt-2 block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#42A5F5]/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#8CCBFF]" />
+                <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhoto ? `Terpilih: ${inspectionPhoto.name}` : 'Pilih foto dari galeri atau ambil foto langsung. Foto disimpan di perangkat bila offline.'}</span>
               </label>
               <label className="block text-xs text-neutral-400">Catatan umum pemeriksaan
                 <textarea value={generalNotes} onChange={(event) => setGeneralNotes(event.target.value)} rows={3} className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
@@ -704,7 +704,7 @@ export const InspectionModule: React.FC = () => {
   
               <div className="w-full sm:max-w-sm">
                 <label className="block text-[11px] text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, maks. 5 MB)
-                  <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required onChange={(event) => {
+                  <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => {
                     const file = event.target.files?.[0] || null;
                     setInspectionPhoto(file);
                   }} className="mt-2 block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#42A5F5]/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#8CCBFF]" />
