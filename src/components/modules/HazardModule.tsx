@@ -19,6 +19,7 @@ import { createHazardAction } from '../../core/module-actions';
 import { getCurrentUser } from '../../core/auth-utils';
 import { saveOfflineOperationalPhoto, OfflineOperationalPhoto } from '../../core/offline-photos';
 import { hdosDB } from '../../core/db';
+import { hseApi } from '../../core/api';
 
 export const HazardModule: React.FC = () => {
   const store = useHDOSStore();
@@ -48,12 +49,25 @@ export const HazardModule: React.FC = () => {
     let objectUrl = '';
     let cancelled = false;
     setDetailPhoto('');
-    if (detailHazard?.photoUrl) setDetailPhoto(detailHazard.photoUrl);
-    else if (detailHazard?.localPhotoId) {
-      hdosDB.getById<OfflineOperationalPhoto>('photos', detailHazard.localPhotoId)
-        .then(photo => { if (!cancelled && photo?.blob) { objectUrl = URL.createObjectURL(photo.blob); setDetailPhoto(objectUrl); } })
-        .catch(error => console.warn('[HazardModule] Foto lokal tidak dapat dibuka:', error));
-    }
+    const loadPhoto = async () => {
+      if (detailHazard?.photoFileId) {
+        try {
+          const result = await hseApi.downloadOperationalPhoto(detailHazard.photoFileId);
+          if (!cancelled) setDetailPhoto(`data:${result.mimeType};base64,${result.base64}`);
+          return;
+        } catch (error) {
+          console.warn('[HazardModule] Foto cloud belum dapat dimuat; mencoba salinan lokal.', error);
+        }
+      }
+      if (detailHazard?.localPhotoId) {
+        try {
+          const photo = await hdosDB.getById<OfflineOperationalPhoto>('photos', detailHazard.localPhotoId);
+          if (!cancelled && photo?.blob) { objectUrl = URL.createObjectURL(photo.blob); setDetailPhoto(objectUrl); return; }
+        } catch (error) { console.warn('[HazardModule] Foto lokal tidak dapat dibuka:', error); }
+      }
+      if (!cancelled && detailHazard?.photoUrl && !detailHazard.photoUrl.startsWith('offline:')) setDetailPhoto(detailHazard.photoUrl);
+    };
+    void loadPhoto();
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [detailHazard]);
 
