@@ -4444,7 +4444,12 @@ function createRecord_(
   // ----------------------------------------------------------
 
   const existing = getExistingRecordForCreate_(sheet, id, user, safePayload);
-  if (existing) return existing;
+  if (existing) {
+    // Complete the CREATE audit if the original request committed its record
+    // but failed before the audit append/response completed.
+    logAudit_(user, 'CREATE', entity, id, { code: existing.code }, 'CREATE:' + entity + ':' + id);
+    return existing;
+  }
 
 
   // ----------------------------------------------------------
@@ -4547,7 +4552,9 @@ function createRecord_(
     user,
     'CREATE',
     entity,
-    id
+    id,
+    { code: item.code },
+    'CREATE:' + entity + ':' + id
   );
 
   return item;
@@ -4713,16 +4720,20 @@ function updateRecord_(
     lock.releaseLock();
   }
 
-  // A replay that already matches the current record must not create a second audit event.
-  if (!replayedUpdate) {
-    // Audit is written after releasing the record lock; logAudit_ obtains its own lock.
-    logAudit_(user, 'UPDATE', entity, id, auditDetails);
-    if (linkedHazardUpdate) {
-      logAudit_(user, 'AUTO_CLOSE_FROM_PICA', 'hazards', linkedHazardUpdate.id, {
-        hazardCode: linkedHazardUpdate.code,
+  // Always attempt the same version-scoped audit event, including on replay.
+  // If an earlier audit append failed, the retry completes it; if it succeeded,
+  // deterministic event identity prevents a duplicate row.
+  const updateAuditKey = 'UPDATE:' + entity + ':' + id + ':' + String(item.updatedAt || '');
+  logAudit_(user, 'UPDATE', entity, id, auditDetails, updateAuditKey);
+  if (entity === 'picas' && String(item.status || '').toUpperCase() === 'CLOSED' &&
+      String(item.source || '').trim().toUpperCase() === 'HAZARD') {
+    const hazard = linkedHazardUpdate || findLinkedHazardForPica_(item);
+    if (hazard) {
+      logAudit_(user, 'AUTO_CLOSE_FROM_PICA', 'hazards', hazard.id, {
+        hazardCode: hazard.code,
         sourcePicaCode: item.code,
         reason: 'PICA telah ditutup setelah persetujuan Foreman Safety dan SPV HSE.'
-      });
+      }, 'AUTO_CLOSE_FROM_PICA:' + id + ':' + String(item.updatedAt || ''));
     }
   }
   return item;
@@ -4732,6 +4743,21 @@ function updateRecord_(
  * Closes the Hazard register record linked to a successfully closed Hazard-origin PICA.
  * Matching is tenant-scoped and performed while updateRecord_ holds the script lock.
  */
+function findLinkedHazardForPica_(pica) {
+  if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
+  const sourceRefCode = String(pica.sourceRefCode || '').trim();
+  const companyCode = String(pica.companyCode || '').trim().toUpperCase();
+  if (!sourceRefCode || !companyCode) return null;
+  const sheet = getSheet_('hazards');
+  const lastRow = sheet.getLastRow();
+  for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
+    const hazard = parseRow_(sheet, rowNumber);
+    if (String(hazard.code || '').trim() === sourceRefCode &&
+        String(hazard.companyCode || '').trim().toUpperCase() === companyCode) return hazard;
+  }
+  return null;
+}
+
 function syncHazardClosedFromPica_(pica, rollbackContext) {
   if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
   const sourceRefCode = String(pica.sourceRefCode || '').trim();
@@ -5183,14 +5209,24 @@ function logAudit_(
   action,
   entity,
   recordId,
-  details
+  details,
+  idempotencyKey
 ) {
   const sheet = getSheet_('audit_logs');
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    // Deterministic event IDs make audit writes safely replayable after a
+    // committed operational write whose audit append or HTTP response failed.
+    const id = idempotencyKey
+      ? 'AUDIT-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(
+          Utilities.DigestAlgorithm.SHA_256,
+          String(idempotencyKey),
+          Utilities.Charset.UTF_8
+        )).replace(/=+$/g, '').slice(0, 32)
+      : Utilities.getUuid();
+    if (idempotencyKey && findRecordRow_(sheet, id)) return;
     const now = new Date().toISOString();
-    const id = Utilities.getUuid();
     // Timestamp + UUID fragment prevents audit-code reuse if rows are
     // removed and remains unique under concurrent writes protected by this lock.
     const code = 'AUD-' + new Date().getFullYear() + '-' +
