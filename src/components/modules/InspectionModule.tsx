@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ClipboardCheck,
   Plus,
@@ -375,8 +376,9 @@ export const InspectionModule: React.FC = () => {
 
       {activeTab === 'form' ? (
         selectedRepositoryForm ? (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-5 bg-black/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Form inspeksi ${selectedRepositoryForm.title}`}>
-            <div className="w-full max-w-5xl max-h-[94vh] overflow-hidden rounded-2xl border border-[#42A5F5]/30 bg-[#111418] shadow-2xl flex flex-col">
+          {createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-stretch sm:items-center justify-center p-0 sm:p-5 bg-black/90 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Form inspeksi ${selectedRepositoryForm.title}`}>
+            <div className="w-full h-full sm:h-auto max-w-5xl max-h-[100dvh] sm:max-h-[94vh] overflow-hidden rounded-none sm:rounded-2xl border border-[#42A5F5]/30 bg-[#111418] shadow-2xl flex flex-col">
               <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-white/10 bg-[#171b21]">
                 <div className="min-w-0">
                   <p className="text-[10px] uppercase tracking-wider text-[#42A5F5] font-bold">Inspection · Formulir Digital</p>
@@ -464,7 +466,9 @@ export const InspectionModule: React.FC = () => {
             </div>
               </form>
             </div>
-          </div>
+          </div>,
+          document.body
+          )}
         ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="apple-glass-card p-4 rounded-2xl space-y-3">
