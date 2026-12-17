@@ -13,6 +13,34 @@ const BASE_RETRY_DELAY_MS = 2000;
 // reclaim an item while its original request may still be in flight.
 const SYNC_LEASE_TIMEOUT_MS = 10 * 60 * 1000;
 
+// Legacy Hazard/PICA queue entries created before this release can be replayed
+// automatically after reconnect. Preserve them for review, but never resend them.
+const LEGACY_HAZARD_PICA_QUEUE_CUTOFF = Date.parse('2026-12-17T00:00:00.000Z');
+
+async function quarantineLegacyHazardPicaQueueItems(items: SyncQueueItem[]): Promise<number> {
+  let quarantined = 0;
+  for (const item of items) {
+    if (
+      (item.entity !== 'hazard' && item.entity !== 'pica') ||
+      (item.status !== 'PENDING' && item.status !== 'SYNCING') ||
+      !item.timestamp ||
+      !Number.isFinite(Date.parse(item.timestamp)) ||
+      Date.parse(item.timestamp) >= LEGACY_HAZARD_PICA_QUEUE_CUTOFF
+    ) continue;
+    const held: SyncQueueItem = {
+      ...item,
+      status: 'CONFLICT',
+      retryCount: MAX_RETRIES,
+      syncStartedAt: undefined,
+      error: 'Antrean Hazard/PICA lama ditahan pada pembaruan 17 Desember 2026 agar tidak terkirim ulang otomatis. Data antrean tetap disimpan untuk pemeriksaan; verifikasi sebelum membuat laporan baru.',
+    };
+    await hdosDB.put('queue', held);
+    Object.assign(item, held);
+    quarantined++;
+  }
+  return quarantined;
+}
+
 type SyncEntityEndpoint =
   | 'inspections'
   | 'hazards'
@@ -252,6 +280,8 @@ export class HDOSSyncEngine {
       }
     }
     if (abandonStaleInitialization()) return;
+    const legacyReportQueueCount = await quarantineLegacyHazardPicaQueueItems(storedQueue);
+    if (abandonStaleInitialization()) return;
     this.queue = owner ? storedQueue.filter(item => item.ownerUserId === owner.userId && item.ownerCompanyCode === owner.companyCode).sort(compareQueueItemsByTime) : [];
 
     // Recover interrupted writes only when no other tab currently owns the
@@ -312,6 +342,9 @@ export class HDOSSyncEngine {
         message: `${recoveredCount} item sinkronisasi yang terputus dipulihkan ke antrean.`,
         type: 'warning',
       });
+    }
+    if (legacyReportQueueCount > 0) {
+      this.syncLogs.unshift({ time: formatTime(), message: `${legacyReportQueueCount} antrean Hazard/PICA lama ditahan agar tidak terkirim ulang otomatis. Data tetap tersimpan untuk pemeriksaan.`, type: 'warning' });
     }
     if (quarantinedCount > 0) {
       this.syncLogs.unshift({ time: formatTime(), message: `${quarantinedCount} item lama ditahan karena tidak memiliki identitas akun pemilik.`, type: 'warning' });
@@ -832,6 +865,7 @@ export class HDOSSyncEngine {
       this.scheduleRetry();
       return false;
     }
+    await quarantineLegacyHazardPicaQueueItems(persistedQueue);
     const ownerAfterQueueRead = this.getCurrentOwner();
     if (!ownerAfterQueueRead ||
         ownerAfterQueueRead.userId !== owner.userId ||
