@@ -243,25 +243,6 @@
   width: 100%; max-width: 100%; min-height: 42px; font-size: 16px !important;
 }
 .hdos-mobile-content button { touch-action: manipulation; }
-.hdos-mobile-content [role="dialog"] {
-  position: absolute !important; inset: 0 !important; z-index: 200 !important;
-  display: flex !important; align-items: stretch !important; justify-content: flex-start !important;
-  width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important;
-  padding: 8px !important; overflow: auto !important; background: rgba(0,0,0,.88);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-}
-.hdos-mobile-content [role="dialog"] > section,
-.hdos-mobile-content [role="dialog"] > div {
-  position: relative; flex: 1 1 auto; width: 100% !important; max-width: 100% !important;
-  max-height: 100% !important; min-height: 0 !important; margin: 0 !important; border-radius: 16px !important;
-}
-.hdos-mobile-content [role="dialog"] form,
-.hdos-mobile-content [role="dialog"] .hdos-dialog-content {
-  min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden !important;
-  -webkit-overflow-scrolling: touch; padding: 12px !important;
-}
-.hdos-mobile-content [role="dialog"] .apple-glass-card { padding: 12px !important; border-radius: 14px !important; }
-.hdos-mobile-content [role="dialog"] img,
 .hdos-mobile-content img { max-width: 100%; height: auto; object-fit: contain; }
 .hdos-mobile-content iframe,
 .hdos-mobile-content canvas { max-width: 100%; }
