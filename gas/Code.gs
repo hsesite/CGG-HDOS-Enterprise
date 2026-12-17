@@ -740,6 +740,13 @@ function publicRepositoryDocument_(doc) {
   return safe;
 }
 
+function isPublishedFormSourceAvailable_(form, repositoryDocumentIds) {
+  const sourceDocumentId = String(form && form.sourceDocumentId || '').trim();
+  // Legacy/manual forms without a Repository source remain publishable.
+  if (!sourceDocumentId) return true;
+  return Array.isArray(repositoryDocumentIds) && repositoryDocumentIds.indexOf(sourceDocumentId) !== -1;
+}
+
 function isRepositoryDriveFile_(file) {
   if (!file) return false;
   try {
@@ -1424,8 +1431,13 @@ function handleRoute_(
   // CENTRAL PUBLISHED FORMS — shared between authorized users
   // ----------------------------------------------------------
   if (path === '/api/forms' && method === 'GET') {
+    const repositoryDocumentIds = readAll_('repository').map(function(doc) {
+      return String(doc.id || '').trim();
+    }).filter(Boolean);
     const forms = readAll_('forms').filter(function(form) {
-      return String(form.status || '').toUpperCase() === 'PUBLISHED' && isRecordVisibleToUser_(form, user);
+      return String(form.status || '').toUpperCase() === 'PUBLISHED' &&
+        isRecordVisibleToUser_(form, user) &&
+        isPublishedFormSourceAvailable_(form, repositoryDocumentIds);
     });
     return success_(forms);
   }
