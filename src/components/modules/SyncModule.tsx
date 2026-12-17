@@ -230,7 +230,8 @@ export const SyncModule: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      // Allow the browser to begin consuming the Blob URL before releasing it.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setBackupMessage(`Backup berhasil dibuat: ${result.records} record disertakan. Simpan file di lokasi aman.`);
       void refreshStorageStatus();
     } catch (error) {
