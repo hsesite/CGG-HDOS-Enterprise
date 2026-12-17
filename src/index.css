@@ -222,3 +222,96 @@
     height: 3px;
   }
 }
+
+
+/* Responsive modal system: applies to every accessible dialog/pop-up in HDOS.
+   The body mode class also covers the simulated phone workspace on desktop. */
+body.hdos-mobile-mode [role="dialog"] {
+  box-sizing: border-box;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body.hdos-mobile-mode [role="dialog"] > div {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+  min-height: 0;
+  margin: auto 0;
+  border-radius: 18px !important;
+}
+body.hdos-mobile-mode [role="dialog"] > div > :first-child {
+  padding-left: 14px !important;
+  padding-right: 14px !important;
+  min-height: 54px;
+}
+body.hdos-mobile-mode [role="dialog"] form,
+body.hdos-mobile-mode [role="dialog"] .hdos-dialog-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px !important;
+}
+body.hdos-mobile-mode [role="dialog"] .apple-glass-card {
+  padding: 13px !important;
+  border-radius: 15px !important;
+}
+body.hdos-mobile-mode [role="dialog"] input:not([type="checkbox"]):not([type="radio"]),
+body.hdos-mobile-mode [role="dialog"] select,
+body.hdos-mobile-mode [role="dialog"] textarea {
+  width: 100%;
+  min-height: 42px;
+  font-size: 16px !important;
+}
+body.hdos-mobile-mode [role="dialog"] button {
+  min-height: 38px;
+  touch-action: manipulation;
+}
+body.hdos-mobile-mode [role="dialog"] .grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+body.hdos-mobile-mode [role="dialog"] img {
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+@media (max-width: 767px) {
+  [role="dialog"] {
+    box-sizing: border-box;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  [role="dialog"] > div {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    min-height: 0;
+    margin: auto 0;
+    border-radius: 18px !important;
+  }
+  [role="dialog"] form,
+  [role="dialog"] .hdos-dialog-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px !important;
+  }
+  [role="dialog"] input:not([type="checkbox"]):not([type="radio"]),
+  [role="dialog"] select,
+  [role="dialog"] textarea {
+    width: 100%;
+    min-height: 42px;
+    font-size: 16px !important;
+  }
+  [role="dialog"] .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
