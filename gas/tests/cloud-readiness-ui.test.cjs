@@ -61,6 +61,6 @@ test('cloud readiness failure is visible and does not mark the backend ready', (
 
 test('backend setup and both health routes expose one consistent release identifier', () => {
   assert.doesNotMatch(gasSource, /C-1E-[BC]/);
-  assert.equal((gasSource.match(/version:\s*'C-1E-G'/g) || []).length, 2);
+  assert.equal((gasSource.match(/version:\\s*'C-1E-H-ADMIN-QUEUE-RECOVERY'/g) || []).length, 2);
   assert.match(gasSource, /HDOS C-1E-H-ADMIN-QUEUE-RECOVERY setup selesai/);
 });
