@@ -2668,6 +2668,12 @@ test('Admin CGG can reactivate only known Hazard/PICA validation conflicts witho
   assert.match(syncEngineSource, /sourceRefCode/);
 });
 
+test('PICA sync omits server-owned completionDate and Admin can recover that exact 403 conflict', () => {
+  assert.match(syncEngineSource, /item\.entity === 'pica' && updatePayload/);
+  assert.match(syncEngineSource, /delete picaUpdatePayload\.completionDate/);
+  assert.match(syncEngineSource, /Tanggal penyelesaian ditetapkan otomatis oleh server\./);
+});
+ 
 test('server version propagation commits local record and follow-up queue updates atomically', () => {
   const syncLoopStart = syncEngineSource.indexOf('private async triggerSyncUnlocked');
   const createStart = syncEngineSource.indexOf("item.action === 'CREATE'", syncLoopStart);
