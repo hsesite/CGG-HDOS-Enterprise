@@ -54,6 +54,12 @@ export default function App() {
   const [bootAttempt, setBootAttempt] = useState(0);
   const [currentUser, setCurrentUser] = useState(getCurrentUser());
 
+  // Expose the selected workspace mode to shared modal/pop-up styling.
+  useEffect(() => {
+    document.body.classList.toggle('hdos-mobile-mode', store.isMobileMode);
+    return () => document.body.classList.remove('hdos-mobile-mode');
+  }, [store.isMobileMode]);
+
   // Respect an explicit user-selected display mode across reloads.
   // Automatic viewport selection is used only until the user chooses a mode.
   useEffect(() => {
