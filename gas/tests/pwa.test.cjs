@@ -184,3 +184,9 @@ test('contractor and subcontractor comparison chart is available within each ten
   assert.match(dashboard, /const dashboardInspections = store\.inspections\.filter\(recordInDashboardScope\)/);
   assert.match(dashboard, /const inspections = dashboardInspections\.filter/);
 });
+
+
+test('navigation falls back to the cached app shell for server errors but preserves client errors', () => {
+  assert.match(worker, /if \(response\.status >= 500\)[\s\S]*?cache\.match\(new URL\('index\.html', scopeUrl\)\.href\)[\s\S]*?\|\| response/);
+  assert.match(worker, /if \(response\.status >= 500\)[\s\S]*?return response;/);
+});
