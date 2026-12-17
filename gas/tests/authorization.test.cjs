@@ -124,7 +124,7 @@ test('closing a Hazard-origin PICA closes only its linked Hazard in the same ten
   context.getSheet_ = () => legacySheet;
   context.parseRow_ = (_sheet, rowNumber) => legacyRows[rowNumber - 2];
   const legacyClosed = context.syncHazardClosedFromPica_({
-    source: 'HAZARD', sourceRefCode: 'HAZ-LEGACY-1', code: 'PICA-LEGACY'
+    source: 'HAZARD', sourceRefCode: 'HAZ-LEGACY-1', companyCode: 'CGG', code: 'PICA-LEGACY'
   });
   assert.equal(legacyClosed.id, 'legacy-h1');
   assert.equal(legacyRows[0].status, 'CLOSED');
