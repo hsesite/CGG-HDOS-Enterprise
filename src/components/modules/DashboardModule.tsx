@@ -155,13 +155,14 @@ export const DashboardModule: React.FC = () => {
   }, [timeRange, dashboardInspections, dashboardHazards, dashboardPicas, store.incidents]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <header className="apple-glass-card rounded-2xl border border-[#00E676]/20 p-5 space-y-1"><h2 className="text-lg font-bold text-white">{dashboardTitle}</h2><p className="text-xs text-neutral-400">{dashboardDescription}</p><p className="text-[10px] text-neutral-500">Cakupan data mengikuti otorisasi perusahaan pada server.</p><p className="text-[10px] text-neutral-500">Snapshot database pusat terakhir: {cloudRefreshLabel}{cloudRefreshWarning}</p></header>
+    <div className={`${store.isMobileMode ? 'space-y-4' : 'space-y-6'} w-full min-w-0 max-w-7xl mx-auto`}>
+
+      <header className={`apple-glass-card rounded-2xl border border-[#00E676]/20 ${store.isMobileMode ? 'p-4' : 'p-5'} space-y-1 min-w-0`}><h2 className="text-lg font-bold text-white">{dashboardTitle}</h2><p className="text-xs text-neutral-400">{dashboardDescription}</p><p className="text-[10px] text-neutral-500">Cakupan data mengikuti otorisasi perusahaan pada server.</p><p className="text-[10px] text-neutral-500">Snapshot database pusat terakhir: {cloudRefreshLabel}{cloudRefreshWarning}</p></header>
 
       {/* Executive KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={`grid ${store.isMobileMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'} min-w-0`}>
         {/* KPI 1: Safe Man Hours */}
-        <div className="apple-glass-card p-4 rounded-2xl relative overflow-hidden group">
+        <div className={`apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden group min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
             <span className="font-medium">Jam Kerja Selamat (LTI-Free)</span>
             <ShieldCheck className="w-4 h-4 text-[#00E676]" />
@@ -176,7 +177,7 @@ export const DashboardModule: React.FC = () => {
         </div>
 
         {/* KPI 2: Active Inspections */}
-        <div className="apple-glass-card p-4 rounded-2xl relative overflow-hidden">
+        <div className={`apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
             <span className="font-medium">Inspeksi Lapangan Selesai</span>
             <ClipboardList className="w-4 h-4 text-[#42A5F5]" />
@@ -243,7 +244,7 @@ export const DashboardModule: React.FC = () => {
       </div>
 
       {canSeeCompanyComparison && (
-        <section className="apple-glass-card p-5 rounded-2xl space-y-4 border border-white/10">
+        <section className={`apple-glass-card ${store.isMobileMode ? 'p-3.5 space-y-3' : 'p-5 space-y-4'} rounded-2xl border border-white/10 min-w-0`}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-white">Rekapitulasi Data HSE per Perusahaan</h3>
@@ -251,7 +252,7 @@ export const DashboardModule: React.FC = () => {
             </div>
             <span className="text-[10px] text-emerald-300 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-2 py-1">{isOwnerAdmin ? 'Admin CGG' : isOversight ? 'Cakupan Pengawasan' : isContractor ? 'Contractor + Subkon' : 'Subkon'}</span>
           </div>
-          {companyDashboardRows.length > 0 ? <div className="w-full h-[340px] sm:h-[380px]">
+          {companyDashboardRows.length > 0 ? <div className={`w-full ${store.isMobileMode ? 'h-[260px]' : 'h-[340px] sm:h-[380px]'}`}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={companyDashboardRows}
@@ -295,7 +296,7 @@ export const DashboardModule: React.FC = () => {
       )}
 
       {/* Performance Trends Card (Recharts + Custom macOS Glass Tooltips) */}
-      <div className="apple-glass-card p-4 sm:p-6 rounded-[24px] space-y-4 border border-white/10 shadow-2xl relative overflow-hidden">
+      <div className={`apple-glass-card ${store.isMobileMode ? 'p-3.5 space-y-3 rounded-2xl' : 'p-4 sm:p-6 space-y-4 rounded-[24px]'} border border-white/10 shadow-2xl relative overflow-hidden min-w-0`}>
         {/* Header with Title, Period Telemetry & Segmented Controls */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-white/10">
           <div className="space-y-1">
@@ -366,7 +367,7 @@ export const DashboardModule: React.FC = () => {
         </div>
 
         {/* Recharts Responsive Canvas */}
-        <div className="w-full h-64 sm:h-76 md:h-80 pt-1 -ml-2 sm:ml-0">
+        <div className={`w-full ${store.isMobileMode ? 'h-[230px]' : 'h-64 sm:h-76 md:h-80'} pt-1 -ml-2 sm:ml-0`}>
           {activeTrendData.every((item) => item.inspections + item.hazards + item.incidents + item.picas === 0) ? <div className="flex h-full items-center justify-center text-xs text-neutral-500">Belum ada data aktual pada periode ini.</div> : <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={activeTrendData}
@@ -403,11 +404,11 @@ export const DashboardModule: React.FC = () => {
       </div>
 
       {/* Operations Overview & Realtime Live Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className={`grid ${store.isMobileMode ? 'grid-cols-1 gap-4' : 'grid-cols-1 lg:grid-cols-3 gap-6'} min-w-0`}>
         {/* Left 2 Cols: Mining Zones & Operations Status */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className={`${store.isMobileMode ? 'space-y-4' : 'lg:col-span-2 space-y-6'} min-w-0`}>
           {/* Mining Site Zones Telemetry */}
-          <div className="apple-glass-card p-5 rounded-2xl">
+          <div className={`apple-glass-card ${store.isMobileMode ? 'p-3.5' : 'p-5'} rounded-2xl min-w-0`}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#00E676]" />
@@ -421,7 +422,7 @@ export const DashboardModule: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={`grid ${store.isMobileMode ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'} gap-3`}>
               {(isOwnerAdmin || isOversight ? store.locations : []).map((loc) => (
                 <div
                   key={loc.id}
@@ -466,7 +467,7 @@ export const DashboardModule: React.FC = () => {
               <Activity className="w-4 h-4 text-[#42A5F5]" />
               Aksi Cepat Operasional HSE Lapangan
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className={`grid ${store.isMobileMode ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-2.5`}>
               <button
                 onClick={() => store.openWindow('inspection')}
                 className="p-3 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-200 text-left transition-all cursor-pointer group"
@@ -507,7 +508,7 @@ export const DashboardModule: React.FC = () => {
         </div>
 
         {/* Right 1 Col: Weather & Live Feed Widgets */}
-        <div className="space-y-6">
+        <div className={`${store.isMobileMode ? 'space-y-4' : 'space-y-6'} min-w-0`}>
           {/* Weather & Heat Stress Indicator */}
           <div className="apple-glass-card p-5 rounded-2xl">
             <div className="flex items-center justify-between mb-3">
