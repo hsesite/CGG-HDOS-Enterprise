@@ -111,9 +111,10 @@ export const PICAModule: React.FC = () => {
     busyRef.current = true;
     setBusy(true);
     try {
-      if (isAdminCGG && (!correctiveAction.trim() || (selectedPica.source === 'HAZARD' && !closureMethod.trim()) || (!evidencePhotoUrl.trim() && !evidencePhotoFile))) throw new Error('Admin wajib mengisi tindakan perbaikan, metode penutupan Hazard (jika berlaku), dan foto bukti penyelesaian.');
-      const evidence = isAdminCGG ? await uploadEvidenceIfSelected() : {};
-      const updated = await store.updatePICAStatus(selectedPica.id, { status: 'CLOSED', ...(isAdminCGG ? { correctiveAction: correctiveAction.trim(), ...(selectedPica.source === 'HAZARD' ? { closureMethod: closureMethod.trim() } : {}), ...evidence } : {}) });
+      // Admin CGG may directly close test records before PIC accounts and
+      // evidence workflows are onboarded. Preserve entered fields when present.
+      const evidence = isAdminCGG && evidencePhotoFile ? await uploadEvidenceIfSelected() : {};
+      const updated = await store.updatePICAStatus(selectedPica.id, { status: 'CLOSED', ...(isAdminCGG ? { ...(correctiveAction.trim() ? { correctiveAction: correctiveAction.trim() } : {}), ...(selectedPica.source === 'HAZARD' && closureMethod.trim() ? { closureMethod: closureMethod.trim() } : {}), ...evidence } : {}) });
       if (updated) setSelectedPica(updated);
     } catch (error) { window.alert(error instanceof Error ? error.message : 'Validasi HSE gagal.'); }
     finally { busyRef.current = false; setBusy(false); }
