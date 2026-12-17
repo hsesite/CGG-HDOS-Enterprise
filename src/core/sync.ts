@@ -1071,6 +1071,9 @@ export class HDOSSyncEngine {
               }
               await hseApi.createContractorP2HRecord(payload.fleetId, input as Parameters<typeof hseApi.createContractorP2HRecord>[1]);
               cloudMutationCommitted = true;
+              // Release the local Blob only in the final atomic queue-acknowledgement transaction.
+              // This prevents successful P2H uploads from accumulating indefinitely in IndexedDB.
+              if (payload.localPhotoId) completedEvidencePhotoIds.push(payload.localPhotoId);
             } else if (endpoint === 'contractor-report') {
               const payload = item.payload as { input?: unknown };
               if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
