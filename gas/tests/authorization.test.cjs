@@ -2101,7 +2101,7 @@ test('P2H submission uses a stable request key and backend idempotency', () => {
   assert.match(offlinePhotoSource, /uploadKey: `hdos-\$\{photo\.id\}`/);
   assert.match(p2hUiSource, /saveOfflineOperationalPhoto\(file\)/);
   assert.match(p2hUiSource, /localPhotoId: p2hLocalPhotoId \|\| undefined/);
-  assert.match(p2hUiSource, /);
+  assert.doesNotMatch(p2hUiSource, /capture="environment"/);
   assert.match(syncEngineSource, /const completedPhotoIds = Array.from\(new Set\(/);
   assert.match(syncEngineSource, /storeName: 'photos' as const, deleteIds: completedPhotoIds/);
   assert.doesNotMatch(p2hUiSource, /p2hPhotoFile && !p2hPhotoReference/);
