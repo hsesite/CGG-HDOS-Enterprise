@@ -3725,3 +3725,22 @@ test('incident investigation separation of duties matches both immutable user ID
   }, { id: 'legacy-investigator', email: 'legacy.hse@example.test' }), true,
     'legacy single-investigator fields must remain protected during migration');
 });
+
+
+test('idempotent replay of a closed Hazard-origin PICA repairs a missing linked Hazard closure', () => {
+  const updateStart = source.indexOf('function updateRecord_(');
+  const helperStart = source.indexOf('function syncHazardClosedFromPica_(');
+  const helperEnd = source.indexOf('function ', helperStart + 12);
+  assert.notEqual(updateStart, -1);
+  assert.notEqual(helperStart, -1);
+  assert.notEqual(helperEnd, -1);
+  const updateSource = source.slice(updateStart, source.indexOf('function findLinkedHazardForPica_(', updateStart));
+  const helperSource = source.slice(helperStart, helperEnd);
+
+  assert.match(updateSource, /if \(replayedUpdate\) \{[\s\S]*?entity === 'picas'[\s\S]*?item\.status[\s\S]*?'CLOSED'[\s\S]*?item\.source[\s\S]*?'HAZARD'[\s\S]*?syncHazardClosedFromPica_\(item, null\)/,
+    'a replayed CLOSED Hazard PICA must retry linked Hazard synchronization');
+  assert.match(helperSource, /if \(String\(hazard\.status \|\| ''\)\.trim\(\)\.toUpperCase\(\) === 'CLOSED'\) return null/,
+    'repeated reconciliation must not rewrite an already CLOSED Hazard');
+  assert.match(helperSource, /sourceRefCode[\s\S]*?companyCode/,
+    'Hazard matching must retain source reference and tenant scope');
+});
