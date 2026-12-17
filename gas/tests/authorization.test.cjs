@@ -3521,3 +3521,50 @@ test('backend preparation verifies a full pre-migration backup before schema set
   assert.ok(setupAt < triggerAt && triggerAt < secondBackupAt && secondBackupAt < diagnosticAt);
   assert.doesNotMatch(workflow, /clearOperationalDataForCleanStart|CONFIRM_CLEAN_START|setProperty\('CGG_EMAIL_DOMAINS'/);
 });
+
+
+test('audit events with an idempotency key are safely replayed without duplicate rows', () => {
+  const rows = [];
+  const sheet = { appendRow: row => rows.push(row) };
+  const context = {
+    getSheet_: () => sheet,
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      Charset: { UTF_8: 'UTF_8' },
+      computeDigest: (_algorithm, value) => Array.from(String(value)).map(char => char.charCodeAt(0)),
+      base64EncodeWebSafe: bytes => bytes.map(value => value.toString(16).padStart(2, '0')).join('')
+    },
+    findRecordRow_: (_sheet, id) => rows.findIndex(row => row[0] === id) + 1 || 0,
+    SpreadsheetApp: { flush: () => {} },
+    Session: { getScriptTimeZone: () => 'Asia/Makassar' },
+    UtilitiesFormatDate: null,
+    Date,
+    JSON,
+    String,
+    Object
+  };
+  vm.createContext(context);
+  vm.runInContext(extractFunction('logAudit_', 'getNestedValue_'), context);
+  const actor = { id: 'u1', email: 'hse@example.test', roles: ['Foreman Safety'] };
+  context.logAudit_(actor, 'CREATE', 'hazards', 'haz-1', { code: 'HAZ-2026-001' }, 'CREATE:hazards:haz-1');
+  context.logAudit_(actor, 'CREATE', 'hazards', 'haz-1', { code: 'HAZ-2026-001' }, 'CREATE:hazards:haz-1');
+  assert.equal(rows.length, 1);
+  assert.match(rows[0][0], /^AUDIT-/);
+  assert.equal(JSON.parse(rows[0][2]).recordId, 'haz-1');
+  assert.equal(rows[0][3], 'RECORDED');
+});
+
+test('CREATE and UPDATE retries re-attempt their stable audit event after a committed write', () => {
+  const createStart = source.indexOf('function createRecord_(');
+  const createEnd = source.indexOf('function isExpectedPicaStateCurrent_(', createStart);
+  const create = source.slice(createStart, createEnd);
+  assert.match(create, /if \(existing\) \{[\s\S]*?logAudit_\(user, 'CREATE', entity, id,[\s\S]*?'CREATE:' \+ entity \+ ':' \+ id\)/);
+  assert.match(create, /'CREATE:' \+ entity \+ ':' \+ id/);
+  const updateStart = source.indexOf('function updateRecord_(');
+  const updateEnd = source.indexOf('function findLinkedHazardForPica_(', updateStart);
+  const update = source.slice(updateStart, updateEnd);
+  assert.match(update, /const updateAuditKey = 'UPDATE:' \+ entity \+ ':' \+ id \+ ':' \+ String\(item\.updatedAt \|\| ''\)/);
+  assert.match(update, /logAudit_\(user, 'UPDATE', entity, id, auditDetails, updateAuditKey\)/);
+  assert.doesNotMatch(update, /if \(!replayedUpdate\) \{[\s\S]*?logAudit_/);
+});
