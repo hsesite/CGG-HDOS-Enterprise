@@ -110,6 +110,24 @@ test('closing a Hazard-origin PICA closes only its linked Hazard in the same ten
   assert.throws(() => context.syncHazardClosedFromPica_({
     source: 'HAZARD', sourceRefCode: 'HAZ-MISSING', companyCode: 'CGG'
   }), /tidak ditemukan/);
+  assert.throws(() => context.syncHazardClosedFromPica_({
+    source: 'HAZARD', sourceRefCode: 'HAZ-2026-AAA'
+  }), /lebih dari satu kemungkinan/);
+  const legacyRows = [{ id: 'legacy-h1', code: 'HAZ-LEGACY-1', status: 'PICA_ISSUED' }];
+  const legacySheet = {
+    getLastRow: () => 2,
+    getRange: rowNumber => ({
+      getValues: () => [legacyRows[rowNumber - 2]],
+      setValues: values => { legacyRows[rowNumber - 2] = values[0]; }
+    })
+  };
+  context.getSheet_ = () => legacySheet;
+  context.parseRow_ = (_sheet, rowNumber) => legacyRows[rowNumber - 2];
+  const legacyClosed = context.syncHazardClosedFromPica_({
+    source: 'HAZARD', sourceRefCode: 'HAZ-LEGACY-1', code: 'PICA-LEGACY'
+  });
+  assert.equal(legacyClosed.id, 'legacy-h1');
+  assert.equal(legacyRows[0].status, 'CLOSED');
 });
 
 test('PICA and linked Hazard closure roll back together when the Spreadsheet commit fails', () => {
