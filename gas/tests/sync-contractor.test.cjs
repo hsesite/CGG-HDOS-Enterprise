@@ -40,3 +40,13 @@ test('Unsupported Contractor SIA queue actions are retained as conflicts instead
   assert.match(catchBranch, /item\.error = error instanceof Error \? error\.message : String\(error\)/);
   assert.match(catchBranch, /await hdosDB\.put\(\s*'queue',\s*item\s*\)/);
 });
+
+test('successful Contractor P2H CREATE schedules its offline photo for atomic cleanup with queue acknowledgement', () => {
+  const start = syncSource.indexOf("} else if (endpoint === 'contractor-p2h') {");
+  const end = syncSource.indexOf("} else if (endpoint === 'contractor-report')", start);
+  assert.ok(start >= 0 && end > start);
+  const branch = syncSource.slice(start, end);
+  assert.match(branch, /await hseApi\.createContractorP2HRecord\([\s\S]*?cloudMutationCommitted = true;/);
+  assert.match(branch, /if \(payload\.localPhotoId\) completedEvidencePhotoIds\.push\(payload\.localPhotoId\)/);
+  assert.match(syncSource, /...completedEvidencePhotoIds/);
+});
