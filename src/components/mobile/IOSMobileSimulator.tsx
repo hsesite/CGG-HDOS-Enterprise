@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Settings,
   LogOut,
+  Monitor,
 } from 'lucide-react';
 import { useHDOSStore } from '../../core/store';
 import { getCurrentUser } from '../../core/auth-utils';
@@ -144,7 +145,13 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
               <img src={cggLogo} alt="Logo CGG" className="h-5 w-5 rounded bg-transparent object-cover" />
               <span className="font-bold text-white">HDOS Mobile</span>
             </div>
-            <div className="flex items-center gap-2"><span className="text-[10px] text-neutral-500">Mode Lapangan</span><button type="button" onClick={onLogout} aria-label="Keluar dari akun" title="Keluar dari akun" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 hover:bg-red-500/15 hover:text-red-300 active:bg-red-500/20"><LogOut className="h-4 w-4" /></button></div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-neutral-500">Mode Lapangan</span>
+              <button type="button" onClick={() => { window.localStorage.setItem('hdos_display_mode', 'desktop'); store.setMobileMode(false); }} aria-label="Kembali ke tampilan Desktop" title="Kembali ke tampilan Desktop" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 active:bg-emerald-500/30">
+                <Monitor className="h-4 w-4" /><span>Desktop</span>
+              </button>
+              <button type="button" onClick={onLogout} aria-label="Keluar dari akun" title="Keluar dari akun" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-300 hover:bg-red-500/15 hover:text-red-300 active:bg-red-500/20"><LogOut className="h-4 w-4" /></button>
+            </div>
           </div>
 
           {/* Dynamic Module Content inside Mobile */}
