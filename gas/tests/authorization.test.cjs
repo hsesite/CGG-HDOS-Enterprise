@@ -282,9 +282,34 @@ test('Employee can submit only inspections and hazards', () => {
   assert.equal(applyRecordScope('inspections',{},user,true).companyCode,'VIP');
   assert.throws(()=>applyRecordScope('picas',{},user,true),e=>e.status===403);
 });
-test('Admin CGG retains administrative bypass', () => {
-  const record={id:'admin-created'};
-  assert.equal(applyRecordScope('incidents',record,{roles:['Admin CGG']},true),record);
+test('Admin CGG creates records under the CGG tenant while retaining global administrative access', () => {
+  const record={id:'admin-created',contractorCode:'SLS',subcontractorCode:'BCJ'};
+  const scoped=applyRecordScope('incidents',record,{roles:['Admin CGG']},true);
+  assert.notEqual(scoped,record);
+  assert.equal(scoped.companyCode,'CGG');
+  assert.equal(scoped.parentCompanyCode,'');
+  assert.equal(scoped.contractorCode,undefined);
+  assert.equal(scoped.subcontractorCode,undefined);
+  assert.equal(record.contractorCode,'SLS');
+  const existing={id:'existing',companyCode:'VIP',parentCompanyCode:'SLS'};
+  const updated=applyRecordScope('picas',existing,{roles:['Admin CGG']},false);
+  assert.equal(updated.companyCode,'VIP');
+  assert.equal(updated.parentCompanyCode,'SLS');
+});
+
+test('Admin CGG photo uploads use the CGG Drive tenant folder even when profile companyCode is blank', () => {
+  assert.match(source, /const companyCode = isAdminCGG_\(user\) \? 'CGG' : String\(user\.companyCode \|\| ''\)\.trim\(\)\.toUpperCase\(\);/);
+});
+
+test('PICA assignee email remains optional while department and PIC name are mandatory', () => {
+  const start=source.indexOf('function validateOperationalPicaAssignee_(');
+  const end=source.indexOf('function enforcePicaClosureRules_(',start);
+  assert.ok(start>=0 && end>start);
+  const validator=source.slice(start,end);
+  assert.match(validator,/picDepartment/);
+  assert.match(validator,/picName/);
+  assert.match(validator,/if \(assignedEmail\)/);
+  assert.doesNotMatch(validator,/email akun PIC wajib/i);
 });
 test('Company Admin retains company-scoped write policy when Employee is a secondary role', () => {
   const user={roles:['Employee','Company Admin'],companyCode:'SLS',parentCompanyCode:'',roleVerified:true};
