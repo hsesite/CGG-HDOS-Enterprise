@@ -11,6 +11,10 @@ const incidentUiSource = fs.readFileSync(
   path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'IncidentModule.tsx'),
   'utf8'
 );
+const photoPickerSource = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'src', 'components', 'common', 'PhotoSourcePicker.tsx'),
+  'utf8'
+);
 const backendSource = fs.readFileSync(
   path.join(__dirname, '..', 'Code.gs'),
   'utf8'
@@ -244,7 +248,11 @@ test('UI hides HSE verification from investigators and disables closure until al
 
 test('corrective-action photo evidence is tenant-validated and uploaded through the offline sync queue', () => {
   assert.match(incidentUiSource, /saveOfflineOperationalPhoto\(selectedFile\)/);
-  assert.match(incidentUiSource, /type="file" accept="image\/jpeg,image\/png,image\/webp"/);
+  assert.match(photoPickerSource, /accept = 'image\/jpeg,image\/png,image\/webp'/);
+  assert.match(photoPickerSource, /capture="environment"/);
+  assert.match(photoPickerSource, /type="file" accept=\{accept\}/);
+  assert.match(photoPickerSource, /cameraInput/);
+  assert.match(photoPickerSource, /galleryInput/);
   assert.match(syncSource, /localEvidencePhotoId/);
   assert.match(syncSource, /uploadOfflineOperationalPhoto\(localPhoto\)/);
   assert.match(syncSource, /localEvidencePhotoId: _localEvidencePhotoId/);
