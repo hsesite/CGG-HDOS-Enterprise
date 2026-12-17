@@ -3571,3 +3571,17 @@ test('CREATE and UPDATE retries re-attempt their stable audit event after a comm
   assert.match(update, /logAudit_\(user, 'UPDATE', entity, id, auditDetails, updateAuditKey\)/);
   assert.doesNotMatch(update, /if \(!replayedUpdate\) \{[\s\S]*?logAudit_/);
 });
+
+
+test('published forms linked to deleted Repository documents are excluded while manual forms remain available', () => {
+  const helper = extractFunction('isPublishedFormSourceAvailable_', 'isRepositoryDriveFile_');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(helper, context);
+  const activeDocuments = ['doc-active'];
+  assert.equal(context.isPublishedFormSourceAvailable_({ sourceDocumentId: 'doc-active' }, activeDocuments), true);
+  assert.equal(context.isPublishedFormSourceAvailable_({ sourceDocumentId: 'doc-deleted' }, activeDocuments), false);
+  assert.equal(context.isPublishedFormSourceAvailable_({ title: 'Manual form' }, activeDocuments), true);
+  assert.equal(context.isPublishedFormSourceAvailable_({ sourceDocumentId: 'doc-deleted' }, []), false);
+  assert.match(source, /isPublishedFormSourceAvailable_\(form, repositoryDocumentIds\)/);
+});
