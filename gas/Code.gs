@@ -4861,6 +4861,54 @@ function syncHazardClosedFromPica_(pica, rollbackContext) {
   throw new Error('Hazard sumber ' + sourceRefCode + ' tidak ditemukan pada perusahaan ' + companyCode + '; PICA tidak dapat ditutup.');
 }
 
+/**
+ * One-time/manual reconciliation for legacy PICA records already marked CLOSED.
+ * Run from the Apps Script editor after deploying this version. It only closes
+ * a linked Hazard when its source PICA is already CLOSED and tenant matching
+ * (sourceRefCode + companyCode) succeeds. It never reopens or deletes records.
+ */
+function reconcileClosedPicaHazardLinks() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  const result = { scanned: 0, repaired: 0, alreadyClosed: 0, skipped: 0, errors: [] };
+  try {
+    const picaSheet = getSheet_('picas');
+    const lastRow = picaSheet.getLastRow();
+    for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
+      const pica = parseRow_(picaSheet, rowNumber);
+      if (String(pica.status || '').trim().toUpperCase() !== 'CLOSED' ||
+          String(pica.source || '').trim().toUpperCase() !== 'HAZARD') {
+        result.skipped++;
+        continue;
+      }
+      result.scanned++;
+      try {
+        const linkedHazard = findLinkedHazardForPica_(pica);
+        if (!linkedHazard) {
+          // Let the sync helper produce a precise missing-reference/company error.
+          syncHazardClosedFromPica_(pica, null);
+          result.errors.push('PICA ' + String(pica.code || pica.id || rowNumber) + ': Hazard sumber tidak ditemukan.');
+          continue;
+        }
+        if (String(linkedHazard.status || '').trim().toUpperCase() === 'CLOSED') {
+          result.alreadyClosed++;
+          continue;
+        }
+        syncHazardClosedFromPica_(pica, null);
+        result.repaired++;
+      } catch (error) {
+        result.errors.push('PICA ' + String(pica.code || pica.id || rowNumber) + ': ' +
+          String(error && error.message || error));
+      }
+    }
+    SpreadsheetApp.flush();
+    Logger.log('Rekonsiliasi PICA-Hazard selesai: ' + JSON.stringify(result));
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // ============================================================
 // PARSE SHEET ROW
 // ============================================================
