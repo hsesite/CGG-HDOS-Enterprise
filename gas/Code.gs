@@ -586,7 +586,7 @@ function doGet(
           service:
             'CGG HDOS Google Apps Script',
           version:
-            'C-1E-G'
+            'C-1E-H-ADMIN-QUEUE-RECOVERY'
         })
       );
     }
@@ -857,7 +857,7 @@ function handleRoute_(
       service:
         'CGG HDOS Google Apps Script',
       version:
-        'C-1E-G'
+        'C-1E-H-ADMIN-QUEUE-RECOVERY'
     });
   }
 
