@@ -54,14 +54,24 @@ export default function App() {
   const [bootAttempt, setBootAttempt] = useState(0);
   const [currentUser, setCurrentUser] = useState(getCurrentUser());
 
-  // HDOS is mobile-first for field operations: select the mobile workspace
-  // automatically on phone-sized viewports and desktop workspaces on larger screens.
+  // Respect an explicit user-selected display mode across reloads.
+  // Automatic viewport selection is used only until the user chooses a mode.
   useEffect(() => {
+    const preferenceKey = 'hdos_display_mode';
     const viewport = window.matchMedia('(max-width: 767px)');
-    const syncViewportMode = () => store.setMobileMode(viewport.matches);
+    const syncViewportMode = () => {
+      const preference = window.localStorage.getItem(preferenceKey);
+      if (preference === 'desktop') store.setMobileMode(false);
+      else if (preference === 'mobile') store.setMobileMode(true);
+      else store.setMobileMode(viewport.matches);
+    };
     syncViewportMode();
     viewport.addEventListener('change', syncViewportMode);
-    return () => viewport.removeEventListener('change', syncViewportMode);
+    window.addEventListener('storage', syncViewportMode);
+    return () => {
+      viewport.removeEventListener('change', syncViewportMode);
+      window.removeEventListener('storage', syncViewportMode);
+    };
   }, [store]);
 
   useEffect(() => {
