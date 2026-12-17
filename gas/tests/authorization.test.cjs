@@ -2556,6 +2556,12 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
     evidencePhotoFileId: nonHazardPica.evidencePhotoFileId
   }, pic), null, 'Non-Hazard PICA must not be forced to provide a Hazard-specific closure method.');
   assert.equal(enforce(pica, { status: 'CLOSED' }, foreman).status, 403);
+  const admin = { id: 'admin-1', email: 'admin@cgg.example', displayName: 'Admin CGG', roles: ['Admin CGG'], roleVerified: true, companyCode: 'CGG' };
+  const adminHazardPica = { ...hazardPica, status: 'PROGRESS' };
+  assert.equal(enforce(adminHazardPica, { status: 'CLOSED' }, admin).status, 400,
+    'Admin direct close must still require a corrective action, Hazard closure method, and Drive evidence.');
+  assert.equal(enforce(adminHazardPica, { status: 'CLOSED', correctiveAction: adminHazardPica.correctiveAction, closureMethod: 'Perbaikan selesai', evidencePhotoUrl: adminHazardPica.evidencePhotoUrl, evidencePhotoFileId: adminHazardPica.evidencePhotoFileId }, admin), null,
+    'Admin CGG may directly close an OPEN/PROGRESS Hazard PICA when all closure evidence is valid.');
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, { ...foreman, roleVerified: false }).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true, ktt: true } }, { status: 'CLOSED' }, foreman).status, 403);
