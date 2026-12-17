@@ -7,7 +7,8 @@ const requiredFiles = [
   'sw.js',
   'manifest.webmanifest',
   'manifest.json',
-  'icons/hdos-icon.svg',
+  'icons/cgg-icon.svg',
+  'logo-cgg.jpeg',
 ];
 
 for (const relativePath of requiredFiles) {
