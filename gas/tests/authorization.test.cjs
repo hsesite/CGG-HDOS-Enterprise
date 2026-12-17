@@ -2558,10 +2558,14 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce(pica, { status: 'CLOSED' }, foreman).status, 403);
   const admin = { id: 'admin-1', email: 'admin@cgg.example', displayName: 'Admin CGG', roles: ['Admin CGG'], roleVerified: true, companyCode: 'CGG' };
   const adminHazardPica = { ...hazardPica, status: 'PROGRESS' };
-  assert.equal(enforce(adminHazardPica, { status: 'CLOSED' }, admin).status, 400,
-    'Admin direct close must still require a corrective action, Hazard closure method, and Drive evidence.');
-  assert.equal(enforce(adminHazardPica, { status: 'CLOSED', correctiveAction: adminHazardPica.correctiveAction, closureMethod: 'Perbaikan selesai', evidencePhotoUrl: adminHazardPica.evidencePhotoUrl, evidencePhotoFileId: adminHazardPica.evidencePhotoFileId }, admin), null,
-    'Admin CGG may directly close an OPEN/PROGRESS Hazard PICA when all closure evidence is valid.');
+  const adminDirectClose = { status: 'CLOSED' };
+  assert.equal(enforce(adminHazardPica, adminDirectClose, admin), null,
+    'Admin CGG may directly close a pre-production Hazard PICA without PIC registration, approval stages, or uploaded evidence.');
+  assert.equal(adminDirectClose.adminOverride, true);
+  assert.equal(adminDirectClose.hseValidatedRole, 'Admin CGG');
+  assert.equal(adminDirectClose.completionDate, '2026-11-09');
+  assert.equal(enforce({ ...hazardPica, status: 'OPEN' }, { status: 'CLOSED' }, admin), null,
+    'Admin CGG may directly close a newly created OPEN Hazard PICA for pre-production testing.');
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, { ...foreman, roleVerified: false }).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman).status, 403);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true, ktt: true } }, { status: 'CLOSED' }, foreman).status, 403);
