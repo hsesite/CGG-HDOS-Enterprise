@@ -797,9 +797,11 @@ export class HDOSSyncEngine {
           String(payload.picName || '').trim().length > 0;
       }
       if (item.action === 'UPDATE' && item.entity === 'pica') {
+        const error = String(item.error || '');
+        if (error.startsWith('Tanggal penyelesaian ditetapkan otomatis oleh server.')) return true;
         const id = getRecordId(item);
         return Boolean(id && recoverablePicaIds.has(id) &&
-          String(item.error || '').startsWith('Perubahan ditahan karena sinkronisasi perubahan sebelumnya'));
+          error.startsWith('Perubahan ditahan karena sinkronisasi perubahan sebelumnya'));
       }
       return false;
     });
@@ -1452,6 +1454,13 @@ export class HDOSSyncEngine {
                 };
                 delete (updatePayload as Record<string, unknown>).localPhotoId;
               }
+            }
+            if (item.entity === 'pica' && updatePayload && typeof updatePayload === 'object' && !Array.isArray(updatePayload)) {
+              // completionDate is server-owned. Older/offline clients may have
+              // included a locally edited value; never send it as an UPDATE.
+              const picaUpdatePayload = { ...(updatePayload as Record<string, unknown>) };
+              delete picaUpdatePayload.completionDate;
+              updatePayload = picaUpdatePayload;
             }
             if (endpoint === 'contractor-p2h' || endpoint === 'contractor-report' || endpoint === 'contractor-sia') throw new Error('Antrean Contractor hanya mendukung operasi CREATE.');
             const serverRecord = await hseApi.update<Record<string, unknown>>(endpoint, recordId, updatePayload, syncToken);
