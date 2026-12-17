@@ -4323,9 +4323,13 @@ function readAll_(
   const headers = values[0].map(function(value) {
     return String(value || '').trim();
   });
+  const idIndex = headers.indexOf('id');
+  if (idIndex < 0) throw new Error('Kolom id tidak ditemukan pada sheet ' + sheet.getName() + '.');
 
+  // Locate records by the header name, not by column A. Some existing HDOS
+  // workbooks have a blank leading column, which otherwise hides every row.
   return values.slice(1).filter(function(row) {
-    return row[0] !== '' && row[0] !== null && row[0] !== undefined;
+    return row[idIndex] !== '' && row[idIndex] !== null && row[idIndex] !== undefined;
   }).map(function(row) {
     return parseRowValues_(sheet.getName(), headers, row);
   });
@@ -5104,15 +5108,13 @@ function findRecordRow_(
     return null;
   }
 
-  const ids =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        1
-      )
-      .getValues();
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn < 1) return null;
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0]
+    .map(function(value) { return String(value || '').trim(); });
+  const idIndex = headers.indexOf('id');
+  if (idIndex < 0) throw new Error('Kolom id tidak ditemukan pada sheet ' + sheet.getName() + '.');
+  const ids = sheet.getRange(2, idIndex + 1, lastRow - 1, 1).getValues();
 
   for (
     let i = 0;
