@@ -3453,7 +3453,7 @@ test('PICA final closure allows Admin CGG override and otherwise requires verifi
   };
   const context = {
     error_: (status, message) => ({ status, message }),
-    isAdminCGG_: (user) => Boolean(user && user.roles && user.roles.includes('Admin CGG')),
+    isAdminCGG_: (user) => Boolean(user && user.roles && user.roles.some(role => String(role || '').trim() === 'Admin CGG')),
     isCompanyAdmin_: () => false,
     DriveApp: { getFileById: () => evidenceFile },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'cgg-photo-folder' }) },
