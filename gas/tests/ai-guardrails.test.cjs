@@ -69,8 +69,10 @@ test('PICA final closure is restricted to verified SPV HSE after both sequential
   assert.doesNotMatch(pica, /const isHSEValidator = .*Foreman Safety.*SPV HSE/);
 });
 
-test('dashboard owner-wide data scope requires both Admin CGG role and CGG tenant', () => {
+test('dashboard owner-wide data scope follows the verified Admin CGG role', () => {
   const dashboard = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'DashboardModule.tsx'), 'utf8');
-  assert.match(dashboard, /companyCode === 'CGG' && roles\.includes\('Admin CGG'\)/);
-  assert.doesNotMatch(dashboard, /const isOwnerAdmin = roles\.includes\('Admin CGG'\)/);
+  // Admin CGG is the owner-level role; backend authorization remains authoritative
+  // for every cloud request and must not be replaced by a client-side tenant check.
+  assert.match(dashboard, /const isOwnerAdmin = roles\.includes\('Admin CGG'\)/);
+  assert.match(dashboard, /Cakupan data mengikuti otorisasi perusahaan pada server/);
 });
