@@ -501,6 +501,10 @@ export const hseApi = {
     return request<{ photoFileId: string; photoUrl: string; fileName: string; mimeType: string }>('POST', '/api/photos', input);
   },
 
+  async downloadOperationalPhoto(id: string): Promise<{ fileName: string; mimeType: string; base64: string }> {
+    return request<{ fileName: string; mimeType: string; base64: string }>('GET', `/api/photos/${encodeURIComponent(id)}`);
+  },
+
   async previewRepositoryFile(id: string): Promise<{ fileName: string; mimeType: string; base64: string }> {
     return request<{ fileName: string; mimeType: string; base64: string }>('GET', `/api/repository/${encodeURIComponent(id)}/preview`);
   },
