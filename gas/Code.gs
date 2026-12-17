@@ -1927,6 +1927,7 @@ function handleRoute_(
         if (!isAssignedPIC) return error_(403, 'Hanya PIC yang ditugaskan dapat memperbarui tindak lanjut PICA.');
       } else if (nextStatus === 'CLOSED') {
         if (!isAdminCGG_(user) && !isHSEValidator) return error_(403, 'Penutupan PICA hanya dapat dilakukan SPV HSE terverifikasi atau Admin CGG.');
+        if (isAdminCGG_(user) && oldStatus === 'CLOSED') return error_(409, 'PICA sudah berstatus CLOSED.');
       } else if (nextStatus === 'PROGRESS' && oldStatus === 'WAITING_HSE') {
         if (!isHSEValidator) return error_(403, 'Pengembalian PICA hanya dapat dilakukan Foreman Safety atau SPV HSE terverifikasi.');
       }
