@@ -1092,9 +1092,20 @@ export class HDOSCentralStore {
     // A successful cloud response is an authoritative publication snapshot.
     // An empty array means every previously published form was withdrawn;
     // retaining the old IndexedDB entries would leave stale inspection forms usable.
-    const published = forms.filter((form) =>
-      form && form.status === 'PUBLISHED' && Array.isArray(form.fields) && form.fields.length > 0
-    );
+    const publishedBySource = new Map<string, FormDefinition>();
+    forms.forEach((form) => {
+      if (!form || form.status !== 'PUBLISHED' || !Array.isArray(form.fields) || form.fields.length === 0) return;
+      // A Repository source may only contribute one active inspection form.
+      // Legacy/manual forms have no sourceDocumentId and remain distinct by ID.
+      const sourceId = String(form.sourceDocumentId || '').trim();
+      const key = sourceId ? `source:${sourceId}` : `form:${String(form.id || '').trim()}`;
+      if (key === 'form:') return;
+      const previous = publishedBySource.get(key);
+      const previousUpdated = Date.parse(String(previous?.updatedAt || previous?.createdAt || '')) || 0;
+      const currentUpdated = Date.parse(String(form.updatedAt || form.createdAt || '')) || 0;
+      if (!previous || currentUpdated >= previousUpdated) publishedBySource.set(key, form);
+    });
+    const published = [...publishedBySource.values()];
     const user = AuthState.getUser();
     if (!user) return;
     const isVisibleToActiveTenant = (form: FormDefinition): boolean =>
