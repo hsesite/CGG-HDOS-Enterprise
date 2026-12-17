@@ -3164,14 +3164,19 @@ test('sync replay reads each queued operation from the latest snapshot after ser
 });
 
 
-test('mobile field evidence inputs prefer the rear camera for inspections and hazards', () => {
+test('mobile evidence photo picker offers separate rear-camera and gallery choices', () => {
+  const picker = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'common', 'PhotoSourcePicker.tsx'), 'utf8');
   const inspection = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'InspectionModule.tsx'), 'utf8');
   const hazard = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'HazardModule.tsx'), 'utf8');
-  for (const source of [inspection, hazard]) {
-    assert.match(source, /type="file" accept="image\/jpeg,image\/png,image\/webp" required/);
-    assert.doesNotMatch(source, /capture="environment"/);
-    assert.match(source, /5 \* 1024 \* 1024/);
-  }
+  const incident = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'IncidentModule.tsx'), 'utf8');
+  const contractor = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'ContractorModule.tsx'), 'utf8');
+  assert.match(picker, /capture="environment"/);
+  assert.match(picker, /galleryInput\.current\?\.click\(\)/);
+  assert.match(picker, /cameraInput\.current\?\.click\(\)/);
+  assert.match(picker, /Pilih dari Galeri/);
+  assert.match(picker, /Ambil Foto/);
+  for (const source of [inspection, hazard, incident, contractor]) assert.match(source, /PhotoSourcePicker/);
+  for (const source of [inspection, hazard]) assert.match(source, /5 \* 1024 \* 1024/);
 });
 
 
