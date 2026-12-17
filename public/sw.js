@@ -93,6 +93,13 @@ self.addEventListener('fetch', event => {
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(new URL('index.html', scopeUrl).href, response.clone());
+          return response;
+        }
+        // A transient server failure should not prevent reopening the last
+        // successfully cached HDOS shell. Preserve normal 4xx responses.
+        if (response.status >= 500) {
+          const cache = await caches.open(CACHE_NAME);
+          return (await cache.match(new URL('index.html', scopeUrl).href)) || response;
         }
         return response;
       } catch {
