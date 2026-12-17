@@ -198,3 +198,13 @@ test('restore validates queue attachment references against the effective add-on
   const writeIndex = backupSource.indexOf('await hdosDB.insertSnapshotBundle(changes)');
   assert.ok(dependencyIndex >= 0 && writeIndex > dependencyIndex, 'effective attachment dependencies must be checked before any restore write');
 });
+
+
+test('backup download keeps the object URL alive briefly after the browser click', () => {
+  const syncModule = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'SyncModule.tsx'),
+    'utf8'
+  );
+  assert.match(syncModule, /link\.click\(\);[\s\S]*?window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
+  assert.doesNotMatch(syncModule, /link\.click\(\);\s*link\.remove\(\);\s*URL\.revokeObjectURL\(url\)/);
+});
