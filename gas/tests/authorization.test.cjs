@@ -3533,7 +3533,8 @@ test('audit events with an idempotency key are safely replayed without duplicate
       DigestAlgorithm: { SHA_256: 'SHA_256' },
       Charset: { UTF_8: 'UTF_8' },
       computeDigest: (_algorithm, value) => Array.from(String(value)).map(char => char.charCodeAt(0)),
-      base64EncodeWebSafe: bytes => bytes.map(value => value.toString(16).padStart(2, '0')).join('')
+      base64EncodeWebSafe: bytes => bytes.map(value => value.toString(16).padStart(2, '0')).join(''),
+      formatDate: () => '20261217-120000'
     },
     findRecordRow_: (_sheet, id) => rows.findIndex(row => row[0] === id) + 1 || 0,
     SpreadsheetApp: { flush: () => {} },
