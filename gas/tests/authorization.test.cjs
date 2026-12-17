@@ -179,7 +179,7 @@ test('local Hazard register mirrors the linked PICA final-closure state without 
   assert.doesNotMatch(block, /action: 'UPDATE', entity: 'hazard'/);
 });
 
-test('Hazard-origin PICA must be assigned to an active PIC in the same tenant', () => {
+test('Hazard-origin PICA accepts a named PIC without email and validates email when supplied', () => {
   const helper = extractFunction('validateOperationalPicaAssignee_', 'enforcePicaClosureRules_');
   const users = {
     'pic@cgg.co.id': { status: 'ACTIVE', companyCode: 'CGG' },
@@ -204,7 +204,7 @@ test('Hazard-origin PICA must be assigned to an active PIC in the same tenant', 
   }).status, 400);
   assert.equal(context.validateOperationalPicaAssignee_({
     picDepartment: 'Operations', picName: 'Tanpa email', companyCode: 'CGG'
-  }).status, 400);
+  }), null);
 });
 
 test('Hazard reporting requires and maps the assigned PICA owner before queueing', () => {
@@ -213,7 +213,6 @@ test('Hazard reporting requires and maps the assigned PICA owner before queueing
   const block = picaStoreSource.slice(start, end);
   assert.match(block, /!String\(hazard\.picaDepartment \|\| ''\)\.trim\(\)/);
   assert.match(block, /!String\(hazard\.picaPicName \|\| ''\)\.trim\(\)/);
-  assert.match(block, /!String\(hazard\.picaPicEmail \|\| ''\)\.trim\(\)/);
   assert.match(block, /assignedToEmail: String\(hazard\.picaPicEmail \|\| ''\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(block, /storeName: 'pica', item: picaCreated/);
 });
