@@ -4812,7 +4812,9 @@ function findLinkedHazardForPica_(pica) {
     const hazard = parseRow_(sheet, rowNumber);
     if (String(hazard.code || '').trim() !== sourceRefCode) continue;
     const hazardCompany = String(hazard.companyCode || '').trim().toUpperCase();
-    if (companyCode && hazardCompany !== companyCode) continue;
+    if (companyCode && hazardCompany && hazardCompany !== companyCode) continue;
+    // A legacy Hazard row may not have companyCode even though its linked PICA does.
+    // Keep it as a candidate by sourceRefCode, then require exactly one global match.
     matches.push(hazard);
   }
   // Legacy records without tenant metadata may be linked only when the
@@ -4834,7 +4836,9 @@ function syncHazardClosedFromPica_(pica, rollbackContext) {
     const hazard = parseRow_(sheet, rowNumber);
     if (String(hazard.code || '').trim() !== sourceRefCode) continue;
     const hazardCompany = String(hazard.companyCode || '').trim().toUpperCase();
-    if (companyCode && hazardCompany !== companyCode) continue;
+    if (companyCode && hazardCompany && hazardCompany !== companyCode) continue;
+    // A legacy Hazard row may not have companyCode even though its linked PICA does.
+    // Keep it as a candidate by sourceRefCode, then require exactly one global match.
     matches.push({ rowNumber, hazard });
   }
   if (matches.length === 0) {
