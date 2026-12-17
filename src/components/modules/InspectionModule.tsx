@@ -22,6 +22,7 @@ import { hdosAuth } from '../../core/auth';
 import { createInspectionAction } from '../../core/module-actions';
 import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
 import { getCurrentUser } from '../../core/auth-utils';
+import { PhotoSourcePicker } from '../common/PhotoSourcePicker';
 
 interface TemplateDef {
   id: 'APAR' | 'HEAVY_EQUIPMENT' | 'WORKSHOP' | 'PIT_SLOPE';
@@ -451,7 +452,7 @@ export const InspectionModule: React.FC = () => {
                 );
               })}
               <label className="block text-xs text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, maks. 5 MB)
-                <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setInspectionPhoto(event.target.files?.[0] || null)} className="mt-2 block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#42A5F5]/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#8CCBFF]" />
+                <div className="mt-2"><PhotoSourcePicker onFileSelected={setInspectionPhoto} /></div>
                 <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhoto ? `Terpilih: ${inspectionPhoto.name}` : 'Pilih foto dari galeri atau ambil foto langsung. Foto disimpan di perangkat bila offline.'}</span>
               </label>
               <label className="block text-xs text-neutral-400">Catatan umum pemeriksaan
@@ -704,10 +705,7 @@ export const InspectionModule: React.FC = () => {
   
               <div className="w-full sm:max-w-sm">
                 <label className="block text-[11px] text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, maks. 5 MB)
-                  <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => {
-                    const file = event.target.files?.[0] || null;
-                    setInspectionPhoto(file);
-                  }} className="mt-2 block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#42A5F5]/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#8CCBFF]" />
+                  <div className="mt-2"><PhotoSourcePicker onFileSelected={setInspectionPhoto} /></div>
                 </label>
                 <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhoto ? `Terpilih: ${inspectionPhoto.name}` : 'Foto wajib disimpan bersama hasil pemeriksaan.'}</span>
               </div>
