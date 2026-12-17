@@ -3443,17 +3443,37 @@ test('PICA final closure allows Admin CGG override and otherwise requires verifi
   const helperStart = source.indexOf('function enforcePicaClosureRules_(');
   const helperEnd = source.indexOf('function createSessionResponse_(', helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart);
+  const evidenceFile = {
+    getUrl: () => 'https://drive.google.com/file/d/evidence-admin/view',
+    getMimeType: () => 'image/jpeg',
+    getParents: () => {
+      let returned = false;
+      return { hasNext: () => !returned, next: () => { returned = true; return { getId: () => 'cgg-photo-folder' }; } };
+    }
+  };
   const context = {
     error_: (status, message) => ({ status, message }),
     isAdminCGG_: (user) => Boolean(user && user.roles && user.roles.includes('Admin CGG')),
     isCompanyAdmin_: () => false,
-    DriveApp: { getFileById: () => ({}) },
+    DriveApp: { getFileById: () => evidenceFile },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'cgg-photo-folder' }) },
     Utilities: { formatDate: () => '2026-11-11' },
-    Session: { getScriptTimeZone: () => 'Asia/Jakarta' }
+    Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
+    Date
   };
   vm.createContext(context);
   vm.runInContext(source.slice(helperStart, helperEnd), context);
-  const existing = { status: 'WAITING_HSE', approvalStages: { foreman: false, spvHse: false }, assignedToEmail: 'pic@example.com' };
+  const existing = {
+    status: 'WAITING_HSE',
+    approvalStages: { foreman: false, spvHse: false },
+    assignedToEmail: 'pic@example.com',
+    source: 'HAZARD',
+    correctiveAction: 'Perbaikan telah diselesaikan',
+    closureMethod: 'Perbaikan fisik selesai',
+    evidencePhotoUrl: 'https://drive.google.com/file/d/evidence-admin/view',
+    evidencePhotoFileId: 'evidence-admin',
+    companyCode: 'CGG'
+  };
   const adminPayload = { status: 'CLOSED' };
   const admin = context.enforcePicaClosureRules_(existing, adminPayload, { roles: ['Admin CGG'], roleVerified: false, email: 'admin@example.com', displayName: 'Admin HDOS' });
   assert.equal(admin, null);
