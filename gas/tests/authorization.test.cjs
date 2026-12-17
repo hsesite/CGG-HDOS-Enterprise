@@ -3094,9 +3094,20 @@ test('tenant store initialization cannot publish stale account snapshots after a
   assert.ok(init.includes('activeOwnerKey === initialOwnerKey'));
   assert.ok(init.includes('hseApi.authToken === initialToken'));
   assert.ok(init.includes("await hdosSync.init();\n    if (!isCurrentInitialization()) return;"));
-  assert.ok(init.includes("const storedInspections = await hdosDB.getAll<Inspection>('inspection');\n    if (!isCurrentInitialization()) return;"));
-  assert.ok(init.includes('const centralLocations = await hseApi.listLocations();\n        if (!isCurrentInitialization()) return;'));
-  assert.ok(init.includes('await this.refreshCloudData();\n      if (!isCurrentInitialization()) return;'));
+  // Independent IndexedDB stores load together; the tenant/session guard
+  // must run before any of the local snapshots are published.
+  assert.match(init, /const \[\s*storedInspections,[\s\S]*?storedFormDefinitions,\s*\] = await Promise\.all\(\[/);
+  assert.match(init, /hdosDB\.getAll<Inspection>\('inspection'\)/);
+  assert.match(init, /hdosDB\.getAll<Hazard>\('hazard'\)/);
+  assert.match(init, /hdosDB\.getAll<PICA>\('pica'\)/);
+  assert.match(init, /hdosDB\.getAll<Incident>\('incident'\)/);
+  assert.match(init, /if \(!isCurrentInitialization\(\)\) return;\s*this\.inspections = storedInspections/);
+  // Independent cloud reference masters are fetched concurrently.
+  assert.match(init, /Promise\.allSettled\(\[\s*hseApi\.listLocations\(\),\s*hseApi\.listCompanies\(\),\s*\]\)/);
+  assert.ok(init.includes('setContractorsFromCompanyMaster(companiesResult.value, isCurrentInitialization)'));
+  // Cloud snapshots run after local data is exposed and must not block startup.
+  assert.match(init, /void this\.refreshCloudData\(\)\.catch\(/);
+  assert.doesNotMatch(init, /await this\.refreshCloudData\(\)/);
   assert.ok(storeSource.includes('setContractorsFromCompanyMaster(centralCompanies, isCurrentInitialization)'));
 });
 
