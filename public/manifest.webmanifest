@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "CGG HDOS Enterprise",
   "short_name": "CGG HDOS",
   "description": "Health & Safety Digital Operations System untuk operasional HSE pertambangan.",
@@ -10,17 +11,8 @@
   "background_color": "#0b1220",
   "theme_color": "#0b1220",
   "icons": [
-    {
-      "src": "./logo-cgg.png.jpeg",
-      "sizes": "any",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "./logo-cgg.png.jpeg",
-      "sizes": "any",
-      "type": "image/jpeg",
-      "purpose": "maskable"
-    }
+    {"src": "./icons/cgg-icon.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "./icons/cgg-icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable"},
+    {"src": "./logo-cgg.jpeg", "sizes": "any", "type": "image/jpeg", "purpose": "any"}
   ]
 }
