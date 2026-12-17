@@ -4844,6 +4844,9 @@ function syncHazardClosedFromPica_(pica, rollbackContext) {
     matches.push({ rowNumber, hazard });
   }
   if (matches.length === 0) {
+    // Non-Hazard PICA records may also carry a sourceRefCode. Ignore them
+    // unless the exact reference resolves to an existing Hazard record.
+    if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
     throw new Error('Hazard sumber ' + sourceRefCode + ' tidak ditemukan' +
       (companyCode ? ' pada perusahaan ' + companyCode : '') + '. PICA tidak dapat ditutup.');
   }
