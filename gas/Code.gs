@@ -3183,14 +3183,16 @@ function isPicaApprovalSequenceValid_(stages, stageKey) {
 
 function validateOperationalPicaAssignee_(payload) {
   const assignedEmail = String(payload && payload.assignedToEmail || '').trim().toLowerCase();
-  if (!String(payload && payload.picDepartment || '').trim() ||
-      !String(payload && payload.picName || '').trim() || !assignedEmail) {
-    return error_(400, 'PICA hasil Hazard/Inspeksi wajib memiliki departemen, nama PIC, dan email akun PIC.');
+  if (!String(payload && payload.picDepartment || '').trim() || !String(payload && payload.picName || '').trim()) {
+    return error_(400, 'PICA hasil Hazard/Inspeksi wajib memiliki departemen dan nama PIC.');
   }
-  const assignedUser = findUserByEmail_(assignedEmail);
-  if (!assignedUser || assignedUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tidak ditemukan atau tidak aktif.');
-  if (String(assignedUser.companyCode || '').trim().toUpperCase() !== String(payload.companyCode || '').trim().toUpperCase()) {
-    return error_(403, 'PIC harus berasal dari perusahaan yang sama dengan pemilik PICA.');
+  // Email akun PIC bersifat opsional. Jika tersedia, tetap validasi akun dan tenant-nya.
+  if (assignedEmail) {
+    const assignedUser = findUserByEmail_(assignedEmail);
+    if (!assignedUser || assignedUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tidak ditemukan atau tidak aktif.');
+    if (String(assignedUser.companyCode || '').trim().toUpperCase() !== String(payload.companyCode || '').trim().toUpperCase()) {
+      return error_(403, 'PIC harus berasal dari perusahaan yang sama dengan pemilik PICA.');
+    }
   }
   return null;
 }
