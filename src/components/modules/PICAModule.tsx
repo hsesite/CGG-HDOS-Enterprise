@@ -11,6 +11,7 @@ export const PICAModule: React.FC = () => {
   const currentUser = hdosAuth.getCurrentUser();
   const sessionUser = getCurrentUser();
   const [selectedPica, setSelectedPica] = useState<PICA | null>(null);
+  const [summaryModal, setSummaryModal] = useState<'OPEN' | 'PROGRESS' | 'WAITING_HSE' | 'CLOSED' | null>(null);
   const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'ALL' | 'CLOSED'>('ACTIVE');
   const [correctiveAction, setCorrectiveAction] = useState('');
   const [closureMethod, setClosureMethod] = useState('');
@@ -161,7 +162,14 @@ export const PICAModule: React.FC = () => {
       </select>
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      {[['Open / Overdue',openCount,'text-amber-300'],['Dalam Progress',progressCount,'text-blue-300'],['Menunggu Validasi HSE',waitingCount,'text-purple-300'],['Closed',closedCount,'text-emerald-300']].map(([label,value,color]) => <div key={String(label)} className="apple-glass-card p-4 rounded-xl"><p className="text-[11px] text-neutral-400">{label}</p><p className={`text-2xl font-bold mt-1 ${color}`}>{value}</p></div>)}
+      {([
+        { key: 'OPEN' as const, label: 'Open / Overdue', value: openCount, color: 'text-amber-300' },
+        { key: 'PROGRESS' as const, label: 'Dalam Progress', value: progressCount, color: 'text-blue-300' },
+        { key: 'WAITING_HSE' as const, label: 'Menunggu Validasi HSE', value: waitingCount, color: 'text-purple-300' },
+        { key: 'CLOSED' as const, label: 'Closed', value: closedCount, color: 'text-emerald-300' },
+      ]).map(card => <button type="button" key={card.key} onClick={() => setSummaryModal(card.key)} className="apple-glass-card p-4 rounded-xl text-left w-full cursor-pointer hover:border-amber-300/40 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-amber-300/50 transition">
+        <p className="text-[11px] text-neutral-400">{card.label}</p><p className={`text-2xl font-bold mt-1 ${card.color}`}>{card.value}</p><p className="mt-2 text-[10px] text-neutral-500">Klik untuk melihat daftar →</p>
+      </button>)}
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <div className="lg:col-span-2 apple-glass-card p-4 rounded-2xl space-y-2">
@@ -219,5 +227,23 @@ export const PICAModule: React.FC = () => {
         </> : <div className="text-center text-xs text-neutral-500 py-12"><UserCheck className="w-8 h-8 mx-auto mb-2" />Pilih PICA untuk melihat penugasan dan tindak lanjut.</div>}
       </div>
     </div>
+
+    {summaryModal && (() => {
+      const title = summaryModal === 'OPEN' ? 'Open / Overdue' : summaryModal === 'PROGRESS' ? 'Dalam Progress' : summaryModal === 'WAITING_HSE' ? 'Menunggu Validasi HSE' : 'Closed';
+      const rows = picas.filter(({status}) => summaryModal === 'OPEN' ? status === 'OPEN' || status === 'OVERDUE' : status === summaryModal);
+      return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) setSummaryModal(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="pica-summary-title" className="w-full max-w-3xl max-h-[88dvh] overflow-hidden rounded-2xl border border-white/15 bg-[#151b26] shadow-2xl flex flex-col">
+          <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-white/10"><div><p className="text-[10px] uppercase tracking-widest text-neutral-400">Ringkasan Status PICA</p><h3 id="pica-summary-title" className="text-sm sm:text-base font-bold text-white">{title} · {rows.length} tiket</h3></div><button type="button" onClick={() => setSummaryModal(null)} className="shrink-0 rounded-lg border border-white/15 px-3 py-2 text-xs text-white">Tutup ✕</button></header>
+          <div className="overflow-y-auto p-3 sm:p-5 space-y-2">
+            {rows.length ? rows.map(({pica,aging,status}) => <button key={pica.id} type="button" onClick={() => { setSelectedPica(pica); setSummaryModal(null); }} className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/10 p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-amber-300">{pica.code}</span><span className="text-[10px] rounded-full bg-white/10 px-2 py-1 text-neutral-200">{status}</span></div>
+              <p className="text-xs sm:text-sm text-white mt-2">{pica.findingDescription}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-3 mt-2 text-[10px] text-neutral-400"><span>Departemen: {pica.picDepartment || '-'}</span><span>PIC: {pica.picName || '-'}</span><span>Target: {pica.targetDate || '-'} · Aging {aging} hari</span></div>
+              <p className="text-[10px] text-amber-200 mt-2">Pilih untuk membuka detail dan tindak lanjut →</p>
+            </button>) : <div className="py-10 text-center text-xs text-neutral-400">Tidak ada tiket pada status ini.</div>}
+          </div>
+        </section>
+      </div>;
+    })()}
   </div>;
 };
