@@ -5,12 +5,14 @@ import { PICA } from '../../core/types';
 import { getCurrentUser } from '../../core/auth-utils';
 import { hdosAuth } from '../../core/auth';
 import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
+import { hseApi } from '../../core/api';
 
 export const PICAModule: React.FC = () => {
   const store = useHDOSStore();
   const currentUser = hdosAuth.getCurrentUser();
   const sessionUser = getCurrentUser();
   const [selectedPica, setSelectedPica] = useState<PICA | null>(null);
+  const [selectedHazardPhoto, setSelectedHazardPhoto] = useState<string>('');
   const [summaryModal, setSummaryModal] = useState<'OPEN' | 'PROGRESS' | 'WAITING_HSE' | 'CLOSED' | null>(null);
   const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'ALL' | 'CLOSED'>('ACTIVE');
   const [correctiveAction, setCorrectiveAction] = useState('');
@@ -30,6 +32,24 @@ export const PICAModule: React.FC = () => {
   const canClosePica = isAdminCGG || isHSEValidator;
   const approvalStagesFor = (pica: PICA) => pica.approvalStages || { foreman: false, spvHse: false };
   const selectedHazard = selectedPica?.source === 'HAZARD' ? store.hazards.find((hazard) => hazard.code === selectedPica.sourceRefCode) : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+    setSelectedHazardPhoto('');
+    const loadHazardPhoto = async () => {
+      if (!selectedHazard) return;
+      if (selectedHazard.photoFileId) {
+        try {
+          const result = await hseApi.downloadOperationalPhoto(selectedHazard.photoFileId);
+          if (!cancelled) setSelectedHazardPhoto(`data:${result.mimeType};base64,${result.base64}`);
+          return;
+        } catch (error) { console.warn('[PICAModule] Foto Hazard cloud tidak dapat dimuat.', error); }
+      }
+      if (selectedHazard.photoUrl && !selectedHazard.photoUrl.startsWith('offline:') && !cancelled) setSelectedHazardPhoto(selectedHazard.photoUrl);
+    };
+    void loadHazardPhoto();
+    return () => { cancelled = true; };
+  }, [selectedHazard?.id, selectedHazard?.photoFileId, selectedHazard?.photoUrl]);
 
   useEffect(() => {
     if (!selectedPica) return;
@@ -187,9 +207,9 @@ export const PICAModule: React.FC = () => {
           <div><p className="text-[10px] text-neutral-400">Temuan</p><p className="text-xs text-white mt-1">{selectedPica.findingDescription}</p></div>
           {selectedPica.source === 'HAZARD' && <div className="space-y-2">
             <p className="text-[10px] text-neutral-400">Foto temuan awal Hazard</p>
-            {selectedHazard?.photoUrl
-              ? <a href={selectedHazard.photoUrl} target="_blank" rel="noreferrer" className="block"><img src={selectedHazard.photoUrl} alt="Foto temuan awal Hazard" loading="lazy" className="w-full max-h-56 object-contain rounded-lg border border-white/10 bg-black/30" /></a>
-              : <p className="text-[10px] text-amber-300 bg-amber-400/10 rounded-lg p-2">Foto temuan awal belum selesai diunggah. Periksa antrean sinkronisasi Hazard.</p>}
+            {selectedHazardPhoto
+              ? <button type="button" onClick={() => window.open(selectedHazardPhoto, '_blank', 'noopener,noreferrer')} className="block w-full"><img src={selectedHazardPhoto} alt="Foto temuan awal Hazard" loading="lazy" className="w-full max-h-56 object-contain rounded-lg border border-white/10 bg-black/30" /><span className="block text-[10px] text-amber-200 mt-1">Klik foto untuk melihat ukuran penuh</span></button>
+              : <p className="text-[10px] text-amber-300 bg-amber-400/10 rounded-lg p-2">Foto temuan awal belum dapat dimuat. Pastikan foto sudah tersinkron dan akses foto tersedia.</p>}
           </div>}
           <div><p className="text-[10px] text-neutral-400">Tindakan perbaikan</p><textarea value={correctiveAction} onChange={(e) => setCorrectiveAction(e.target.value)} disabled={!isPIC(selectedPica) || selectedPica.status === 'CLOSED' || selectedPica.status === 'WAITING_HSE'} rows={4} className="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white disabled:opacity-60" /></div>
           {selectedPica.source === 'HAZARD' && <div><p className="text-[10px] text-neutral-400">Metode penutupan temuan Hazard *</p><textarea value={closureMethod} onChange={(e) => setClosureMethod(e.target.value)} disabled={!isPIC(selectedPica) || selectedPica.status === 'CLOSED' || selectedPica.status === 'WAITING_HSE'} rows={3} placeholder="Jelaskan cara temuan diperbaiki dan dikendalikan agar tidak terulang" className="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white disabled:opacity-60" /><p className="mt-1 text-[10px] text-neutral-500">Wajib diisi PIC sebelum pengajuan validasi HSE.</p></div>}
