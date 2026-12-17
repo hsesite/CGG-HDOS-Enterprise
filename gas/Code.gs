@@ -4710,6 +4710,18 @@ function updateRecord_(
     // it as already applied instead of converting a successful write into 409.
     if (replayedUpdate) {
       item = old;
+
+      // Recovery path: the PICA row may have been committed by an earlier
+      // request even if the linked Hazard closure was not. Never treat an
+      // already-applied PICA payload as proof that both registers are closed.
+      // Reconcile the linked Hazard on every idempotent replay; the helper is
+      // safe to call repeatedly and only updates a Hazard that is not CLOSED.
+      if (entity === 'picas' &&
+          String(item.status || '').trim().toUpperCase() === 'CLOSED' &&
+          String(item.source || '').trim().toUpperCase() === 'HAZARD') {
+        linkedHazardUpdate = syncHazardClosedFromPica_(item, null);
+        SpreadsheetApp.flush();
+      }
     } else {
       // Reject PICA writes validated against a stale approval state.
       if (entity === 'picas' && !isExpectedPicaStateCurrent_(old, expectedPicaState)) {
