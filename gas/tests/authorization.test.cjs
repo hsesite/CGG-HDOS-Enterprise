@@ -3585,3 +3585,41 @@ test('published forms linked to deleted Repository documents are excluded while 
   assert.equal(context.isPublishedFormSourceAvailable_({ sourceDocumentId: 'doc-deleted' }, []), false);
   assert.match(source, /isPublishedFormSourceAvailable_\(form, repositoryDocumentIds\)/);
 });
+
+test('operational sheet reads and record lookup honor the id header when column A is blank', () => {
+  const readStart = source.indexOf('function readAll_(');
+  const readEnd = source.indexOf('function readOne_(', readStart);
+  const findStart = source.indexOf('function findRecordRow_(');
+  const findEnd = source.indexOf('function getEntityCodePrefix_(', findStart);
+  assert.ok(readStart >= 0 && readEnd > readStart && findStart >= 0 && findEnd > findStart);
+  const values = [
+    ['', 'id', 'code'],
+    ['', 'haz-1', 'HAZ-001'],
+    ['', '', ''],
+    ['', 'haz-2', 'HAZ-002']
+  ];
+  const sheet = {
+    getLastRow: () => values.length,
+    getLastColumn: () => values[0].length,
+    getName: () => 'hazards',
+    getRange: (row, column, numRows, numColumns) => ({
+      getValues: () => values.slice(row - 1, row - 1 + numRows)
+        .map(line => line.slice(column - 1, column - 1 + numColumns))
+    })
+  };
+  const context = {
+    getSheet_: () => sheet,
+    parseRowValues_: (_name, headers, row) => Object.fromEntries(headers.map((header, index) => [header, row[index]])),
+    String,
+    Error
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(readStart, readEnd) + '\\n' + source.slice(findStart, findEnd), context);
+  const records = context.readAll_('hazards');
+  assert.deepEqual(JSON.parse(JSON.stringify(records)), [
+    { '': '', id: 'haz-1', code: 'HAZ-001' },
+    { '': '', id: 'haz-2', code: 'HAZ-002' }
+  ]);
+  assert.equal(context.findRecordRow_(sheet, 'haz-2'), 4);
+  assert.equal(context.findRecordRow_(sheet, 'missing'), null);
+});
