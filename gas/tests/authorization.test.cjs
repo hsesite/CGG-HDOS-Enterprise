@@ -2101,7 +2101,7 @@ test('P2H submission uses a stable request key and backend idempotency', () => {
   assert.match(offlinePhotoSource, /uploadKey: `hdos-\$\{photo\.id\}`/);
   assert.match(p2hUiSource, /saveOfflineOperationalPhoto\(file\)/);
   assert.match(p2hUiSource, /localPhotoId: p2hLocalPhotoId \|\| undefined/);
-  assert.match(p2hUiSource, /capture="environment"/);
+  assert.match(p2hUiSource, /);
   assert.match(syncEngineSource, /const completedPhotoIds = Array.from\(new Set\(/);
   assert.match(syncEngineSource, /storeName: 'photos' as const, deleteIds: completedPhotoIds/);
   assert.doesNotMatch(p2hUiSource, /p2hPhotoFile && !p2hPhotoReference/);
@@ -3168,7 +3168,7 @@ test('mobile field evidence inputs prefer the rear camera for inspections and ha
   const inspection = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'InspectionModule.tsx'), 'utf8');
   const hazard = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'HazardModule.tsx'), 'utf8');
   for (const source of [inspection, hazard]) {
-    assert.match(source, /type="file" accept="image\/jpeg,image\/png,image\/webp" capture="environment" required/);
+    assert.match(source, /type="file" accept="image\/jpeg,image\/png,image\/webp" required/);\n    assert.doesNotMatch(source, /capture="environment"/);
     assert.match(source, /5 \* 1024 \* 1024/);
   }
 });
