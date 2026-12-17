@@ -2657,8 +2657,20 @@ test('sync recovery does not reset another tab active lease and timestamps each 
 });
 
 
+
+test('Admin CGG can reactivate only known Hazard/PICA validation conflicts without changing payloads', () => {
+  assert.match(syncEngineSource, /async retryKnownAdminConflicts\(\): Promise<number>/);
+  assert.match(syncEngineSource, /!user\?\.roles\?\.includes\('Admin CGG'\)/);
+  assert.match(syncEngineSource, /Akun belum memiliki perusahaan untuk penyimpanan foto/);
+  assert.match(syncEngineSource, /PICA hasil Hazard\/Inspeksi wajib memiliki departemen/);
+  assert.match(syncEngineSource, /Perubahan ditahan karena sinkronisasi perubahan sebelumnya/);
+  assert.match(syncEngineSource, /payload asli tidak diubah/);
+  assert.match(syncEngineSource, /sourceRefCode/);
+});
+
 test('server version propagation commits local record and follow-up queue updates atomically', () => {
-  const createStart = syncEngineSource.indexOf("item.action === 'CREATE'");
+  const syncLoopStart = syncEngineSource.indexOf('private async triggerSyncUnlocked');
+  const createStart = syncEngineSource.indexOf("item.action === 'CREATE'", syncLoopStart);
   const updateStart = syncEngineSource.indexOf("item.action === 'UPDATE'", createStart);
   const deleteStart = syncEngineSource.indexOf("item.action === 'DELETE'", updateStart);
   assert.ok(createStart >= 0 && updateStart > createStart && deleteStart > updateStart);
