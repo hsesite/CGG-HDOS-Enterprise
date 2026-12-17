@@ -1535,7 +1535,7 @@ test('offline sync replays queue by creation time and blocks later writes to a f
 });
 
 
-test('a retried update whose first response was lost is accepted without a second write or audit', () => {
+test('a retried update whose first response was lost is accepted without a second write and reuses its stable audit event', () => {
   const current = {
     id: 'haz-1',
     title: 'Guardrail repaired',
@@ -1573,7 +1573,9 @@ test('a retried update whose first response was lost is accepted without a secon
   const result = context.updateRecord_('hazards','haz-1',payload,{id:'user-1',roles:['Employee']},{},null,'2026-11-01T10:00:00.000Z');
   assert.equal(result.updatedAt, current.updatedAt);
   assert.equal(writes, 0);
-  assert.equal(audits, 0);
+  assert.equal(audits, 1);
+  // The replay must attempt the same version-scoped audit so a missing first
+  // audit append can be recovered; logAudit_ deduplicates an existing event.
   // Nested objects are merged by the backend; a replay with only the
   // submitted subset must still be recognized as already committed.
   assert.equal(context.isUpdatePayloadAlreadyApplied_(current, { riskMatrix: { severity: 2 } }), true);
