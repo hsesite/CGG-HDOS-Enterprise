@@ -17,6 +17,34 @@ const SYNC_LEASE_TIMEOUT_MS = 10 * 60 * 1000;
 // automatically after reconnect. Preserve them for review, but never resend them.
 const LEGACY_HAZARD_PICA_QUEUE_CUTOFF = Date.parse('2026-12-17T00:00:00.000Z');
 
+async function recoverLegacyClosedPicaUpdates(items: SyncQueueItem[]): Promise<number> {
+  let recovered = 0;
+  for (const item of items) {
+    if (item.entity !== 'pica' || item.action !== 'UPDATE' || item.status !== 'CONFLICT') continue;
+    if (!String(item.error || '').includes('Antrean Hazard/PICA lama ditahan pada pembaruan 17 Desember 2026')) continue;
+    if (!item.payload || typeof item.payload !== 'object' || Array.isArray(item.payload)) continue;
+    const payload = item.payload as Record<string, unknown>;
+    const payloadId = String(payload.id || '').trim();
+    const sourceRefCode = String(payload.sourceRefCode || '').trim();
+    const companyCode = String(payload.companyCode || '').trim().toUpperCase();
+    if (String(payload.status || '').trim().toUpperCase() !== 'CLOSED' ||
+        !payloadId || payloadId !== getRecordId(item) ||
+        !sourceRefCode || !companyCode ||
+        String(payload.source || '').trim().toUpperCase() !== 'HAZARD') continue;
+    const recoveredItem: SyncQueueItem = {
+      ...item,
+      status: 'PENDING',
+      retryCount: 0,
+      syncStartedAt: undefined,
+      error: 'Pemulihan terbatas: penutupan PICA Hazard lama dikirim ulang secara idempoten. Jika versi server berubah, item akan menjadi konflik untuk pemeriksaan.',
+    };
+    await hdosDB.put('queue', recoveredItem);
+    Object.assign(item, recoveredItem);
+    recovered++;
+  }
+  return recovered;
+}
+
 async function quarantineLegacyHazardPicaQueueItems(items: SyncQueueItem[]): Promise<number> {
   let quarantined = 0;
   for (const item of items) {
@@ -292,6 +320,8 @@ export class HDOSSyncEngine {
     if (abandonStaleInitialization()) return;
     const legacyReportQueueCount = await quarantineLegacyHazardPicaQueueItems(storedQueue);
     if (abandonStaleInitialization()) return;
+    const recoveredClosedPicaCount = await recoverLegacyClosedPicaUpdates(storedQueue);
+    if (abandonStaleInitialization()) return;
     this.queue = owner ? storedQueue.filter(item => item.ownerUserId === owner.userId && item.ownerCompanyCode === owner.companyCode).sort(compareQueueItemsByTime) : [];
 
     // Recover interrupted writes only when no other tab currently owns the
@@ -355,6 +385,9 @@ export class HDOSSyncEngine {
     }
     if (legacyReportQueueCount > 0) {
       this.syncLogs.unshift({ time: formatTime(), message: `${legacyReportQueueCount} antrean Hazard/PICA lama ditahan agar tidak terkirim ulang otomatis. Data tetap tersimpan untuk pemeriksaan.`, type: 'warning' });
+    }
+    if (recoveredClosedPicaCount > 0) {
+      this.syncLogs.unshift({ time: formatTime(), message: `${recoveredClosedPicaCount} antrean penutupan PICA lama dipulihkan untuk sinkronisasi aman.`, type: 'warning' });
     }
     if (quarantinedCount > 0) {
       this.syncLogs.unshift({ time: formatTime(), message: `${quarantinedCount} item lama ditahan karena tidak memiliki identitas akun pemilik.`, type: 'warning' });
