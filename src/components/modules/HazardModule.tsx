@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Plus,
@@ -17,7 +17,8 @@ import { MiningArea, Hazard } from '../../core/types';
 import { hdosAuth } from '../../core/auth';
 import { createHazardAction } from '../../core/module-actions';
 import { getCurrentUser } from '../../core/auth-utils';
-import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
+import { saveOfflineOperationalPhoto, OfflineOperationalPhoto } from '../../core/offline-photos';
+import { hdosDB } from '../../core/db';
 
 export const HazardModule: React.FC = () => {
   const store = useHDOSStore();
@@ -38,7 +39,23 @@ export const HazardModule: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
+  const [detailHazard, setDetailHazard] = useState<Hazard | null>(null);
+  const [detailPhoto, setDetailPhoto] = useState<string>('');
+  const [photoZoomOpen, setPhotoZoomOpen] = useState(false);
   const submittingRef = useRef(false);
+
+  useEffect(() => {
+    let objectUrl = '';
+    let cancelled = false;
+    setDetailPhoto('');
+    if (detailHazard?.photoUrl) setDetailPhoto(detailHazard.photoUrl);
+    else if (detailHazard?.localPhotoId) {
+      hdosDB.getById<OfflineOperationalPhoto>('photos', detailHazard.localPhotoId)
+        .then(photo => { if (!cancelled && photo?.blob) { objectUrl = URL.createObjectURL(photo.blob); setDetailPhoto(objectUrl); } })
+        .catch(error => console.warn('[HazardModule] Foto lokal tidak dapat dibuka:', error));
+    }
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [detailHazard]);
 
   // 5x5 Risk Score Calculation
   const riskScore = severity * likelihood;
@@ -389,7 +406,7 @@ export const HazardModule: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {filteredHazards.map((haz) => (
-                  <tr key={haz.id} className="hover:bg-white/5 transition-colors">
+                  <tr key={haz.id} onClick={() => setDetailHazard(haz)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setDetailHazard(haz); }} tabIndex={0} role="button" aria-label={"Lihat detail hazard " + haz.code} className="hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus:bg-white/10">
                     <td className="py-3 font-mono text-[#FF5252] font-semibold">{haz.code}</td>
                     <td className="py-3 text-white font-medium max-w-sm">
                       <div className="truncate">{haz.title}</div>
@@ -431,6 +448,54 @@ export const HazardModule: React.FC = () => {
           </div>
         </div>
       )}
+
+      {detailHazard && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailHazard(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="hazard-detail-title" className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#151b26] shadow-2xl">
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#151b26]/95 px-5 py-4 backdrop-blur">
+              <div><p className="text-[10px] uppercase tracking-widest text-neutral-400">Detail Laporan Hazard</p><h3 id="hazard-detail-title" className="text-sm sm:text-base font-bold text-white">{detailHazard.code}</h3></div>
+              <button type="button" onClick={() => setDetailHazard(null)} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-neutral-200 hover:bg-white/10">Tutup ✕</button>
+            </header>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5">
+              <div className="space-y-3">
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
+                  <div><p className="text-[10px] text-neutral-400">Deskripsi Temuan</p><p className="mt-1 text-sm font-semibold text-white">{detailHazard.title}</p></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><p className="text-[10px] text-neutral-400">Kategori</p><p className="text-xs text-neutral-200">{detailHazard.category}</p></div>
+                    <div><p className="text-[10px] text-neutral-400">Area</p><p className="text-xs text-neutral-200">{detailHazard.location || '-'}</p></div>
+                    <div className="col-span-2"><p className="text-[10px] text-neutral-400">Lokasi Spesifik</p><p className="text-xs text-neutral-200">{detailHazard.specificLocation || '-'}</p></div>
+                    <div><p className="text-[10px] text-neutral-400">Pelapor</p><p className="text-xs text-neutral-200">{detailHazard.reporter || '-'}</p></div>
+                    <div><p className="text-[10px] text-neutral-400">Tanggal Laporan</p><p className="text-xs text-neutral-200">{detailHazard.createdAt ? new Date(detailHazard.createdAt).toLocaleString('id-ID') : '-'}</p></div>
+                    <div><p className="text-[10px] text-neutral-400">Status</p><p className="text-xs font-semibold text-red-300">{detailHazard.status === 'PICA_ISSUED' ? 'PICA Diterbitkan' : detailHazard.status}</p></div>
+                    <div><p className="text-[10px] text-neutral-400">Risiko 5×5</p><p className="text-xs font-semibold text-amber-300">{detailHazard.riskMatrix.level} ({detailHazard.riskMatrix.score})</p></div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
+                  <h4 className="text-xs font-semibold text-white">Penilaian Risiko</h4>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-black/25 p-2"><p className="text-[10px] text-neutral-400">Severity</p><p className="text-lg font-bold text-white">{detailHazard.riskMatrix.severity}/5</p></div>
+                    <div className="rounded-lg bg-black/25 p-2"><p className="text-[10px] text-neutral-400">Likelihood</p><p className="text-lg font-bold text-white">{detailHazard.riskMatrix.likelihood}/5</p></div>
+                    <div className="rounded-lg bg-black/25 p-2"><p className="text-[10px] text-neutral-400">Skor</p><p className="text-lg font-bold text-white">{detailHazard.riskMatrix.score}</p></div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
+                  <h4 className="text-xs font-semibold text-white">Tindak Lanjut / PICA</h4>
+                  <p className="text-xs text-neutral-300">Departemen: {detailHazard.picaDepartment || '-'}</p>
+                  <p className="text-xs text-neutral-300">PIC: {detailHazard.picaPicName || '-'}</p>
+                  <p className="text-xs text-neutral-300">Tindakan langsung: {detailHazard.actionTaken || '-'}</p>
+                  {detailHazard.picaId && <p className="text-xs text-neutral-300">Referensi PICA: {store.picas.find(p => p.id === detailHazard.picaId)?.code || detailHazard.picaId}</p>}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-white">Foto Bukti Temuan</h4>
+                {detailPhoto ? <button type="button" onClick={() => setPhotoZoomOpen(true)} className="relative block w-full overflow-hidden rounded-xl border border-white/15 bg-black/30 text-left"><img src={detailPhoto} alt={'Foto bukti ' + detailHazard.code} className="max-h-[420px] min-h-48 w-full object-contain" /><span className="absolute bottom-2 right-2 rounded-lg bg-black/75 px-3 py-1.5 text-[10px] text-white">Klik foto untuk perbesar ⤢</span></button> : <div className="flex min-h-48 items-center justify-center rounded-xl border border-dashed border-white/15 bg-black/20 p-5 text-center text-xs text-neutral-400">{detailHazard.photoUrl || detailHazard.localPhotoId ? 'Foto belum tersedia di perangkat ini atau masih menunggu sinkronisasi.' : 'Tidak ada foto bukti yang terhubung pada laporan ini.'}</div>}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+      {photoZoomOpen && detailPhoto && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-3" onClick={() => setPhotoZoomOpen(false)}><button type="button" className="absolute right-5 top-5 rounded-lg border border-white/20 bg-black/50 px-3 py-2 text-sm text-white" onClick={() => setPhotoZoomOpen(false)}>Tutup ✕</button><img src={detailPhoto} alt="Foto bukti hazard ukuran penuh" className="max-h-[92vh] max-w-[96vw] object-contain" /></div>}
+
     </div>
   );
 };
