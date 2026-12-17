@@ -1234,6 +1234,29 @@ function handleRoute_(
     }
   }
 
+
+  // OPERATIONAL PHOTO PREVIEW — authenticated, tenant-scoped
+  const operationalPhotoMatch = path.match(/^\/api\/photos\/([^/]+)$/);
+  if (operationalPhotoMatch && method === 'GET') {
+    const photoId = decodeURIComponent(operationalPhotoMatch[1]);
+    if (!/^[a-zA-Z0-9_-]{10,100}$/.test(photoId)) return error_(400, 'Referensi foto tidak valid.');
+    const companyCode = isAdminCGG_(user) ? 'CGG' : String(user.companyCode || '').trim().toUpperCase();
+    if (!companyCode) return error_(403, 'Perusahaan akun tidak tersedia.');
+    const folderKey = 'HDOS_PHOTO_FOLDER_' + companyCode.replace(/[^A-Z0-9_-]/g, '_');
+    const folderId = PropertiesService.getScriptProperties().getProperty(folderKey);
+    if (!folderId) return error_(404, 'Folder foto perusahaan belum tersedia.');
+    const file = DriveApp.getFileById(photoId);
+    const parents = file.getParents();
+    let belongsToTenant = false;
+    while (parents.hasNext()) { if (parents.next().getId() === folderId) { belongsToTenant = true; break; } }
+    if (!belongsToTenant) return error_(403, 'Foto tidak termasuk dalam folder bukti perusahaan akun aktif.');
+    const mimeType = String(file.getMimeType() || '').toLowerCase();
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mimeType) < 0) return error_(415, 'Berkas bukan foto yang didukung.');
+    const bytes = file.getBlob().getBytes();
+    if (!bytes.length || bytes.length > 5 * 1024 * 1024) return error_(413, 'Ukuran foto tidak valid.');
+    return success_({ fileName: file.getName(), mimeType: mimeType, base64: Utilities.base64Encode(bytes) });
+  }
+
   // ----------------------------------------------------------
   // CENTRAL REPOSITORY — shared metadata + Google Drive files
   // ----------------------------------------------------------
