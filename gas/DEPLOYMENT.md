@@ -49,6 +49,9 @@ Deployment GitHub Pages tidak otomatis menerapkan perubahan pada backend GAS. Ik
 
 ## 5. Deploy Web App
 
+**Penting untuk Admin CGG:** kode terbaru menetapkan `companyCode = CGG` pada record baru yang dibuat Admin CGG dan menggunakan folder foto `CGG` saat profil Admin tidak memiliki `companyCode`. Validasi email akun PIC tetap opsional; departemen dan nama PIC wajib. Setelah memperbarui `gas/Code.gs`, perubahan ini baru aktif setelah deployment GAS dibuat ke versi baru.
+
+
 1. Pilih **Deploy → New deployment → Web app**.
 2. **Execute as:** Me, yaitu akun pengelola yang memiliki akses ke Spreadsheet dan Drive.
 3. **Who has access:** Anyone. Frontend GitHub Pages perlu mengakses endpoint GAS; data tetap dilindungi autentikasi token HDOS di backend.
