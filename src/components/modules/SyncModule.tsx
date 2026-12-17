@@ -41,6 +41,7 @@ export const SyncModule: React.FC = () => {
   const [cloudReadiness, setCloudReadiness] = useState<{
     status: 'checking' | 'ready' | 'not_ready' | 'unavailable';
     message: string;
+    version?: string;
     checks?: {
       spreadsheetAccessible: boolean;
       schemaReady: boolean;
@@ -94,9 +95,13 @@ export const SyncModule: React.FC = () => {
     }
     setCloudReadiness({ status: 'checking', message: 'Memeriksa Spreadsheet, schema, OAuth, dan kebijakan registrasi...' });
     try {
-      const result = await hseApi.checkCloudReadiness();
+      const [result, live] = await Promise.all([
+        hseApi.checkCloudReadiness(),
+        hseApi.checkBackendVersion(),
+      ]);
       setCloudReadiness({
         status: result.status,
+        version: live.version,
         message: result.status === 'ready'
           ? 'Backend GAS siap menerima permintaan aplikasi.'
           : 'Backend dapat dijangkau, tetapi konfigurasi belum lengkap.',
@@ -419,6 +424,7 @@ export const SyncModule: React.FC = () => {
           </div>
         </div>
         <p className="text-xs text-neutral-200">{cloudReadiness.message}</p>
+        {cloudReadiness.version && <p className="text-[10px] font-mono text-neutral-400">Versi backend aktif: {cloudReadiness.version} · Target pemulihan: C-1E-H-ADMIN-QUEUE-RECOVERY</p>}
         {cloudReadiness.checks && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
