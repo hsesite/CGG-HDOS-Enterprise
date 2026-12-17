@@ -164,6 +164,28 @@ export const SyncModule: React.FC = () => {
     }
   };
 
+  const handleAdminRecoverConflicts = async () => {
+    setSyncing(true);
+    try {
+      const recovered = await hdosSync.retryKnownAdminConflicts();
+      setQueue(hdosSync.getQueue());
+      setLogs(hdosSync.getSyncLogs());
+      if (recovered > 0) {
+        await hdosSync.triggerSync();
+        setQueue(hdosSync.getQueue());
+        setLogs(hdosSync.getSyncLogs());
+      }
+    } catch (error) {
+      setLogs(current => [{
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        message: error instanceof Error ? `Pemulihan konflik Admin gagal: ${error.message}` : 'Pemulihan konflik Admin gagal.',
+        type: 'warning' as const,
+      }, ...current].slice(0, 100));
+    } finally {
+      setSyncing(hdosSync.getIsSyncing());
+    }
+  };
+
   const handleResolveConflict = async (queueItemId: string) => {
     const rawDraft = conflictDrafts[queueItemId];
     if (!rawDraft) return;
@@ -311,6 +333,17 @@ export const SyncModule: React.FC = () => {
             <Download className={`w-3.5 h-3.5 ${refreshingCloud ? 'animate-pulse' : ''}`} />
             <span>{refreshingCloud ? 'Mengambil Data...' : 'Ambil Data Pusat'}</span>
           </button>
+          {currentUser?.roles.includes('Admin CGG') && queue.some(item => item.status === 'CONFLICT') && (
+            <button
+              onClick={handleAdminRecoverConflicts}
+              disabled={syncing || !online}
+              className="px-3 py-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-40"
+              title="Memulihkan hanya konflik Hazard/PICA yang sudah dikenali; payload asli tidak diubah."
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              <span>Pulihkan Konflik Admin</span>
+            </button>
+          )}
           <button
             onClick={handleTriggerSync}
             disabled={syncing || !online || actionableQueue.length === 0}
