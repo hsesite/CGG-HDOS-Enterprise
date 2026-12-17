@@ -3614,7 +3614,7 @@ test('operational sheet reads and record lookup honor the id header when column 
     Error
   };
   vm.createContext(context);
-  vm.runInContext(source.slice(readStart, readEnd) + '\\n' + source.slice(findStart, findEnd), context);
+  vm.runInContext(source.slice(readStart, readEnd) + '\n' + source.slice(findStart, findEnd), context);
   const records = context.readAll_('hazards');
   assert.deepEqual(JSON.parse(JSON.stringify(records)), [
     { '': '', id: 'haz-1', code: 'HAZ-001' },
