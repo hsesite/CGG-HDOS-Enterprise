@@ -4804,48 +4804,64 @@ function findLinkedHazardForPica_(pica) {
   if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
   const sourceRefCode = String(pica.sourceRefCode || '').trim();
   const companyCode = String(pica.companyCode || '').trim().toUpperCase();
-  if (!sourceRefCode || !companyCode) return null;
+  if (!sourceRefCode) return null;
   const sheet = getSheet_('hazards');
+  const matches = [];
   const lastRow = sheet.getLastRow();
   for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
     const hazard = parseRow_(sheet, rowNumber);
-    if (String(hazard.code || '').trim() === sourceRefCode &&
-        String(hazard.companyCode || '').trim().toUpperCase() === companyCode) return hazard;
+    if (String(hazard.code || '').trim() !== sourceRefCode) continue;
+    const hazardCompany = String(hazard.companyCode || '').trim().toUpperCase();
+    if (companyCode && hazardCompany !== companyCode) continue;
+    matches.push(hazard);
   }
-  return null;
+  // Legacy records without tenant metadata may be linked only when the
+  // globally generated Hazard code identifies exactly one record.
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function syncHazardClosedFromPica_(pica, rollbackContext) {
   if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
   const sourceRefCode = String(pica.sourceRefCode || '').trim();
   const companyCode = String(pica.companyCode || '').trim().toUpperCase();
-  if (!sourceRefCode || !companyCode) throw new Error('Referensi Hazard dan perusahaan pada PICA wajib tersedia untuk penutupan.');
+  if (!sourceRefCode) throw new Error('Referensi Hazard pada PICA wajib tersedia untuk penutupan.');
 
   const sheet = getSheet_('hazards');
   const headers = ENTITY_SCHEMAS.hazards;
+  const matches = [];
   const lastRow = sheet.getLastRow();
   for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
     const hazard = parseRow_(sheet, rowNumber);
-    if (String(hazard.code || '').trim() !== sourceRefCode ||
-        String(hazard.companyCode || '').trim().toUpperCase() !== companyCode) continue;
-    if (String(hazard.status || '').trim().toUpperCase() === 'CLOSED') return null;
-
-    const previousRowValues = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
-    if (rollbackContext) {
-      rollbackContext.sheet = sheet;
-      rollbackContext.rowNumber = rowNumber;
-      rollbackContext.previousRowValues = previousRowValues;
-    }
-    const updated = Object.assign({}, hazard, {
-      status: 'CLOSED',
-      updatedAt: new Date().toISOString()
-    });
-    sheet.getRange(rowNumber, 1, 1, headers.length).setValues([
-      buildEntityRow_('hazards', updated, headers)
-    ]);
-    return updated;
+    if (String(hazard.code || '').trim() !== sourceRefCode) continue;
+    const hazardCompany = String(hazard.companyCode || '').trim().toUpperCase();
+    if (companyCode && hazardCompany !== companyCode) continue;
+    matches.push({ rowNumber, hazard });
   }
-  throw new Error('Hazard sumber ' + sourceRefCode + ' tidak ditemukan pada perusahaan ' + companyCode + '; PICA tidak dapat ditutup.');
+  if (matches.length === 0) {
+    throw new Error('Hazard sumber ' + sourceRefCode + ' tidak ditemukan' +
+      (companyCode ? ' pada perusahaan ' + companyCode : '') + '. PICA tidak dapat ditutup.');
+  }
+  if (matches.length !== 1) {
+    throw new Error('Hazard sumber ' + sourceRefCode +
+      ' memiliki lebih dari satu kemungkinan pasangan; metadata perusahaan wajib diverifikasi. PICA tidak dapat ditutup.');
+  }
+
+  const match = matches[0];
+  if (String(match.hazard.status || '').trim().toUpperCase() === 'CLOSED') return null;
+  const previousRowValues = sheet.getRange(match.rowNumber, 1, 1, headers.length).getValues()[0];
+  if (rollbackContext) {
+    rollbackContext.sheet = sheet;
+    rollbackContext.rowNumber = match.rowNumber;
+    rollbackContext.previousRowValues = previousRowValues;
+  }
+  const updated = Object.assign({}, match.hazard, {
+    status: 'CLOSED',
+    updatedAt: new Date().toISOString()
+  });
+  sheet.getRange(match.rowNumber, 1, 1, headers.length).setValues([
+    buildEntityRow_('hazards', updated, headers)
+  ]);
+  return updated;
 }
 
 /**
