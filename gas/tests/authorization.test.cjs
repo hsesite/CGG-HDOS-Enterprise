@@ -3108,7 +3108,7 @@ test('tenant store initialization cannot publish stale account snapshots after a
   // Cloud snapshots run after local data is exposed and must not block startup.
   assert.match(init, /void this\.refreshCloudData\(\)\.catch\(/);
   assert.doesNotMatch(init, /await this\.refreshCloudData\(\)/);
-  assert.ok(storeSource.includes('setContractorsFromCompanyMaster(centralCompanies, isCurrentInitialization)'));
+  assert.ok(init.includes('setContractorsFromCompanyMaster(companiesResult.value, isCurrentInitialization)'));
 });
 
 
