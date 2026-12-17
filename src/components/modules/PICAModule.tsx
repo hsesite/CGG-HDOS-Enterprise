@@ -181,7 +181,7 @@ export const PICAModule: React.FC = () => {
         <option value="ACTIVE">PICA Aktif</option><option value="CLOSED">Riwayat Closed</option><option value="ALL">Semua PICA</option>
       </select>
     </div>
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div className="hdos-pica-kpi-grid grid grid-cols-2 sm:grid-cols-4 gap-3">
       {([
         { key: 'OPEN' as const, label: 'Open / Overdue', value: openCount, color: 'text-amber-300' },
         { key: 'PROGRESS' as const, label: 'Dalam Progress', value: progressCount, color: 'text-blue-300' },
