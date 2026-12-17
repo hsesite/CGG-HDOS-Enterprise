@@ -3247,24 +3247,11 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
     // but do not reject the documented Admin CGG direct-close workflow.
     if (!isAdmin && oldStatus !== 'WAITING_HSE') return error_(409, 'PICA belum diajukan PIC untuk validasi HSE.');
     if (isAdmin) {
+      // Pre-production Admin CGG override: allow direct closure for end-to-end
+      // testing without requiring a registered PIC, HSE approval stages, or
+      // uploaded evidence. Any supplied evidence is retained; production
+      // governance can re-enable mandatory evidence after acceptance testing.
       if (!['OPEN', 'PROGRESS', 'WAITING_HSE'].includes(oldStatus)) return error_(409, 'Status PICA tidak dapat ditutup langsung oleh Admin CGG.');
-      if (!String(requestedPayload.correctiveAction || existingRecord.correctiveAction || '').trim()) return error_(400, 'Admin wajib mengisi tindakan perbaikan sebelum menutup PICA.');
-      if (String(existingRecord.source || '').trim().toUpperCase() === 'HAZARD' && !String(requestedPayload.closureMethod || existingRecord.closureMethod || '').trim()) return error_(400, 'Admin wajib mengisi metode penutupan Hazard.');
-      const evidenceFileId = String(requestedPayload.evidencePhotoFileId || existingRecord.evidencePhotoFileId || '').trim();
-      const evidenceUrl = String(requestedPayload.evidencePhotoUrl || existingRecord.evidencePhotoUrl || '').trim();
-      if (!evidenceFileId || !evidenceUrl) return error_(400, 'Admin wajib melampirkan foto bukti penyelesaian.');
-      try {
-        const evidenceFile = DriveApp.getFileById(evidenceFileId);
-        const companyCode = String(existingRecord.companyCode || user.companyCode || 'CGG').trim().toUpperCase();
-        const folderKey = 'HDOS_PHOTO_FOLDER_' + companyCode.replace(/[^A-Z0-9_-]/g, '_');
-        const expectedFolderId = PropertiesService.getScriptProperties().getProperty(folderKey);
-        let belongsToTenantFolder = false;
-        const parents = evidenceFile.getParents();
-        while (parents.hasNext()) if (parents.next().getId() === expectedFolderId) belongsToTenantFolder = true;
-        if (!expectedFolderId || !belongsToTenantFolder || evidenceFile.getUrl() !== evidenceUrl || !(new RegExp('^image/(jpeg|png|webp)$', 'i')).test(evidenceFile.getMimeType())) return error_(403, 'Foto bukti tidak valid atau bukan milik penyimpanan perusahaan ini.');
-      } catch (evidenceError) {
-        return error_(400, 'Foto bukti tidak ditemukan di Google Drive. Unggah ulang sebelum menutup PICA.');
-      }
     }
     const approvalStages = existingRecord.approvalStages || {};
     if (!isAdmin && (approvalStages.foreman !== true || approvalStages.spvHse !== true)) {
