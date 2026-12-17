@@ -36,3 +36,12 @@ test('local device backup is clearly distinguished from central Spreadsheet back
   assert.match(syncUiSource, /Ini adalah backup lokal perangkat, bukan backup database pusat/);
   assert.match(syncUiSource, /Backup database pusat dibuat otomatis oleh Google Apps Script ke Google Drive/);
 });
+
+test('sync UI clears the busy indicator from the engine state after failed-only runs', () => {
+  const listenerStart = syncUiSource.indexOf("const un2 = hdosEvents.on('sync:queue_updated'");
+  const listenerEnd = syncUiSource.indexOf("const un3 =", listenerStart);
+  assert.ok(listenerStart >= 0 && listenerEnd > listenerStart);
+  const listener = syncUiSource.slice(listenerStart, listenerEnd);
+  assert.match(listener, /setSyncing\(hdosSync\.getIsSyncing\(\)\)/);
+  assert.match(listener, /setQueue\(q\)/);
+});
