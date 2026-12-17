@@ -355,6 +355,10 @@ export const hseApi = {
     );
   },
 
+  async checkBackendVersion(): Promise<{ status: string; service: string; version: string }> {
+    return request<{ status: string; service: string; version: string }>('GET', '/api/health/live', undefined, null);
+  },
+
   async checkCloudReadiness(): Promise<CloudReadiness> {
     // GAS health checks are read-only and intentionally do not require a session token.
     return request<CloudReadiness>('GET', '/api/health/ready', undefined, null);
