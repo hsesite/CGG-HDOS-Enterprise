@@ -4801,8 +4801,9 @@ function updateRecord_(
  * Matching is tenant-scoped and performed while updateRecord_ holds the script lock.
  */
 function findLinkedHazardForPica_(pica) {
-  if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
-  const sourceRefCode = String(pica.sourceRefCode || '').trim();
+  // Legacy PICA rows may have a missing/non-canonical source value. A globally
+  // unique sourceRefCode matching a Hazard is sufficient proof of the link.
+  const sourceRefCode = String(pica && pica.sourceRefCode || '').trim();
   const companyCode = String(pica.companyCode || '').trim().toUpperCase();
   if (!sourceRefCode) return null;
   const sheet = getSheet_('hazards');
@@ -4823,8 +4824,9 @@ function findLinkedHazardForPica_(pica) {
 }
 
 function syncHazardClosedFromPica_(pica, rollbackContext) {
-  if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
-  const sourceRefCode = String(pica.sourceRefCode || '').trim();
+  // Legacy PICA rows may have a missing/non-canonical source value. A globally
+  // unique sourceRefCode matching a Hazard is sufficient proof of the link.
+  const sourceRefCode = String(pica && pica.sourceRefCode || '').trim();
   const companyCode = String(pica.companyCode || '').trim().toUpperCase();
   if (!sourceRefCode) throw new Error('Referensi Hazard pada PICA wajib tersedia untuk penutupan.');
 
@@ -4883,8 +4885,13 @@ function reconcileClosedPicaHazardLinks() {
     const lastRow = picaSheet.getLastRow();
     for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
       const pica = parseRow_(picaSheet, rowNumber);
-      if (String(pica.status || '').trim().toUpperCase() !== 'CLOSED' ||
-          String(pica.source || '').trim().toUpperCase() !== 'HAZARD') {
+      if (String(pica.status || '').trim().toUpperCase() !== 'CLOSED') {
+        result.skipped++;
+        continue;
+      }
+      // Do not trust the legacy source label: match the PICA source reference
+      // against the Hazard register and repair only one unambiguous exact match.
+      if (!String(pica.sourceRefCode || '').trim()) {
         result.skipped++;
         continue;
       }
