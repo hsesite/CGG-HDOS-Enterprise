@@ -77,6 +77,16 @@ function getEntityEndpoint(
 }
 
 function compareQueueItemsByTime(a: SyncQueueItem, b: SyncQueueItem): number {
+  // A PICA created from a Hazard must reach the server after its source Hazard.
+  const payloadA = a.payload && typeof a.payload === 'object' && !Array.isArray(a.payload) ? a.payload as Record<string, unknown> : {};
+  const payloadB = b.payload && typeof b.payload === 'object' && !Array.isArray(b.payload) ? b.payload as Record<string, unknown> : {};
+  const aIsSourceHazard = a.action === 'CREATE' && a.entity === 'hazard' && typeof payloadA.code === 'string';
+  const bIsSourcePica = b.action === 'CREATE' && b.entity === 'pica' && String(payloadB.source || '').toUpperCase() === 'HAZARD';
+  if (aIsSourceHazard && bIsSourcePica && String(payloadB.sourceRefCode || '') === String(payloadA.code)) return -1;
+  const bIsSourceHazard = b.action === 'CREATE' && b.entity === 'hazard' && typeof payloadB.code === 'string';
+  const aIsSourcePica = a.action === 'CREATE' && a.entity === 'pica' && String(payloadA.source || '').toUpperCase() === 'HAZARD';
+  if (bIsSourceHazard && aIsSourcePica && String(payloadA.sourceRefCode || '') === String(payloadB.code)) return 1;
+
   const sameRecord = getRecordId(a) && getRecordId(a) === getRecordId(b) && a.entity === b.entity;
   if (sameRecord && Boolean(a.resolutionOfQueueItemId) !== Boolean(b.resolutionOfQueueItemId)) {
     return a.resolutionOfQueueItemId ? -1 : 1;
@@ -743,6 +753,97 @@ export class HDOSSyncEngine {
       });
     }
     return revisedItem;
+  }
+
+  async retryKnownAdminConflicts(): Promise<number> {
+    const owner = this.getCurrentOwner();
+    const user = AuthState.getUser();
+    const token = hseApi.authToken;
+    if (!owner || !token || !user?.roles?.includes('Admin CGG')) {
+      throw new Error('Fitur pemulihan konflik hanya tersedia untuk Admin CGG yang sudah login.');
+    }
+    if (this.isSyncing) throw new Error('Tunggu sinkronisasi aktif selesai sebelum memulihkan konflik.');
+    const ownerKey = `${owner.userId}::${owner.companyCode}`;
+    if (this.queueOwnerKey !== ownerKey) throw new Error('Cakupan antrean berubah. Muat ulang antrean terlebih dahulu.');
+
+    const ownedConflicts = this.queue.filter(item =>
+      item.status === 'CONFLICT' &&
+      item.ownerUserId === owner.userId &&
+      item.ownerCompanyCode === owner.companyCode
+    );
+    const picaCreateConflicts = ownedConflicts.filter(item =>
+      item.action === 'CREATE' &&
+      item.entity === 'pica' &&
+      String(item.error || '').startsWith('PICA hasil Hazard/Inspeksi wajib memiliki departemen')
+    );
+    const recoverablePicaIds = new Set<string>();
+    for (const item of picaCreateConflicts) {
+      const payload = item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+        ? item.payload as Record<string, unknown> : {};
+      if (!String(payload.picDepartment || '').trim() || !String(payload.picName || '').trim()) continue;
+      const id = String(payload.id || '').trim();
+      if (id) recoverablePicaIds.add(id);
+    }
+
+    const recoverable = ownedConflicts.filter(item => {
+      if (item.action === 'CREATE' && item.entity === 'hazard') {
+        return String(item.error || '').startsWith('Akun belum memiliki perusahaan untuk penyimpanan foto');
+      }
+      if (item.action === 'CREATE' && item.entity === 'pica') {
+        const payload = item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+          ? item.payload as Record<string, unknown> : {};
+        return picaCreateConflicts.includes(item) &&
+          String(payload.picDepartment || '').trim().length > 0 &&
+          String(payload.picName || '').trim().length > 0;
+      }
+      if (item.action === 'UPDATE' && item.entity === 'pica') {
+        const id = getRecordId(item);
+        return Boolean(id && recoverablePicaIds.has(id) &&
+          String(item.error || '').startsWith('Perubahan ditahan karena sinkronisasi perubahan sebelumnya'));
+      }
+      return false;
+    });
+
+    if (recoverable.length === 0) {
+      throw new Error('Tidak ada konflik Hazard/PICA yang aman dipulihkan. Periksa kelengkapan departemen dan nama PIC; payload asli tetap disimpan.');
+    }
+
+    const activeOwner = this.getCurrentOwner();
+    if (!activeOwner || activeOwner.userId !== owner.userId ||
+        activeOwner.companyCode !== owner.companyCode || hseApi.authToken !== token ||
+        this.queueOwnerKey !== ownerKey) {
+      throw new Error('Sesi atau tenant berubah. Pemulihan konflik dibatalkan.');
+    }
+
+    const resetIds = new Set(recoverable.map(item => item.id));
+    const resetItems = recoverable.map(item => ({
+      ...item,
+      status: 'PENDING' as const,
+      retryCount: 0,
+      syncStartedAt: undefined,
+      conflictServerRecord: undefined,
+      conflictDetectedAt: undefined,
+      error: undefined,
+      note: [item.note, 'Admin CGG mengaktifkan ulang antrean konflik setelah validasi backend diperbarui; payload asli tidak diubah.'].filter(Boolean).join(' '),
+    }));
+
+    await hdosDB.putBundle(resetItems.map(item => ({ storeName: 'queue' as const, item })));
+    const ownerAfterWrite = this.getCurrentOwner();
+    if (!ownerAfterWrite || ownerAfterWrite.userId !== owner.userId ||
+        ownerAfterWrite.companyCode !== owner.companyCode || hseApi.authToken !== token ||
+        this.queueOwnerKey !== ownerKey) {
+      throw new Error('Sesi berubah setelah penyimpanan antrean. Muat ulang antrean untuk melihat status terbaru.');
+    }
+
+    const resetById = new Map(resetItems.map(item => [item.id, item]));
+    this.queue = this.queue.map(item => resetById.get(item.id) || item).sort(compareQueueItemsByTime);
+    this.syncLogs.unshift({
+      time: formatTime(),
+      message: `Admin CGG memulihkan ${resetIds.size} konflik Hazard/PICA yang dikenali. Payload asli dipertahankan; urutan Hazard → PICA → Update diterapkan.`,
+      type: 'info',
+    });
+    hdosEvents.emit('sync:queue_updated', [...this.queue]);
+    return resetIds.size;
   }
 
   async retryFailedItems(): Promise<number> {
