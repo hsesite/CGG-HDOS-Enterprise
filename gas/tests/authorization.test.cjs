@@ -3697,3 +3697,31 @@ test('operational sheet reads and record lookup honor the id header when column 
   assert.equal(context.findRecordRow_(sheet, 'haz-2'), 4);
   assert.equal(context.findRecordRow_(sheet, 'missing'), null);
 });
+
+
+test('incident investigation separation of duties matches both immutable user ID and normalized email', () => {
+  const start = source.indexOf('function incidentActorHasInvestigationConflict_(');
+  const end = source.indexOf('function ', start + 12);
+  assert.notEqual(start, -1, 'incident conflict guard must exist in the GAS backend');
+  assert.notEqual(end, -1, 'incident conflict guard must be a standalone function');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source.slice(start, end), context);
+  const conflicts = context.incidentActorHasInvestigationConflict_;
+
+  const record = {
+    investigatorUserIds: ['investigator-01', 'investigator-02'],
+    investigatorEmails: ['lead.hse@example.test', 'second.hse@example.test']
+  };
+  assert.equal(conflicts(record, { id: 'investigator-01', email: 'other@example.test' }), true,
+    'matching investigator user ID must prevent self-verification even if email differs');
+  assert.equal(conflicts(record, { id: 'other-user', email: 'LEAD.HSE@example.test ' }), true,
+    'normalized investigator email must prevent self-verification if account IDs differ');
+  assert.equal(conflicts(record, { id: 'other-user', email: 'independent.hse@example.test' }), false,
+    'an independent HSE account must remain eligible to verify effectiveness');
+  assert.equal(conflicts({
+    investigatorUserId: 'legacy-investigator',
+    investigatorEmail: 'legacy.hse@example.test'
+  }, { id: 'legacy-investigator', email: 'legacy.hse@example.test' }), true,
+    'legacy single-investigator fields must remain protected during migration');
+});
