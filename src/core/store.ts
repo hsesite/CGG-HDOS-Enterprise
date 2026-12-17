@@ -1521,8 +1521,13 @@ export class HDOSCentralStore {
       updated.rejectionReason = '';
     } else if (updates.status === 'CLOSED') {
       if (!isAdminCGG && !isHSEValidator) throw new Error('Penutupan PICA hanya dapat dilakukan SPV HSE terverifikasi atau Admin CGG.');
-      if (current.status !== 'WAITING_HSE') throw new Error('PICA belum diajukan PIC untuk validasi HSE.');
+      if (!isAdminCGG && current.status !== 'WAITING_HSE') throw new Error('PICA belum diajukan PIC untuk validasi HSE.');
       if (!isAdminCGG && (currentStages.foreman !== true || currentStages.spvHse !== true)) throw new Error('Penutupan PICA memerlukan persetujuan Foreman Safety dan SPV HSE.');
+      if (isAdminCGG) {
+        if (!String(updates.correctiveAction || current.correctiveAction || '').trim()) throw new Error('Admin wajib mengisi tindakan perbaikan sebelum menutup PICA.');
+        if (current.source === 'HAZARD' && !String(updates.closureMethod || current.closureMethod || '').trim()) throw new Error('Admin wajib mengisi metode penutupan Hazard.');
+        if (!String(updates.evidencePhotoUrl || current.evidencePhotoUrl || '').trim() || !String(updates.evidencePhotoFileId || current.evidencePhotoFileId || '').trim()) throw new Error('Admin wajib melampirkan foto bukti penyelesaian.');
+      }
       updated.status = 'CLOSED';
       updated.completionDate = new Date().toISOString().split('T')[0];
       updated.hseValidatedBy = sessionUser?.displayName || email;
