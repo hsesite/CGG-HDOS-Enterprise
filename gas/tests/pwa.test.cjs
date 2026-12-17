@@ -59,8 +59,8 @@ test('service worker precaches app shell and built entry assets for offline reop
   assert.match(worker, /assetPaths\.add\(assetEntry\.file\)/);
   assert.match(worker, /cache\.put\(assetUrl\.href, assetResponse\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
-  assert.ok(worker.includes("new URL('icons/cgg-icon.svg', scopeUrl)"));
-  assert.ok(worker.includes("new URL('logo-cgg.jpeg', scopeUrl)"));
+  assert.ok(worker.includes("new URL('icons/cgg-icon.svg?v=8', scopeUrl)"));
+  assert.ok(worker.includes("new URL('logo-cgg.jpeg?v=8', scopeUrl)"));
 });
 
 test('Vite exposes the complete build graph for lazy-module offline precaching', () => {
