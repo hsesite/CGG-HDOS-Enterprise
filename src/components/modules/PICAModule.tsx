@@ -28,6 +28,7 @@ export const PICAModule: React.FC = () => {
   const isHSEValidator = sessionUser?.roleVerified === true && sessionRoles.includes('SPV HSE');
   const canClosePica = isAdminCGG || isHSEValidator;
   const approvalStagesFor = (pica: PICA) => pica.approvalStages || { foreman: false, spvHse: false };
+  const selectedHazard = selectedPica?.source === 'HAZARD' ? store.hazards.find((hazard) => hazard.code === selectedPica.sourceRefCode) : undefined;
 
   useEffect(() => {
     if (!selectedPica) return;
@@ -173,6 +174,12 @@ export const PICAModule: React.FC = () => {
         {selectedPica ? <>
           <div className="border-b border-white/10 pb-3"><p className="text-xs font-bold text-amber-300">{selectedPica.code}</p><p className="text-sm font-semibold text-white mt-1">{selectedPica.picDepartment} · {selectedPica.picName}</p><p className="text-[10px] text-neutral-400">Akun PIC: {selectedPica.assignedToEmail || 'Belum ditautkan'}</p></div>
           <div><p className="text-[10px] text-neutral-400">Temuan</p><p className="text-xs text-white mt-1">{selectedPica.findingDescription}</p></div>
+          {selectedPica.source === 'HAZARD' && <div className="space-y-2">
+            <p className="text-[10px] text-neutral-400">Foto temuan awal Hazard</p>
+            {selectedHazard?.photoUrl
+              ? <a href={selectedHazard.photoUrl} target="_blank" rel="noreferrer" className="block"><img src={selectedHazard.photoUrl} alt="Foto temuan awal Hazard" loading="lazy" className="w-full max-h-56 object-contain rounded-lg border border-white/10 bg-black/30" /></a>
+              : <p className="text-[10px] text-amber-300 bg-amber-400/10 rounded-lg p-2">Foto temuan awal belum selesai diunggah. Periksa antrean sinkronisasi Hazard.</p>}
+          </div>}
           <div><p className="text-[10px] text-neutral-400">Tindakan perbaikan</p><textarea value={correctiveAction} onChange={(e) => setCorrectiveAction(e.target.value)} disabled={!isPIC(selectedPica) || selectedPica.status === 'CLOSED' || selectedPica.status === 'WAITING_HSE'} rows={4} className="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white disabled:opacity-60" /></div>
           {selectedPica.source === 'HAZARD' && <div><p className="text-[10px] text-neutral-400">Metode penutupan temuan Hazard *</p><textarea value={closureMethod} onChange={(e) => setClosureMethod(e.target.value)} disabled={!isPIC(selectedPica) || selectedPica.status === 'CLOSED' || selectedPica.status === 'WAITING_HSE'} rows={3} placeholder="Jelaskan cara temuan diperbaiki dan dikendalikan agar tidak terulang" className="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white disabled:opacity-60" /><p className="mt-1 text-[10px] text-neutral-500">Wajib diisi PIC sebelum pengajuan validasi HSE.</p></div>}
           <div>
