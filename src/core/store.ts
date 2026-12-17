@@ -1216,10 +1216,8 @@ export class HDOSCentralStore {
     hazard: Omit<Hazard, 'id' | 'code' | 'createdAt'>
   ): Promise<Hazard> {
     this.assertMutationAllowed('hazard');
-    if (!String(hazard.picaDepartment || '').trim() ||
-        !String(hazard.picaPicName || '').trim() ||
-        !String(hazard.picaPicEmail || '').trim()) {
-      throw new Error('Departemen tujuan, nama PIC, dan email PIC wajib diisi sebelum Hazard disimpan.');
+    if (!String(hazard.picaDepartment || '').trim() || !String(hazard.picaPicName || '').trim()) {
+      throw new Error('Departemen tujuan dan nama PIC wajib diisi sebelum Hazard disimpan.');
     }
     const year = new Date().getFullYear();
     const id = createEntityId();
