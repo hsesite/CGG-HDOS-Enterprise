@@ -196,42 +196,46 @@ export class HDOSCentralStore {
 
     // Preserve all operational offline data during application upgrades.
     // Only explicitly identified demo seed records are removed below.
-    const storedInspections = await hdosDB.getAll<Inspection>('inspection');
+    // These IndexedDB stores are independent. Read them together instead of
+    // serializing seven round-trips before the workspace can render.
+    const [
+      storedInspections,
+      storedHazards,
+      storedPicas,
+      storedIncidents,
+      storedDocuments,
+      storedContractors,
+      storedLocations,
+      storedFormDefinitions,
+    ] = await Promise.all([
+      hdosDB.getAll<Inspection>('inspection'),
+      hdosDB.getAll<Hazard>('hazard'),
+      hdosDB.getAll<PICA>('pica'),
+      hdosDB.getAll<Incident>('incident'),
+      hdosDB.getAll<DocumentItem>('repository'),
+      hdosDB.getAll<ContractorPassport>('contractor'),
+      hdosDB.getAll<MiningLocationGIS>('maps'),
+      hdosDB.getAll<FormDefinition>('form-definition'),
+    ]);
     if (!isCurrentInitialization()) return;
+
     this.inspections = storedInspections;
-
-    const storedHazards = await hdosDB.getAll<Hazard>('hazard');
-    if (!isCurrentInitialization()) return;
     this.hazards = storedHazards;
-
-    const storedPicas = await hdosDB.getAll<PICA>('pica');
-    if (!isCurrentInitialization()) return;
     this.picas = storedPicas;
-
-    const storedIncidents = await hdosDB.getAll<Incident>('incident');
-    if (!isCurrentInitialization()) return;
     this.incidents = storedIncidents;
 
     // Repository persistence. Remove the known demo seed from older browser databases.
     // Real uploaded documents and their linked forms are preserved.
-    const storedDocuments = await hdosDB.getAll<DocumentItem>('repository');
-    if (!isCurrentInitialization()) return;
     const seededDemoDocument = storedDocuments.find((doc) => doc.id === 'doc_1');
     if (seededDemoDocument) {
-      await hdosDB.delete('repository', seededDemoDocument.id);
-      await hdosDB.delete('photos', 'document-file-doc_1');
+      await Promise.all([
+        hdosDB.delete('repository', seededDemoDocument.id),
+        hdosDB.delete('photos', 'document-file-doc_1'),
+      ]);
     }
     this.documents = storedDocuments.filter((doc) => doc.id !== 'doc_1');
-    const storedContractors = await hdosDB.getAll<ContractorPassport>('contractor');
-    if (!isCurrentInitialization()) return;
     this.contractors = storedContractors;
-    const storedLocations = await hdosDB.getAll<MiningLocationGIS>('maps');
-    if (!isCurrentInitialization()) return;
     this.locations = storedLocations;
-
-    const storedFormDefinitions =
-      await hdosDB.getAll<FormDefinition>('form-definition');
-    if (!isCurrentInitialization()) return;
     const seededDemoForms = storedFormDefinitions.filter((form) => form.sourceDocumentId === 'doc_1');
     for (const form of seededDemoForms) {
       await hdosDB.delete('form-definition', form.id);
@@ -246,26 +250,27 @@ export class HDOSCentralStore {
       this.contractors = this.contractors.filter(contractor =>
         canSeeAllContractors || String(contractor.code || '').trim().toUpperCase() === ownCompanyCode
       );
-      try {
-        // The server master is authoritative across devices. Keep the cached
-        // IndexedDB copy only when the API is unavailable (offline mode).
-        const centralLocations = await hseApi.listLocations();
-        if (!isCurrentInitialization()) return;
-        this.locations = centralLocations;
-        for (const location of centralLocations) {
-          if (!isCurrentInitialization()) return;
-          await hdosDB.put('maps', location);
-        }
-      } catch (error) {
-        console.warn('[HDOS Store] Master area pusat tidak tersedia; memakai cache lokal.', error);
+      // Independent reference masters are fetched concurrently to reduce
+      // login/startup latency on the mine site's variable network.
+      const [locationsResult, companiesResult] = await Promise.allSettled([
+        hseApi.listLocations(),
+        hseApi.listCompanies(),
+      ]);
+      if (!isCurrentInitialization()) return;
+
+      if (locationsResult.status === 'fulfilled') {
+        this.locations = locationsResult.value;
+        await Promise.all(locationsResult.value.map(location => hdosDB.put('maps', location)));
+      } else {
+        console.warn('[HDOS Store] Master area pusat tidak tersedia; memakai cache lokal.', locationsResult.reason);
       }
-      try {
-        const centralCompanies = await hseApi.listCompanies();
+
+      if (!isCurrentInitialization()) return;
+      if (companiesResult.status === 'fulfilled') {
+        await this.setContractorsFromCompanyMaster(companiesResult.value, isCurrentInitialization);
         if (!isCurrentInitialization()) return;
-        await this.setContractorsFromCompanyMaster(centralCompanies, isCurrentInitialization);
-        if (!isCurrentInitialization()) return;
-      } catch (error) {
-        console.warn('[HDOS Store] Master kontraktor pusat tidak tersedia; memakai cache lokal.', error);
+      } else {
+        console.warn('[HDOS Store] Master kontraktor pusat tidak tersedia; memakai cache lokal.', companiesResult.reason);
       }
     }
     const allowedCompanyCodes = this.getAllowedCompanyCodes();
@@ -307,8 +312,13 @@ export class HDOSCentralStore {
 
     if (!isCurrentInitialization()) return;
     if (currentUser && hseApi.isAuthenticated) {
-      await this.refreshCloudData();
-      if (!isCurrentInitialization()) return;
+      // Do not hold the first screen hostage while cloud snapshots are fetched
+      // and reconciled. Publish the safe tenant-scoped local cache first, then
+      // refresh cloud data in the background. The refresh routine independently
+      // verifies the captured user and token before publishing.
+      void this.refreshCloudData().catch(error => {
+        console.warn('[HDOS Store] Background cloud refresh failed; local cache remains available.', error);
+      });
     }
 
   } catch (err) {
