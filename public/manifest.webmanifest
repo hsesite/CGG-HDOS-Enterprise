@@ -11,15 +11,15 @@
   "theme_color": "#0b1220",
   "icons": [
     {
-      "src": "./icons/hdos-icon.svg",
+      "src": "./logo-cgg.png.jpeg",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "./icons/hdos-icon.svg",
+      "src": "./logo-cgg.png.jpeg",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/jpeg",
       "purpose": "maskable"
     }
   ]

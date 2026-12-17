@@ -19,8 +19,8 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
   assert.equal(parsed.display, 'standalone');
   assert.equal(parsed.start_url, './');
   assert.equal(parsed.scope, './');
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/hdos-icon.svg' && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/hdos-icon.svg' && icon.purpose === 'maskable'));
+  assert.ok(parsed.icons.some(icon => icon.src === './logo-cgg.png.jpeg' && icon.type === 'image/jpeg' && icon.purpose === 'any'));
+  assert.ok(parsed.icons.some(icon => icon.src === './logo-cgg.png.jpeg' && icon.purpose === 'maskable'));
 });
 
 test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
