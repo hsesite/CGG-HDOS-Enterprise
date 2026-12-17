@@ -51,6 +51,19 @@ const canUseLocalDocumentFile = (
   String(doc.companyCode || '').trim().toUpperCase() === String(user.companyCode || '').trim().toUpperCase()
 );
 
+
+const canUseCachedRepositoryFile = (
+  stored: StoredDocumentFile | null | undefined,
+  doc: DocumentItem,
+  user: ApiUser | null
+): stored is StoredDocumentFile => Boolean(
+  stored && user?.id && stored.documentId === doc.id &&
+  stored.ownerUserId === user.id &&
+  String(stored.ownerCompanyCode || '').trim().toUpperCase() === String(user.companyCode || '').trim().toUpperCase() &&
+  String(doc.companyCode || '').trim().toUpperCase() === String(user.companyCode || '').trim().toUpperCase() &&
+  (stored.blob || stored.file)
+);
+
 const base64ToBlob = (base64: string, mimeType: string): Blob => {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -251,6 +264,65 @@ const inferDocumentType = (category: DocumentItem['category'], title: string): s
   if (level === 'Level 2 - Prosedur') return 'Prosedur / SOP';
   if (level === 'Level 3 - Instruksi Kerja') return 'Instruksi Kerja / WI';
   return 'Record / Form / Attachment';
+};
+
+
+const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({ fileUrl, fileName }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    let pdfDocument: any = null;
+    const renderPdf = async () => {
+      setLoading(true); setError('');
+      const host = containerRef.current;
+      if (!host) return;
+      host.replaceChildren();
+      try {
+        const [pdfjsLib, pdfWorker, response] = await Promise.all([
+          import('pdfjs-dist'),
+          import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+          fetch(fileUrl),
+        ]);
+        if (!response.ok) throw new Error('File PDF tidak dapat dibaca dari penyimpanan perangkat.');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker.default;
+        pdfDocument = await pdfjsLib.getDocument({ data: new Uint8Array(await response.arrayBuffer()) }).promise;
+        if (cancelled) return;
+        for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+          if (cancelled || !containerRef.current) return;
+          const page = await pdfDocument.getPage(pageNumber);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const availableWidth = Math.max(260, containerRef.current.clientWidth - 20);
+          const viewport = page.getViewport({ scale: Math.min(2, availableWidth / baseViewport.width) });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Browser tidak mendukung tampilan PDF.');
+          const ratio = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.floor(viewport.width * ratio); canvas.height = Math.floor(viewport.height * ratio);
+          canvas.style.width = `${Math.floor(viewport.width)}px`; canvas.style.height = `${Math.floor(viewport.height)}px`;
+          canvas.style.maxWidth = '100%'; canvas.style.display = 'block'; canvas.style.margin = '0 auto 14px';
+          canvas.style.background = '#fff'; canvas.style.borderRadius = '6px';
+          context.setTransform(ratio, 0, 0, ratio, 0, 0);
+          await page.render({ canvasContext: context, viewport }).promise;
+          if (cancelled || !containerRef.current) return;
+          containerRef.current.appendChild(canvas);
+        }
+        if (!cancelled) setLoading(false);
+      } catch (reason) {
+        if (!cancelled) { setError(reason instanceof Error ? reason.message : 'Pratinjau PDF gagal dimuat.'); setLoading(false); }
+      }
+    };
+    void renderPdf();
+    return () => { cancelled = true; try { pdfDocument?.destroy(); } catch { /* worker already closed */ } containerRef.current?.replaceChildren(); };
+  }, [fileUrl]);
+  return <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-[#202124]">
+    <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-300">
+      <span className="truncate">{fileName}</span><span className="shrink-0">{loading ? 'Memuat PDF...' : error ? 'Gagal' : 'Pratinjau PDF'}</span>
+    </div>
+    {error && <div className="p-4 text-center text-sm text-amber-200">{error}</div>}
+    <div ref={containerRef} className="min-h-0 flex-1 overflow-auto overscroll-contain p-2" style={{ WebkitOverflowScrolling: 'touch' }} />
+  </div>;
 };
 
 export const RepositoryModule: React.FC = () => {
@@ -675,39 +747,38 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
     try {
       let blob: Blob;
       let fileName = `${doc.docNumber}.${doc.fileType.toLowerCase()}`;
-
-      if (hseApi.baseUrl && sessionUser) {
-        // Online preview must always pass through the server's current tenant
-        // authorization and preview audit. Do not trust a potentially stale
-        // IndexedDB copy after an account, role, or tenant change.
+      if (hseApi.baseUrl && sessionUser && navigator.onLine) {
+        // Server authorization and preview audit remain mandatory before local caching.
         const remote = await hseApi.previewRepositoryFile(doc.id);
         assertRepositorySessionCurrent(sessionSnapshot);
         blob = base64ToBlob(remote.base64, remote.mimeType);
         fileName = remote.fileName || fileName;
+        if (blob.size > 0 && blob.size <= MAX_FILE_SIZE) {
+          try {
+            await hdosDB.put('photos', {
+              id: `${DOCUMENT_FILE_PREFIX}${doc.id}`, documentId: doc.id,
+              ownerUserId: sessionSnapshot.userId, ownerCompanyCode: sessionSnapshot.companyCode,
+              blob, fileName, mimeType: remote.mimeType || blob.type || 'application/octet-stream',
+              size: blob.size, savedAt: new Date().toISOString(),
+            } satisfies StoredDocumentFile);
+          } catch (cacheError) {
+            console.warn('[RepositoryModule] Cache offline dokumen gagal; pratinjau online tetap dilanjutkan.', cacheError);
+          }
+        }
       } else {
-        // Offline-only fallback: use a local copy only when the API is unavailable.
+        // Offline access is limited to a copy previously authorized for this exact account/company.
         const db = await hdosDB.init();
         assertRepositorySessionCurrent(sessionSnapshot);
-        if (!db) throw new Error('IndexedDB tidak tersedia pada browser ini.');
-        let storedFile = await hdosDB.getById<StoredDocumentFile>('photos', `${DOCUMENT_FILE_PREFIX}${doc.id}`);
+        if (!db) throw new Error('Penyimpanan offline browser tidak tersedia.');
+        const storedFile = await hdosDB.getById<StoredDocumentFile>('photos', `${DOCUMENT_FILE_PREFIX}${doc.id}`);
         assertRepositorySessionCurrent(sessionSnapshot);
-        if (!canUseLocalDocumentFile(storedFile, doc, sessionUser)) {
-          const allFiles = await hdosDB.getAll<StoredDocumentFile>('photos');
-          assertRepositorySessionCurrent(sessionSnapshot);
-          storedFile = allFiles.find((item) => item.documentId === doc.id && canUseLocalDocumentFile(item, doc, sessionUser) && Boolean(item.blob || item.file)) || null;
+        if (!canUseCachedRepositoryFile(storedFile, doc, sessionUser)) {
+          throw new Error('Dokumen ini belum tersimpan di perangkat. Buka sekali saat online agar dapat dibaca kembali tanpa internet.');
         }
-        if (storedFile?.documentId && storedFile.documentId !== doc.id) {
-          throw new Error('Identitas file tidak cocok dengan dokumen yang dipilih. Pratinjau dibatalkan demi mencegah file yang salah ditampilkan.');
-        }
-        const rawFile = storedFile?.blob || storedFile?.file;
-        if (!rawFile) throw new Error('Berkas tidak tersedia di penyimpanan lokal offline.');
-        const safePreviewMimeType = doc.fileType === 'PDF'
-          ? 'application/pdf'
-          : doc.fileType === 'XLSX'
-            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        blob = new Blob([rawFile as BlobPart], { type: safePreviewMimeType });
-        fileName = storedFile?.fileName || fileName;
+        const rawFile = storedFile.blob || storedFile.file;
+        if (!rawFile) throw new Error('Salinan offline dokumen tidak ditemukan.');
+        blob = rawFile instanceof Blob ? rawFile : new Blob([rawFile as BlobPart], { type: storedFile.mimeType || 'application/octet-stream' });
+        fileName = storedFile.fileName || fileName;
       }
       let html = '';
       if (doc.fileType === 'XLSX') {
@@ -1428,7 +1499,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
               ) : !originalFileUrl ? (
                 <div className="h-full min-h-48 flex items-center justify-center text-sm text-neutral-300">Memuat file asli dari penyimpanan lokal...</div>
               ) : originalFileType === 'PDF' ? (
-                <iframe title={originalFileName} src={originalFileUrl} className="w-full h-full min-h-[65vh] rounded-lg bg-white" />
+                <MobileSafePdfPreview fileUrl={originalFileUrl} fileName={originalFileName} />
               ) : originalFileType === 'DOCX' ? (
                 <div className="h-full min-h-64 flex flex-col items-center justify-center gap-4 text-center px-5">
                   <FileText className="w-14 h-14 text-[#A855F7]" />
