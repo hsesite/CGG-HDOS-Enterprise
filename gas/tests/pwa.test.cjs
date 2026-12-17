@@ -20,8 +20,8 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
   assert.equal(parsed.display, 'standalone');
   assert.equal(parsed.start_url, './');
   assert.equal(parsed.scope, './');
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg' && icon.sizes === '192x192' && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg' && icon.sizes === '512x512' && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
+  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=8' && icon.sizes === '192x192' && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
+  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=8' && icon.sizes === '512x512' && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
   assert.ok(fs.existsSync(path.join(root, 'public', 'logo-cgg.jpeg')));
   assert.ok(installIcon.includes('width="512" height="512" viewBox="0 0 512 512"'));
   assert.ok(installIcon.includes('data:image/jpeg;base64,'));
@@ -33,6 +33,16 @@ test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
   assert.match(html, /rel="apple-touch-icon"/);
   assert.ok(html.includes("rel=\"icon\" type=\"image/svg+xml\" href=\"./icons/cgg-icon.svg\""));
   assert.match(html, /theme-color/);
+});
+
+
+test('inspection form dialog is portaled to the document body and cannot be clipped by mobile workspace ancestors', () => {
+  const inspection = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'InspectionModule.tsx'), 'utf8');
+  const styles = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
+  assert.match(inspection, /import \\{ createPortal \\} from 'react-dom'/);
+  assert.match(inspection, /createPortal\\([\\s\\S]*?document\\.body/);
+  assert.match(inspection, /max-h-\\[100dvh\\]/);
+  assert.doesNotMatch(styles, /\\.hdos-mobile-content \\[role="dialog"\\] \\{/);
 });
 
 test('production frontend registers the service worker relative to the deployed base path', () => {
