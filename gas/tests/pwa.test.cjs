@@ -39,9 +39,9 @@ test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
 test('inspection form dialog is portaled to the document body and cannot be clipped by mobile workspace ancestors', () => {
   const inspection = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'InspectionModule.tsx'), 'utf8');
   const styles = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
-  assert.match(inspection, /import \\{ createPortal \\} from 'react-dom'/);
-  assert.match(inspection, /createPortal\\([\\s\\S]*?document\\.body/);
-  assert.match(inspection, /max-h-\\[100dvh\\]/);
+  assert.match(inspection, /import \{ createPortal \} from 'react-dom'/);
+  assert.match(inspection, /createPortal\([\s\S]*?document\.body/);
+  assert.match(inspection, /max-h-\[100dvh\]/);
   assert.doesNotMatch(styles, /\\.hdos-mobile-content \\[role="dialog"\\] \\{/);
 });
 
