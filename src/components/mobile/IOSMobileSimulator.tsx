@@ -155,6 +155,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           </div>
 
           {/* Dynamic Module Content inside Mobile */}
+          <div className="hdos-mobile-content min-w-0 w-full relative">
           <Suspense fallback={<div className="flex min-h-40 flex-col items-center justify-center gap-3 text-sm text-neutral-400" role="status" aria-live="polite"><img src={cggLogo} alt="Logo CGG" className="h-12 w-12 rounded-xl bg-transparent object-cover animate-pulse" /><span>Memuat modul operasional...</span></div>}>
           {activeTab === 'dashboard' && canAccessModule(currentUser, 'dashboard') && <DashboardModule />}
           {activeTab === 'inspection' && canAccessModule(currentUser, 'inspection') && <InspectionModule />}
@@ -168,6 +169,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           {activeTab === 'sync' && canAccessModule(currentUser, 'sync') && <SyncModule />}
           {activeTab === 'settings' && canAccessModule(currentUser, 'settings') && <><SettingsModule /><RoleVerificationPanel /></>}
           </Suspense>
+          </div>
         </div>
 
         {/* Mobile quick access for secondary operational modules */}
