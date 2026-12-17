@@ -3425,7 +3425,8 @@ test('PICA UI reviewer visibility and return permissions match backend HSE roles
   assert.match(picaUiSource, /const isVerifiedReviewer = sessionUser\?\.roleVerified === true && sessionRoles\.some\(\(role\) => \['Foreman Safety', 'SPV HSE'\]\.includes\(role\)\)/);
   assert.doesNotMatch(picaUiSource, /const isVerifiedReviewer =[^;]*'KTT'|'Project Manager'/);
   assert.match(picaUiSource, /isVerifiedReviewer && selectedPica\.status === 'WAITING_HSE'[\s\S]*?Kembalikan ke PIC/);
-  assert.match(picaUiSource, /canClosePica && \(isAdminCGG \? selectedPica\.status !== 'CLOSED' : selectedPica\.status === 'WAITING_HSE'\)[\s\S]*?Validasi & Close PICA/);\n  assert.match(picaUiSource, /isPIC = \(pica: PICA\) => isAdminCGG \|\|/);\n  assert.match(picaStoreSource, /if \(!isAdminCGG && current\.status !== 'WAITING_HSE'\)/);
+  assert.match(picaUiSource, /canClosePica && \(isAdminCGG \? selectedPica\.status !== 'CLOSED' : selectedPica\.status === 'WAITING_HSE'\)[\s\S]*?Validasi & Close PICA/);
+  assert.match(picaUiSource, /isPIC = \(pica: PICA\) => isAdminCGG \|\|/);\n  assert.match(picaStoreSource, /if \(!isAdminCGG && current\.status !== 'WAITING_HSE'\)/);
   assert.match(picaStoreSource, /const canReturnToPIC = sessionUser\?\.roleVerified === true && \(sessionUser\.roles \|\| \[\]\)\.some\(\(candidateRole\) => \['Foreman Safety', 'SPV HSE'\]\.includes\(candidateRole\)\)/);
   assert.match(picaStoreSource, /if \(!canReturnToPIC\) throw new Error\('Pengembalian PICA hanya dapat dilakukan Foreman Safety atau SPV HSE yang telah diverifikasi\.'/);
 });
