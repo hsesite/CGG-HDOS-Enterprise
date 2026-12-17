@@ -223,7 +223,7 @@ function setup() {
   SpreadsheetApp.flush();
 
   Logger.log(
-    'HDOS C-1E-G setup selesai. Database siap digunakan.'
+    'HDOS C-1E-H-ADMIN-QUEUE-RECOVERY setup selesai. Database siap digunakan.'
   );
 }
 
