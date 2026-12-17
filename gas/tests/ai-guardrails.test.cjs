@@ -64,7 +64,7 @@ test('PICA final closure is restricted to verified SPV HSE after both sequential
   const pica = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'PICAModule.tsx'), 'utf8');
   assert.match(pica, /const isHSEValidator = sessionUser\?\.roleVerified === true && sessionRoles\.includes\('SPV HSE'\)/);
   assert.match(pica, /const canClosePica = isAdminCGG \|\| isHSEValidator/);
-  assert.match(pica, /selectedPica\.status !== 'WAITING_HSE' \|\| !canClosePica \|\| \(!isAdminCGG && \(!stages\.foreman \|\| !stages\.spvHse\)\)/);
+  assert.match(pica, /!canClosePica \|\| \(!isAdminCGG && \(selectedPica\.status !== 'WAITING_HSE' \|\| !stages\.foreman \|\| !stages\.spvHse\)\)/);\n  assert.match(pica, /isAdminCGG \? selectedPica\.status !== 'CLOSED' : selectedPica\.status === 'WAITING_HSE'/);
   assert.match(pica, /Admin CGG memiliki otoritas tertinggi untuk melakukan penutupan PICA/);
   assert.doesNotMatch(pica, /const isHSEValidator = .*Foreman Safety.*SPV HSE/);
 });
