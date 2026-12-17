@@ -156,7 +156,11 @@ export const MenuBar: React.FC = () => {
 
         {/* Desktop / iOS Mobile Mode Switcher */}
         <button
-          onClick={() => store.setMobileMode(!store.isMobileMode)}
+          onClick={() => {
+            const nextMobileMode = !store.isMobileMode;
+            window.localStorage.setItem('hdos_display_mode', nextMobileMode ? 'mobile' : 'desktop');
+            store.setMobileMode(nextMobileMode);
+          }}
           title={store.isMobileMode ? 'Beralih ke Tampilan macOS Desktop' : 'Beralih ke Tampilan iOS 18 Mobile'}
           className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-neutral-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
         >
