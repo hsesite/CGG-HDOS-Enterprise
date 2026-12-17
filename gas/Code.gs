@@ -1119,7 +1119,7 @@ function handleRoute_(
     const base64 = String(input.fileBase64 || '');
     if (allowedMimeTypes.indexOf(mimeType) < 0) return error_(400, 'Foto harus berformat JPG, PNG, atau WEBP.');
     if (!base64 || base64.length > 7000000) return error_(400, 'Foto wajib diisi dan ukuran maksimal 5 MB.');
-    const companyCode = String(user.companyCode || '').trim().toUpperCase();
+    const companyCode = isAdminCGG_(user) ? 'CGG' : String(user.companyCode || '').trim().toUpperCase();
     if (!companyCode) return error_(403, 'Akun belum memiliki perusahaan untuk penyimpanan foto.');
     if (companyCode !== 'CGG') {
       const registeredCompany = findCompanyRegistry_(companyCode);
@@ -3656,7 +3656,21 @@ function assertTenantOwnershipUnchanged_(existingRecord, requestedPayload, user)
 
 function applyRecordScope_(entity, record, user, creating) {
   const roles = user.roles || [];
-  if (isAdminCGG_(user)) return record;
+  if (isAdminCGG_(user)) {
+    // Admin CGG has a global administrative role, but new records still need
+    // an explicit tenant owner so Drive uploads, PICA validation, and Sheets
+    // indexes resolve consistently. Existing record ownership is preserved
+    // on UPDATE because this branch only stamps tenant fields on CREATE.
+    const adminRecord = Object.assign({}, record);
+    if (creating) {
+      adminRecord.companyCode = 'CGG';
+      adminRecord.parentCompanyCode = '';
+      delete adminRecord.contractorCode;
+      delete adminRecord.subcontractorCode;
+      delete adminRecord.subkonCode;
+    }
+    return adminRecord;
+  }
   if (isReadOnlyController_(user) && user.roleVerified === true) throw httpError_(403, 'Akun pengawas KTT/SPT/SPV/PJO/SPV HSE/Foreman Safety bersifat baca-saja; gunakan alur persetujuan khusus jika tersedia.');
   // Resolve a privileged company role before considering a secondary Employee role.
   // This mirrors the route-level Employee restriction for multi-role accounts.
