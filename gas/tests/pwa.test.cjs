@@ -27,7 +27,7 @@ test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
   assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
   assert.match(html, /apple-mobile-web-app-capable/);
   assert.match(html, /rel="apple-touch-icon"/);
-  assert.ok(html.includes("rel=\"icon\" type=\"image/svg+xml\" href=\"./icons/hdos-icon.svg\""));
+  assert.ok(html.includes("rel=\"icon\" type=\"image/jpeg\" href=\"./logo-cgg.png.jpeg\""));
   assert.match(html, /theme-color/);
 });
 
