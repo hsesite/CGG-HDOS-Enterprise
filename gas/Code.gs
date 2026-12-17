@@ -3348,8 +3348,10 @@ function setGoogleSubject_(userId, subject) {
 }
 
 function isAdminCGG_(user) {
-  // KTT is a technical role, never an administrator role. Only explicit Admin CGG grants administration.
-  return Boolean(user && user.roles && user.roles.indexOf('Admin CGG') !== -1);
+  // KTT is a technical role, never an administrator role. Only the explicit Admin CGG role grants administration.
+  // Normalize whitespace because the users sheet is the authoritative role source for every API request.
+  const roles = user && Array.isArray(user.roles) ? user.roles : [];
+  return roles.some(function(role) { return String(role || '').trim() === 'Admin CGG'; });
 }
 
 function isCompanyAdmin_(user) {
@@ -3866,7 +3868,7 @@ function findUserByEmail_(email) {
     if (String(rows[i][1] || '').trim().toLowerCase() !== String(email).trim().toLowerCase()) continue;
     return {
       id: String(rows[i][0] || ''), email: String(rows[i][1] || ''), password: String(rows[i][2] || ''),
-      displayName: String(rows[i][3] || ''), roles: [String(rows[i][4] || 'Employee')], status: String(rows[i][5] || 'INACTIVE'),
+      displayName: String(rows[i][3] || ''), roles: [String(rows[i][4] || 'Employee').trim()], status: String(rows[i][5] || 'INACTIVE'),
       passwordHash: String(rows[i][6] || ''), passwordSalt: String(rows[i][7] || ''), googleSub: String(rows[i][8] || ''), companyCode: String(rows[i][9] || ''), parentCompanyCode: String(rows[i][10] || ''), position: String(rows[i][11] || ''), department: String(rows[i][12] || ''), section: String(rows[i][13] || ''), roleVerified: String(rows[i][14] || '').toUpperCase() === 'TRUE' || rows[i][14] === true, requestedLevel: String(rows[i][15] || '')
     };
   }
