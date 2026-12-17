@@ -3757,8 +3757,10 @@ test('idempotent replay of a closed Hazard-origin PICA repairs a missing linked 
 
   assert.match(updateSource, /if \(replayedUpdate\) \{[\s\S]*?entity === 'picas'[\s\S]*?item\.status[\s\S]*?'CLOSED'[\s\S]*?item\.source[\s\S]*?'HAZARD'[\s\S]*?syncHazardClosedFromPica_\(item, null\)/,
     'a replayed CLOSED Hazard PICA must retry linked Hazard synchronization');
-  assert.match(helperSource, /if \(String\(hazard\.status \|\| ''\)\.trim\(\)\.toUpperCase\(\) === 'CLOSED'\) return null/,
+  assert.match(helperSource, /String\(match\.hazard\.status \|\| ''\)\.trim\(\)\.toUpperCase\(\) === 'CLOSED'\) return null/,
     'repeated reconciliation must not rewrite an already CLOSED Hazard');
-  assert.match(helperSource, /sourceRefCode[\s\S]*?companyCode/,
-    'Hazard matching must retain source reference and tenant scope');
+  assert.match(helperSource, /sourceRefCode[\s\S]*?companyCode[\s\S]*?hazardCompany !== companyCode/,
+    'Hazard matching must retain tenant scope whenever company metadata is available');
+  assert.match(helperSource, /matches\.length !== 1/,
+    'legacy matching without company metadata must reject ambiguous Hazard links');
 });
