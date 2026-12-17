@@ -3231,7 +3231,2397 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
       let belongsToTenantFolder = false;
       const parents = evidenceFile.getParents();
       while (parents.hasNext()) if (parents.next().getId() === expectedFolderId) belongsToTenantFolder = true;
-      if (!expectedFolderId || !belongsToTenantFolder || evidenceFile.getUrl() !== String(requestedPayload.evidencePhotoUrl || existingRecord.evidencePhotoUrl || '') || !/^image\/(jpeg|png|webp)$/i.test(evidenceFile.getMimeType())) return error_(403, 'Foto bukti tidak valid atau bukan milik penyimpanan perusahaan ini.');
+      if (!expectedFolderId || !belongsToTenantFolder || evidenceFile.getUrl() !== String(requestedPayload.evidencePhotoUrl || existingRecord.evidencePhotoUrl || '') || !(new RegExp('^image/(jpeg|png|webp)(evidenceFile.getMimeType())) return error_(403, 'Foto bukti tidak valid atau bukan milik penyimpanan perusahaan ini.');
+    } catch (evidenceError) {
+      return error_(400, 'Foto bukti tidak ditemukan di Google Drive. Unggah ulang sebelum mengajukan PICA.');
+    }
+    requestedPayload.submittedAt = new Date().toISOString();
+    requestedPayload.closeRequestedAt = requestedPayload.submittedAt;
+    requestedPayload.rejectionReason = '';
+  }
+
+  if (nextStatus === 'CLOSED' && oldStatus !== 'CLOSED') {
+    if (!isFinalPicaCloser) return error_(403, 'Penutupan akhir PICA hanya dapat dilakukan SPV HSE yang telah diverifikasi.');
+    // Admin CGG has an explicit emergency/administrative close override in the UI.
+    // Keep the normal PIC -> WAITING_HSE -> two approvals path mandatory for SPV HSE,
+    // but do not reject the documented Admin CGG direct-close workflow.
+    if (!isAdmin && oldStatus !== 'WAITING_HSE') return error_(409, 'PICA belum diajukan PIC untuk validasi HSE.');
+    if (isAdmin) {
+      if (!['OPEN', 'PROGRESS', 'WAITING_HSE'].includes(oldStatus)) return error_(409, 'Status PICA tidak dapat ditutup langsung oleh Admin CGG.');
+      if (!String(requestedPayload.correctiveAction || existingRecord.correctiveAction || '').trim()) return error_(400, 'Admin wajib mengisi tindakan perbaikan sebelum menutup PICA.');
+      if (String(existingRecord.source || '').trim().toUpperCase() === 'HAZARD' && !String(requestedPayload.closureMethod || existingRecord.closureMethod || '').trim()) return error_(400, 'Admin wajib mengisi metode penutupan Hazard.');
+      const evidenceFileId = String(requestedPayload.evidencePhotoFileId || existingRecord.evidencePhotoFileId || '').trim();
+      const evidenceUrl = String(requestedPayload.evidencePhotoUrl || existingRecord.evidencePhotoUrl || '').trim();
+      if (!evidenceFileId || !evidenceUrl) return error_(400, 'Admin wajib melampirkan foto bukti penyelesaian.');
+      try {
+        const evidenceFile = DriveApp.getFileById(evidenceFileId);
+        const companyCode = String(existingRecord.companyCode || user.companyCode || 'CGG').trim().toUpperCase();
+        const folderKey = 'HDOS_PHOTO_FOLDER_' + companyCode.replace(/[^A-Z0-9_-]/g, '_');
+        const expectedFolderId = PropertiesService.getScriptProperties().getProperty(folderKey);
+        let belongsToTenantFolder = false;
+        const parents = evidenceFile.getParents();
+        while (parents.hasNext()) if (parents.next().getId() === expectedFolderId) belongsToTenantFolder = true;
+        if (!expectedFolderId || !belongsToTenantFolder || evidenceFile.getUrl() !== evidenceUrl || !/^image\\/(jpeg|png|webp)$/i.test(evidenceFile.getMimeType())) return error_(403, 'Foto bukti tidak valid atau bukan milik penyimpanan perusahaan ini.');
+      } catch (evidenceError) {
+        return error_(400, 'Foto bukti tidak ditemukan di Google Drive. Unggah ulang sebelum menutup PICA.');
+      }
+    }
+    const approvalStages = existingRecord.approvalStages || {};
+    if (!isAdmin && (approvalStages.foreman !== true || approvalStages.spvHse !== true)) {
+      return error_(409, 'Penutupan PICA memerlukan persetujuan Foreman Safety dan SPV HSE secara berurutan.');
+    }
+    requestedPayload.hseValidatedBy = String(user.displayName || user.email || '');
+    requestedPayload.hseValidatedRole = isAdmin ? 'Admin CGG' : 'SPV HSE';
+    requestedPayload.hseValidatedByUserId = String(user.id || '').trim();
+    requestedPayload.hseValidatedByEmail = String(user.email || '').trim().toLowerCase();
+    requestedPayload.adminOverride = isAdmin;
+    requestedPayload.hseValidatedAt = new Date().toISOString();
+    requestedPayload.completionDate = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd');
+  }
+
+  if (nextStatus === 'PROGRESS' && oldStatus === 'WAITING_HSE') {
+    const approvalStages = existingRecord.approvalStages || {};
+    if (approvalStages.foreman === true || approvalStages.spvHse === true) {
+      return error_(409, 'PICA tidak dapat dikembalikan setelah proses persetujuan dimulai.');
+    }
+    if (!isHSEValidator) return error_(403, 'Hanya Foreman Safety atau SPV HSE yang dapat mengembalikan PICA kepada PIC.');
+    if (!String(requestedPayload.rejectionReason || '').trim()) return error_(400, 'Alasan pengembalian wajib diisi.');
+  }
+
+  if (nextStatus !== oldStatus && ['OPEN', 'PROGRESS', 'WAITING_HSE', 'CLOSED', 'OVERDUE'].indexOf(nextStatus) === -1) {
+    return error_(400, 'Status PICA tidak valid.');
+  }
+  return null;
+}
+
+function createSessionResponse_(user) {
+  if (!isUserCompanyActive_(user)) return error_(403, 'Perusahaan akun tidak aktif atau relasi Contractor induk tidak valid.');
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const sessionUser = { id: user.id, email: user.email, displayName: user.displayName, roles: user.roles, status: user.status, companyCode: user.companyCode || '', parentCompanyCode: user.parentCompanyCode || '', position: user.position || '', department: user.department || '', section: user.section || '', roleVerified: user.roleVerified === true, requestedLevel: user.requestedLevel || '' };
+  const sessionRecord = Object.assign({}, sessionUser, {
+    issuedAt: Date.now(),
+    expiresAt: Date.now() + (CONFIG.SESSION_TTL * 1000)
+  });
+  PropertiesService.getScriptProperties().setProperty('session:' + token, JSON.stringify(sessionRecord));
+  CacheService.getScriptCache().put('session:' + token, JSON.stringify(sessionRecord), CONFIG.SESSION_TTL);
+  return success_({ token: token, user: publicUser_(sessionUser) });
+}
+
+function passwordHash_(password, salt) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(salt) + ':' + String(password), Utilities.Charset.UTF_8);
+  return Utilities.base64EncodeWebSafe(bytes);
+}
+
+// Compare fixed-format password hashes without stopping at the first differing character.
+// This reduces timing leakage during hash verification; it does not replace a slow password KDF.
+function constantTimeStringEquals_(left, right) {
+  const a = String(left || '');
+  const b = String(right || '');
+  const maxLength = Math.max(a.length, b.length);
+  let difference = a.length ^ b.length;
+  for (let i = 0; i < maxLength; i++) {
+    difference |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return difference === 0;
+}
+
+function migrateLegacyPassword_(user, password) {
+  const sheet = getSheet_('users');
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(user.id)) {
+      const salt = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+      sheet.getRange(i + 1, 3).setValue('');
+      sheet.getRange(i + 1, 7, 1, 2).setValues([[passwordHash_(password, salt), salt]]);
+      user.password = '';
+      user.passwordHash = passwordHash_(password, salt);
+      user.passwordSalt = salt;
+      break;
+    }
+  }
+}
+
+function setGoogleSubject_(userId, subject) {
+  const sheet = getSheet_('users');
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) if (String(rows[i][0]) === String(userId)) { sheet.getRange(i + 1, 9).setValue(subject); return; }
+}
+
+function isAdminCGG_(user) {
+  // KTT is a technical role, never an administrator role. Only explicit Admin CGG grants administration.
+  return Boolean(user && user.roles && user.roles.indexOf('Admin CGG') !== -1);
+}
+
+function isCompanyAdmin_(user) {
+  return Boolean(user && user.roles && user.roles.indexOf('Company Admin') !== -1);
+}
+
+function canPublishForms_(user) {
+  return isAdminCGG_(user) || isCompanyAdmin_(user);
+}
+
+function canMonitorPicas_(user) {
+  if (!user) return false;
+  const roles = user.roles || [];
+  return isAdminCGG_(user) || isCompanyAdmin_(user) ||
+    (user.roleVerified === true && roles.some(function(role) {
+      return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0;
+    }));
+}
+
+function isReadOnlyController_(user) {
+  const roles = user && user.roles || [];
+  return roles.some(function(role) { return ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'].indexOf(role) >= 0; });
+}
+
+function isCompanyScopedRole_(user) {
+  const roles = user && user.roles || [];
+  return roles.some(function(role) { return ['Company Admin', 'Contractor', 'Subkon', 'Employee', 'Crew', 'Foreman', 'Supervisor', 'Superintendent', 'KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC'].indexOf(role) >= 0; });
+}
+
+function canManageCompany_(actor, targetCompanyCode) {
+  if (isAdminCGG_(actor)) return true;
+  if (!isCompanyAdmin_(actor)) return false;
+  const ownCode = String(actor.companyCode || '').trim().toUpperCase();
+  const targetCode = String(targetCompanyCode || '').trim().toUpperCase();
+  if (!ownCode || !targetCode) return false;
+  if (ownCode === 'CGG' && targetCode === 'CGG') return true;
+  const ownCompany = findCompanyRegistry_(ownCode);
+  if (!ownCompany || ownCompany.status !== 'ACTIVE') return false;
+  if (ownCode === targetCode) return true;
+  const targetCompany = findCompanyRegistry_(targetCode);
+  return Boolean(ownCompany.role === 'Contractor' && targetCompany && targetCompany.status === 'ACTIVE' && targetCompany.role === 'Subkon' && targetCompany.parentCompanyCode === ownCode);
+}
+
+function listPublicUsers_() {
+  const sheet = getSheet_('users');
+  const rows = sheet.getDataRange().getValues();
+  return rows.slice(1).filter(row => row[0]).map(row => ({
+    id: String(row[0]), email: String(row[1] || ''), displayName: String(row[3] || ''),
+    roles: [String(row[4] || 'Subkon')], status: String(row[5] || 'INACTIVE'),
+    companyCode: String(row[9] || ''), parentCompanyCode: String(row[10] || ''),
+    position: String(row[11] || ''), department: String(row[12] || ''), section: String(row[13] || ''), roleVerified: String(row[14] || '').toUpperCase() === 'TRUE' || row[14] === true, requestedLevel: String(row[15] || '')
+  }));
+}
+
+function createManagedUser_(payload, actor) {
+  const input = isObject_(payload) ? payload : {};
+  const displayName = String(input.displayName || '').trim();
+  const email = String(input.email || '').trim().toLowerCase();
+  const password = String(input.password || '');
+  const role = String(input.role || 'Employee');
+  const companyCode = String(input.companyCode || actor.companyCode || '').trim().toUpperCase();
+  const isCGG = isAdminCGG_(actor);
+  const isCGGCompanyAdmin = isCompanyAdmin_(actor) && String(actor.companyCode || '').trim().toUpperCase() === 'CGG' && companyCode === 'CGG';
+  const canManageCGGUsers = isCGG || isCGGCompanyAdmin;
+  const isInternalCGG = companyCode === 'CGG' && canManageCGGUsers;
+  const company = companyCode && !isInternalCGG ? findCompanyRegistry_(companyCode) : null;
+  const parentCompanyCode = company && company.role === 'Subkon' ? company.parentCompanyCode : '';
+  const companyAdminRoles = ['PJO', 'SPV HSE', 'Foreman Safety', 'Superintendent', 'Supervisor', 'Foreman', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+  const cggRoles = ['Company Admin', 'KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'PJO', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+  const seniorRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'PJO'];
+  if (displayName.length < 2) return error_(400, 'Nama karyawan minimal 2 karakter.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return error_(400, 'Format email tidak valid.');
+  if (password.length < 12) return error_(400, 'Password minimal 12 karakter.');
+  if ((canManageCGGUsers && cggRoles.indexOf(role) === -1) || (!canManageCGGUsers && companyAdminRoles.indexOf(role) === -1)) return error_(403, 'Jenis akun tidak diizinkan untuk peran Anda. Admin hanya dapat mendaftarkan akun sesuai cakupan perusahaannya.');
+  if (role === 'Company Admin' && !isCGG) return error_(403, 'Hanya Admin CGG yang dapat menunjuk Admin Perusahaan.');
+  if (findUserByEmail_(email)) return error_(409, 'Email sudah terdaftar.');
+  if (isInternalCGG) {
+    // Internal CGG personnel may use their verified Google/Gmail account.
+    // Privileged access still requires server-side role verification.
+  } else {
+    if (!company || company.status !== 'ACTIVE') return error_(400, 'Perusahaan harus terdaftar aktif pada master perusahaan.');
+    if (!isCGG && !canManageCompany_(actor, companyCode)) return error_(403, 'Admin Perusahaan hanya dapat membuat akun dalam cakupan perusahaan sendiri dan subkon yang terdaftar di bawahnya.');
+    if ((role === 'Contractor' && company.role !== 'Contractor') || (role === 'Subkon' && company.role !== 'Subkon')) return error_(400, 'Jenis akun Contractor/Subkon harus sesuai kategori master perusahaan.');
+  }
+  if (role === 'Company Admin' && !isCGG) return error_(403, 'Hanya Admin CGG yang dapat menunjuk Admin Perusahaan.');
+  // New elevated roles must be explicitly verified in the Admin CGG verification panel.
+  const roleVerified = false;
+  const salt = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const user = { id: Utilities.getUuid(), email: email, password: '', displayName: displayName, roles: [role], status: 'ACTIVE', passwordSalt: salt, passwordHash: passwordHash_(password, salt), googleSub: '', companyCode: isInternalCGG ? 'CGG' : companyCode, parentCompanyCode: parentCompanyCode, position: String(input.position || role).trim(), department: String(input.department || '').trim(), section: String(input.section || '').trim(), roleVerified: roleVerified };
+  const userRow = [user.id, user.email, '', user.displayName, role, 'ACTIVE', user.passwordHash, user.passwordSalt, '', user.companyCode, user.parentCompanyCode, user.position, user.department, user.section, roleVerified];
+  if (!appendUniqueUser_(email, userRow)) return error_(409, 'Email sudah terdaftar.');
+  logAudit_(actor, 'USER_CREATED_' + role.toUpperCase().replace(/ /g, '_'), 'users', user.id, { targetEmail: user.email, role: role, companyCode: user.companyCode, status: 'ACTIVE', roleVerified: roleVerified });
+  return success_(publicUser_(user));
+}
+
+
+function revokeUserSessions_(userId) {
+  const properties = PropertiesService.getScriptProperties();
+  const allProperties = properties.getProperties();
+  const cache = CacheService.getScriptCache();
+  let revokedCount = 0;
+  Object.keys(allProperties).forEach(function(key) {
+    if (key.indexOf('session:') !== 0) return;
+    let session = null;
+    try { session = JSON.parse(allProperties[key]); } catch (err) { session = null; }
+    if (session && String(session.id || '') === String(userId)) {
+      properties.deleteProperty(key);
+      cache.remove(key);
+      revokedCount += 1;
+    }
+  });
+  return revokedCount;
+}
+
+function isRoleAllowedForCompany_(role, companyCode, companyRole) {
+  const code = String(companyCode || '').trim().toUpperCase();
+  const assignedRole = String(role || '').trim();
+  if (!code || !assignedRole) return false;
+  if (assignedRole === 'Admin CGG') return false; // Bootstrap/admin promotion is a separate controlled process.
+  if (code === 'CGG') {
+    const cggRoles = ['Company Admin', 'KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+    return cggRoles.indexOf(assignedRole) >= 0;
+  }
+  if (assignedRole === 'Company Admin') return false;
+  if (assignedRole === 'Contractor') return companyRole === 'Contractor';
+  if (assignedRole === 'Subkon') return companyRole === 'Subkon';
+  const contractorRoles = ['PJO', 'SPV HSE', 'Foreman Safety', 'Superintendent', 'Supervisor', 'Foreman', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+  return (companyRole === 'Contractor' || companyRole === 'Subkon') && contractorRoles.indexOf(assignedRole) >= 0;
+}
+
+function updateUserAccessCore_(userId, payload, actor, auditOut) {
+  const input = isObject_(payload) ? payload : {};
+  const allowedRoles = ['Company Admin', 'Contractor', 'Subkon', 'KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'PJO', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+  const role = input.role === undefined ? null : String(input.role);
+  const status = input.status === undefined ? null : String(input.status).toUpperCase();
+  const companyCode = input.companyCode === undefined ? null : String(input.companyCode || '').trim().toUpperCase();
+  const parentCompanyCode = input.parentCompanyCode === undefined ? null : String(input.parentCompanyCode || '').trim().toUpperCase();
+  const hasVerificationUpdate = Object.prototype.hasOwnProperty.call(input, 'roleVerified');
+  if (!isAdminCGG_(actor) && hasVerificationUpdate) return error_(403, 'Hanya Admin CGG yang dapat memverifikasi jabatan.');
+  if (hasVerificationUpdate && typeof input.roleVerified !== 'boolean') return error_(400, 'roleVerified harus berupa boolean.');
+  if (role !== null && allowedRoles.indexOf(role) === -1) return error_(400, 'Jenis akun tidak valid.');
+  if (!isAdminCGG_(actor) && (companyCode !== null || parentCompanyCode !== null)) return error_(403, 'Admin Perusahaan tidak dapat mengubah relasi perusahaan akun.');
+  const companyAdminAssignableRoles = ['PJO', 'SPV HSE', 'Foreman Safety', 'Superintendent', 'Supervisor', 'Foreman', 'Safety Officer', 'Paramedis', 'Contractor PIC', 'Employee'];
+  if (!isAdminCGG_(actor) && role !== null && (!isCompanyAdmin_(actor) || companyAdminAssignableRoles.indexOf(role) === -1)) return error_(403, 'Admin Perusahaan hanya dapat menetapkan jabatan operasional dalam cakupan perusahaannya.');
+  if (status !== null && ['ACTIVE', 'INACTIVE'].indexOf(status) === -1) return error_(400, 'Status akun tidak valid.');
+  const sheet = getSheet_('users');
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) !== String(userId)) continue;
+    const previousRole = String(rows[i][4] || 'Employee');
+    const previousStatus = String(rows[i][5] || 'ACTIVE');
+    const previousCompanyCode = String(rows[i][9] || '').trim().toUpperCase();
+    const previousRoleVerified = String(rows[i][14] || '').toUpperCase() === 'TRUE' || rows[i][14] === true;
+    const nextRole = role || previousRole;
+    const existingCompanyCode = previousCompanyCode;
+    if (!isAdminCGG_(actor) && (!canManageCompany_(actor, existingCompanyCode) || String(rows[i][4] || '') === 'Company Admin')) return error_(403, 'Admin Perusahaan tidak dapat mengelola akun di luar cakupannya atau mengubah Admin Perusahaan.');
+    const nextCompany = companyCode === null ? String(rows[i][9] || '') : companyCode;
+    const nextParent = parentCompanyCode === null ? String(rows[i][10] || '') : parentCompanyCode;
+    const nextCompanyRegistry = nextCompany === 'CGG' ? null : findCompanyRegistry_(nextCompany);
+    const effectiveCompanyRole = nextCompany === 'CGG' ? 'CGG' : (nextCompanyRegistry && nextCompanyRegistry.role);
+    const isExistingAdminAccount = nextRole === 'Admin CGG' && previousRole === 'Admin CGG' && isAdminCGG_(actor);
+    if (!isExistingAdminAccount && !isRoleAllowedForCompany_(nextRole, nextCompany, effectiveCompanyRole)) {
+      return error_(403, 'Jabatan tidak sesuai dengan kategori perusahaan. KTT/PM dan Admin Perusahaan hanya untuk CGG; PJO dan jabatan operasional mengikuti master Contractor/Subkon.');
+    }
+    if (role !== null || companyCode !== null || parentCompanyCode !== null) {
+      if (nextCompany !== 'CGG') {
+        if (!nextCompany) return error_(400, 'Kode perusahaan wajib untuk akun perusahaan.');
+        const company = findCompanyRegistry_(nextCompany);
+        if (!company || company.status !== 'ACTIVE') return error_(400, 'Perusahaan tidak terdaftar aktif pada master perusahaan.');
+        if (['Contractor', 'Subkon'].indexOf(nextRole) >= 0 && company.role !== nextRole) return error_(400, 'Jenis akun Contractor/Subkon harus sesuai kategori master perusahaan.');
+        if (company.role === 'Subkon') {
+          const parent = findCompanyRegistry_(company.parentCompanyCode);
+          if (!parent || parent.status !== 'ACTIVE' || parent.role !== 'Contractor') return error_(400, 'Relasi Contractor induk pada master perusahaan tidak valid.');
+        }
+      } else if (!isAdminCGG_(actor)) {
+        return error_(403, 'Hanya Admin CGG yang dapat menetapkan akun internal CGG.');
+      }
+    }
+    const storedCompanyCode = nextRole === 'Admin CGG' ? '' : nextCompany;
+    const nextCompanyRecord = storedCompanyCode && storedCompanyCode !== 'CGG' ? findCompanyRegistry_(storedCompanyCode) : null;
+    const storedParentCode = nextRole === 'Admin CGG' ? '' : (nextCompanyRecord ? nextCompanyRecord.parentCompanyCode : '');
+    let roleVerified = String(rows[i][14] || '').toUpperCase() === 'TRUE' || rows[i][14] === true;
+    if (role !== null && role !== String(rows[i][4] || '')) roleVerified = false;
+    if (hasVerificationUpdate) roleVerified = input.roleVerified;
+    if (roleVerified && ['KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'PJO'].indexOf(nextRole) === -1) roleVerified = false;
+    const position = input.position === undefined ? String(rows[i][11] || '') : String(input.position || '').trim();
+    if (input.position !== undefined && !isAdminCGG_(actor) && !isCompanyAdmin_(actor)) return error_(403, 'Hanya Admin CGG atau Admin Perusahaan yang dapat menetapkan jabatan dalam cakupannya.');
+    sheet.getRange(i + 1, 5).setValue(nextRole);
+    if (status !== null) sheet.getRange(i + 1, 6).setValue(status);
+    sheet.getRange(i + 1, 10, 1, 2).setValues([[storedCompanyCode, storedParentCode]]);
+    sheet.getRange(i + 1, 12).setValue(position);
+    sheet.getRange(i + 1, 15).setValue(roleVerified);
+    auditOut.push({
+      action: hasVerificationUpdate ? (roleVerified ? 'ROLE_VERIFIED' : 'ROLE_VERIFICATION_REVOKED') : 'USER_ACCESS_UPDATED',
+      details: {
+        roleFrom: previousRole,
+        roleTo: nextRole,
+        statusFrom: previousStatus,
+        statusTo: status || previousStatus,
+        companyCodeFrom: previousCompanyCode,
+        companyCodeTo: storedCompanyCode,
+        roleVerifiedFrom: previousRoleVerified,
+        roleVerifiedTo: roleVerified,
+        position: position
+      }
+    });
+    return success_({ id: String(rows[i][0]), email: String(rows[i][1] || ''), displayName: String(rows[i][3] || ''), roles: [nextRole], status: status || String(rows[i][5] || 'ACTIVE'), companyCode: storedCompanyCode, parentCompanyCode: storedParentCode, position: position, department: String(rows[i][12] || ''), section: String(rows[i][13] || ''), roleVerified: roleVerified });
+  }
+  return error_(404, 'Akun tidak ditemukan.');
+}
+
+function updateUserAccess_(userId, payload, actor) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  const auditOut = [];
+  let result;
+  try {
+    result = updateUserAccessCore_(userId, payload, actor, auditOut);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  // Invalidate every previously issued token for this account after the
+  // authoritative user row has been committed. A later reactivation must not
+  // resurrect sessions issued before the access change.
+  if (result && result.success) revokeUserSessions_(userId);
+
+  // Audit logging acquires the same script lock, so it must run after the
+  // user-row transaction releases its lock.
+  if (result && result.success && auditOut.length) {
+    const audit = auditOut[0];
+    logAudit_(actor, audit.action, 'users', userId, audit.details);
+  }
+  return result;
+}
+
+function isOversightRole_(user) {
+  const roles = user && user.roles || [];
+  return roles.some(function(role) { return ['KTT', 'SPT', 'SPV', 'PJO', 'SPV HSE', 'Foreman Safety'].indexOf(role) >= 0; });
+}
+
+function getOversightCompanyCodes_() {
+  const allowed = {};
+  const sheet = getSheet_('companies');
+  const rows = sheet.getDataRange().getValues();
+  // Oversight scope follows every active Contractor in the approved master,
+  // so onboarding a new contractor never requires a source-code change.
+  for (let i = 1; i < rows.length; i++) {
+    const code = String(rows[i][0] || '').trim().toUpperCase();
+    const role = String(rows[i][2] || '').trim();
+    const status = String(rows[i][6] || '').trim().toUpperCase();
+    if (code && role === 'Contractor' && status === 'ACTIVE') allowed[code] = true;
+  }
+  // Include only active subcontracts whose registered parent is an active oversight root.
+  for (let i = 1; i < rows.length; i++) {
+    const code = String(rows[i][0] || '').trim().toUpperCase();
+    const parent = String(rows[i][3] || '').trim().toUpperCase();
+    const role = String(rows[i][2] || '').trim();
+    const status = String(rows[i][6] || '').trim().toUpperCase();
+    if (code && role === 'Subkon' && status === 'ACTIVE' && allowed[parent]) allowed[code] = true;
+  }
+  return allowed;
+}
+
+function isRecordVisibleToUser_(record, user) {
+  if (!record) return false;
+  if (isAdminCGG_(user)) return true;
+  if (!isCompanyScopedRole_(user)) return false;
+  const ownCompany = String(user.companyCode || '').trim().toUpperCase();
+  const parentCompany = String(user.parentCompanyCode || '').trim().toUpperCase();
+  const recordCompany = String(record.companyCode || record.contractorCode || record.ownerCompanyCode || '').trim().toUpperCase();
+  const recordSubkon = String(record.subcontractorCode || record.subkonCode || '').trim().toUpperCase();
+  const recordParent = String(record.parentCompanyCode || '').trim().toUpperCase();
+  if (!ownCompany) return false;
+  const isCggOversight = isOversightRole_(user) && user.roleVerified === true && ownCompany === 'CGG';
+
+  // Disabled or orphaned companies must lose access even if their user account remains active.
+  if (!isCggOversight && ownCompany !== 'CGG') {
+    const ownRegistry = findCompanyRegistry_(ownCompany);
+    if (!ownRegistry || ownRegistry.status !== 'ACTIVE') return false;
+    if (ownRegistry.role === 'Subkon') {
+      const parentRegistry = findCompanyRegistry_(ownRegistry.parentCompanyCode);
+      if (!parentRegistry || parentRegistry.status !== 'ACTIVE' || parentRegistry.role !== 'Contractor') return false;
+    }
+  }
+
+  // Verified CGG oversight roles share one scope: all active Contractors and their active registered Subkon.
+  if (isCggOversight) {
+    const allowed = getOversightCompanyCodes_();
+    return Boolean(allowed[recordCompany] || allowed[recordSubkon] || allowed[recordParent]);
+  }
+  // Unverified supervisory accounts behave like crew and remain within their own tenant.
+
+  if (parentCompany) return recordCompany === ownCompany || recordSubkon === ownCompany;
+  const ownRegistry = findCompanyRegistry_(ownCompany);
+  if (ownRegistry && ownRegistry.role === 'Contractor') {
+    return recordCompany === ownCompany || recordSubkon === ownCompany || recordParent === ownCompany;
+  }
+  return recordCompany === ownCompany || recordSubkon === ownCompany;
+}
+
+function requiresRoleVerification_(user) {
+  const roles = user && user.roles || [];
+  const elevatedRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'PJO'];
+  return roles.some(function(role) { return elevatedRoles.indexOf(role) !== -1; });
+}
+
+function assertVerifiedRole_(user, actionLabel) {
+  if (requiresRoleVerification_(user) && user.roleVerified !== true) {
+    throw httpError_(403, 'Jabatan belum diverifikasi. Akun hanya dapat menggunakan akses dasar sampai verifikasi disetujui.');
+  }
+}
+
+function assertTenantOwnershipUnchanged_(existingRecord, requestedPayload, user) {
+  if (isAdminCGG_(user)) return;
+  const ownershipFields = ['companyCode', 'contractorCode', 'parentCompanyCode', 'subcontractorCode', 'subkonCode', 'ownerCompanyCode'];
+  for (let index = 0; index < ownershipFields.length; index++) {
+    const field = ownershipFields[index];
+    if (!Object.prototype.hasOwnProperty.call(requestedPayload, field)) continue;
+    const currentValue = String(existingRecord && existingRecord[field] || '').trim().toUpperCase();
+    const requestedValue = String(requestedPayload[field] || '').trim().toUpperCase();
+    if (currentValue !== requestedValue) {
+      throw httpError_(403, 'Identitas kepemilikan perusahaan pada record tidak dapat diubah melalui proses edit.');
+    }
+  }
+}
+
+function applyRecordScope_(entity, record, user, creating) {
+  const roles = user.roles || [];
+  if (isAdminCGG_(user)) {
+    // Admin CGG has a global administrative role, but new records still need
+    // an explicit tenant owner so Drive uploads, PICA validation, and Sheets
+    // indexes resolve consistently. Existing record ownership is preserved
+    // on UPDATE because this branch only stamps tenant fields on CREATE.
+    const adminRecord = Object.assign({}, record);
+    if (creating) {
+      adminRecord.companyCode = 'CGG';
+      adminRecord.parentCompanyCode = '';
+      delete adminRecord.contractorCode;
+      delete adminRecord.subcontractorCode;
+      delete adminRecord.subkonCode;
+    }
+    return adminRecord;
+  }
+  if (isReadOnlyController_(user) && user.roleVerified === true) throw httpError_(403, 'Akun pengawas KTT/SPT/SPV/PJO/SPV HSE/Foreman Safety bersifat baca-saja; gunakan alur persetujuan khusus jika tersedia.');
+  // Resolve a privileged company role before considering a secondary Employee role.
+  // This mirrors the route-level Employee restriction for multi-role accounts.
+  const role = isCompanyAdmin_(user) ? 'Company Admin' : String(roles[0] || 'Employee');
+  const ownCompany = String(user.companyCode || '').trim().toUpperCase();
+  const parentCompany = String(user.parentCompanyCode || '').trim().toUpperCase();
+  if (!ownCompany) throw httpError_(403, 'Akun belum dikaitkan ke perusahaan. Hubungi administrator perusahaan.');
+  if (ownCompany !== 'CGG') {
+    const ownRegistry = findCompanyRegistry_(ownCompany);
+    if (!ownRegistry || ownRegistry.status !== 'ACTIVE') throw httpError_(403, 'Perusahaan akun tidak aktif atau tidak terdaftar pada master perusahaan.');
+    if (ownRegistry.role === 'Subkon') {
+      const parentRegistry = findCompanyRegistry_(ownRegistry.parentCompanyCode);
+      if (!parentRegistry || parentRegistry.status !== 'ACTIVE' || parentRegistry.role !== 'Contractor' || String(user.parentCompanyCode || '').trim().toUpperCase() !== String(ownRegistry.parentCompanyCode || '').trim().toUpperCase()) {
+        throw httpError_(403, 'Relasi perusahaan induk Subkon tidak aktif atau tidak valid.');
+      }
+    }
+  }
+  if (requiresRoleVerification_(user) && user.roleVerified !== true && ['inspections', 'hazards'].indexOf(entity) === -1) throw httpError_(403, 'Jabatan belum diverifikasi. Akses sementara hanya untuk laporan Inspeksi dan Hazard.');
+  if (!isCompanyAdmin_(user) && roles.indexOf('Employee') >= 0 && ['inspections', 'hazards'].indexOf(entity) === -1) throw httpError_(403, 'Akun umum hanya dapat membuat laporan Inspeksi dan Hazard.');
+  if (['Company Admin', 'Contractor', 'Subkon', 'Employee', 'Crew', 'Foreman', 'Supervisor', 'Superintendent', 'KTT', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC'].indexOf(role) === -1) throw httpError_(403, 'Akses penulisan data ditolak.');
+  const next = Object.assign({}, record);
+  if (creating) {
+    const targetSubkon = String(next.subcontractorCode || next.subkonCode || '').trim().toUpperCase();
+    if (parentCompany) {
+      if (targetSubkon && targetSubkon !== ownCompany) throw httpError_(403, 'Subkon hanya dapat membuat data untuk perusahaannya sendiri.');
+      next.subcontractorCode = ownCompany;
+    } else if (targetSubkon) {
+      const subkon = findCompanyRegistry_(targetSubkon);
+      if (!subkon || subkon.role !== 'Subkon' || subkon.status !== 'ACTIVE' || subkon.parentCompanyCode !== ownCompany) throw httpError_(403, 'Data hanya dapat ditugaskan ke Subkon aktif yang terdaftar di bawah perusahaan ini.');
+    }
+    next.companyCode = ownCompany;
+    next.contractorCode = parentCompany || ownCompany;
+    next.parentCompanyCode = parentCompany;
+    return next;
+  }
+  if (!isRecordVisibleToUser_(next, user)) throw httpError_(403, 'Anda tidak memiliki akses untuk mengubah data ini.');
+  return next;
+}
+
+function findCompanyUser_(companyCode) {
+  const rows = getSheet_('users').getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][9] || '').trim().toUpperCase() === String(companyCode).trim().toUpperCase() && String(rows[i][5] || '') === 'ACTIVE') {
+      return { id: String(rows[i][0] || ''), email: String(rows[i][1] || ''), displayName: String(rows[i][3] || ''), roles: [String(rows[i][4] || 'Subkon')], status: String(rows[i][5] || ''), companyCode: String(rows[i][9] || ''), parentCompanyCode: String(rows[i][10] || '') };
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// RESPONSE
+// ============================================================
+
+function success_(
+  data
+) {
+  return {
+    success:
+      true,
+
+    data:
+      data,
+
+    message:
+      '',
+
+    status:
+      200,
+
+    timestamp:
+      new Date().toISOString()
+  };
+}
+
+
+function error_(
+  status,
+  message
+) {
+  return {
+    success:
+      false,
+
+    data:
+      null,
+
+    message:
+      message instanceof
+      Error
+        ? String(
+            message.message ||
+              message
+          )
+        : String(
+            message ||
+              'HDOS request failed'
+          ),
+
+    status:
+      Number(
+        status ||
+          500
+      ),
+
+    timestamp:
+      new Date().toISOString()
+  };
+}
+
+
+function respond_(
+  body
+) {
+  return ContentService
+    .createTextOutput(
+      JSON.stringify(
+        body
+      )
+    )
+    .setMimeType(
+      ContentService
+        .MimeType
+        .JSON
+    );
+}
+
+
+// ============================================================
+// REQUEST BODY
+// ============================================================
+
+function parseRequestBody_(
+  e
+) {
+  if (
+    !e ||
+    !e.postData ||
+    !e.postData.contents
+  ) {
+    return {};
+  }
+
+  try {
+    const body =
+      JSON.parse(
+        e.postData.contents
+      );
+
+    return isObject_(
+      body
+    )
+      ? body
+      : {};
+  } catch (err) {
+    throw new Error(
+      'Payload JSON tidak valid'
+    );
+  }
+}
+
+
+// ============================================================
+// USER FUNCTIONS
+// ============================================================
+
+function findUserByEmail_(email) {
+  const sheet = getSheet_('users');
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][1] || '').trim().toLowerCase() !== String(email).trim().toLowerCase()) continue;
+    return {
+      id: String(rows[i][0] || ''), email: String(rows[i][1] || ''), password: String(rows[i][2] || ''),
+      displayName: String(rows[i][3] || ''), roles: [String(rows[i][4] || 'Employee')], status: String(rows[i][5] || 'INACTIVE'),
+      passwordHash: String(rows[i][6] || ''), passwordSalt: String(rows[i][7] || ''), googleSub: String(rows[i][8] || ''), companyCode: String(rows[i][9] || ''), parentCompanyCode: String(rows[i][10] || ''), position: String(rows[i][11] || ''), department: String(rows[i][12] || ''), section: String(rows[i][13] || ''), roleVerified: String(rows[i][14] || '').toUpperCase() === 'TRUE' || rows[i][14] === true, requestedLevel: String(rows[i][15] || '')
+    };
+  }
+  return null;
+}
+
+function requireAuth_(token) {
+  if (!token) throw httpError_(401, 'Unauthorized: Token required');
+  const properties = PropertiesService.getScriptProperties();
+  // Script Properties are the authoritative session registry. Do not fall
+  // back to CacheService: a revoked persistent token must never be revived by
+  // a stale cache entry.
+  const raw = properties.getProperty('session:' + token);
+  if (!raw) {
+    CacheService.getScriptCache().remove('session:' + token);
+    throw httpError_(401, 'Unauthorized: Session invalid. Silakan masuk kembali.');
+  }
+  let session;
+  try {
+    session = JSON.parse(raw);
+  } catch (error) {
+    properties.deleteProperty('session:' + token);
+    CacheService.getScriptCache().remove('session:' + token);
+    throw httpError_(401, 'Data sesi tidak valid. Silakan masuk kembali.');
+  }
+  const now = Date.now();
+  if (!Number.isFinite(Number(session.expiresAt)) || Number(session.expiresAt) <= now) {
+    properties.deleteProperty('session:' + token);
+    CacheService.getScriptCache().remove('session:' + token);
+    throw httpError_(401, 'Sesi telah kedaluwarsa. Silakan masuk kembali.');
+  }
+  const current = findUserByEmail_(session.email);
+  // Bind every session to the immutable user ID captured at issuance. An email
+  // address may be changed or reused; an old token must never authenticate a
+  // different account that later receives the same email address.
+  if (!current || !session.id || String(current.id) !== String(session.id) || current.status !== 'ACTIVE') {
+    properties.deleteProperty('session:' + token);
+    CacheService.getScriptCache().remove('session:' + token);
+    throw httpError_(401, 'Akun tidak aktif, berubah, atau tidak ditemukan. Silakan masuk kembali.');
+  }
+  if (!isUserCompanyActive_(current)) {
+    properties.deleteProperty('session:' + token);
+    CacheService.getScriptCache().remove('session:' + token);
+    throw httpError_(401, 'Perusahaan akun tidak aktif atau relasi Contractor induk tidak valid.');
+  }
+  // Always trust current role/status from the users sheet, not stale client session data.
+  return { id: current.id, email: current.email, displayName: current.displayName, roles: current.roles, status: current.status, companyCode: current.companyCode || '', parentCompanyCode: current.parentCompanyCode || '', position: current.position || '', department: current.department || '', section: current.section || '', roleVerified: current.roleVerified === true };
+}
+
+function publicUser_(
+  user
+) {
+  return {
+    id:
+      user.id,
+
+    email:
+      user.email,
+
+    displayName:
+      user.displayName,
+
+    roles:
+      user.roles,
+    status:
+      user.status,
+    companyCode: user.companyCode || '',
+    parentCompanyCode: user.parentCompanyCode || '',
+    position: user.position || '', department: user.department || '', section: user.section || '', roleVerified: user.roleVerified === true, requestedLevel: user.requestedLevel || ''
+  };
+}
+
+
+// ============================================================
+// SPREADSHEET FUNCTIONS
+// ============================================================
+
+function validateDatabaseSpreadsheet_(spreadsheet) {
+  if (!spreadsheet) throw new Error('Spreadsheet database tidak tersedia untuk validasi.');
+  const requiredSheets = CONFIG.SHEETS.concat(['repository']);
+  const requiredHeaders = Object.assign({}, ENTITY_SCHEMAS, {
+    users: ['id', 'email', 'password', 'displayName', 'role', 'status', 'passwordHash', 'passwordSalt', 'googleSub', 'companyCode', 'parentCompanyCode', 'position', 'department', 'section', 'roleVerified', 'requestedLevel'],
+    companies: ['companyCode', 'companyName', 'role', 'parentCompanyCode', 'emailDomains', 'autoProvision', 'status', 'passportStatus', 'picName', 'picContact', 'safetyPassportExpiry']
+  });
+  const missingSheets = [];
+  const invalidSheets = [];
+  requiredSheets.forEach(function(name) {
+    const sheet = spreadsheet.getSheetByName(name);
+    if (!sheet) {
+      missingSheets.push(name);
+      return;
+    }
+    const expected = requiredHeaders[name] || [];
+    if (expected.length === 0) {
+      invalidSheets.push(name);
+      return;
+    }
+    const lastColumn = sheet.getLastColumn();
+    const headers = lastColumn > 0
+      ? sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function(value) {
+          return String(value || '').trim();
+        })
+      : [];
+    if (expected.some(function(header) { return headers.indexOf(header) < 0; })) {
+      invalidSheets.push(name);
+    }
+  });
+  return {
+    valid: missingSheets.length === 0 && invalidSheets.length === 0,
+    missingSheets: missingSheets,
+    invalidSheets: invalidSheets
+  };
+}
+
+
+/**
+ * Canonicalize Spreadsheet cell values without losing type information.
+ * Date values are compared by epoch; strings, numbers, and booleans remain distinct.
+ */
+function normalizeDatabaseCellForComparison_(value) {
+  if (value instanceof Date) return 'date:' + value.getTime();
+  if (value === null || value === undefined) return 'null:';
+  return typeof value + ':' + String(value);
+}
+
+/**
+ * Compare the full copied database snapshot with its source in bounded row chunks.
+ * This verifies cell contents as well as sheet dimensions and headers, while avoiding
+ * one oversized Spreadsheet read for large operational registers.
+ */
+
+/**
+ * Verify a full Drive copy of a Spreadsheet without requiring HDOS schema
+ * readiness. This is used for the mandatory pre-migration backup so that
+ * legacy/missing sheets can be preserved before setup() changes anything.
+ */
+function compareAllSpreadsheetSnapshots_(sourceSpreadsheet, copySpreadsheet) {
+  if (!sourceSpreadsheet || !copySpreadsheet) throw new Error('Spreadsheet sumber dan salinan wajib tersedia.');
+  const mismatches = [];
+  const sourceSheets = sourceSpreadsheet.getSheets();
+  const copySheets = copySpreadsheet.getSheets();
+  const sourceNames = sourceSheets.map(function(sheet) { return sheet.getName(); }).sort();
+  const copyNames = copySheets.map(function(sheet) { return sheet.getName(); }).sort();
+  if (JSON.stringify(sourceNames) !== JSON.stringify(copyNames)) {
+    return { valid: false, mismatches: ['Daftar nama sheet sumber dan salinan berbeda.'] };
+  }
+  const chunkSize = 500;
+  sourceSheets.forEach(function(sourceSheet) {
+    const name = sourceSheet.getName();
+    const copySheet = copySpreadsheet.getSheetByName(name);
+    const sourceRows = sourceSheet.getLastRow();
+    const copyRows = copySheet.getLastRow();
+    const sourceColumns = sourceSheet.getLastColumn();
+    const copyColumns = copySheet.getLastColumn();
+    if (sourceRows !== copyRows || sourceColumns !== copyColumns) {
+      mismatches.push(name + ': dimensi sumber ' + sourceRows + 'x' + sourceColumns +
+        ', salinan ' + copyRows + 'x' + copyColumns);
+      return;
+    }
+    if (sourceRows === 0 || sourceColumns === 0) return;
+    for (let startRow = 1; startRow <= sourceRows; startRow += chunkSize) {
+      const rowCount = Math.min(chunkSize, sourceRows - startRow + 1);
+      const sourceValues = sourceSheet.getRange(startRow, 1, rowCount, sourceColumns).getValues();
+      const copyValues = copySheet.getRange(startRow, 1, rowCount, copyColumns).getValues();
+      let different = false;
+      for (let row = 0; row < rowCount && !different; row++) {
+        for (let column = 0; column < sourceColumns; column++) {
+          if (normalizeDatabaseCellForComparison_(sourceValues[row][column]) !==
+              normalizeDatabaseCellForComparison_(copyValues[row][column])) {
+            different = true;
+            break;
+          }
+        }
+      }
+      if (different) {
+        mismatches.push(name + ': isi berbeda pada baris ' + startRow + '-' + (startRow + rowCount - 1));
+        break;
+      }
+    }
+  });
+  return { valid: mismatches.length === 0, mismatches: mismatches };
+}
+
+function compareDatabaseSpreadsheetSnapshots_(sourceSpreadsheet, copySpreadsheet) {
+  if (!sourceSpreadsheet || !copySpreadsheet) throw new Error('Spreadsheet sumber dan salinan wajib tersedia.');
+  const requiredSheets = CONFIG.SHEETS.concat(['repository']);
+  const mismatches = [];
+  const chunkSize = 500;
+  requiredSheets.forEach(function(name) {
+    const sourceSheet = sourceSpreadsheet.getSheetByName(name);
+    const copySheet = copySpreadsheet.getSheetByName(name);
+    if (!sourceSheet || !copySheet) {
+      mismatches.push(name + ': sheet tidak ditemukan');
+      return;
+    }
+    const sourceLastRow = sourceSheet.getLastRow();
+    const copyLastRow = copySheet.getLastRow();
+    const sourceLastColumn = sourceSheet.getLastColumn();
+    const copyLastColumn = copySheet.getLastColumn();
+    if (sourceLastRow !== copyLastRow || sourceLastColumn !== copyLastColumn) {
+      mismatches.push(name + ': dimensi sumber ' + sourceLastRow + 'x' + sourceLastColumn +
+        ', salinan ' + copyLastRow + 'x' + copyLastColumn);
+      return;
+    }
+    if (sourceLastRow === 0 || sourceLastColumn === 0) return;
+    const sourceHeaders = sourceSheet.getRange(1, 1, 1, sourceLastColumn).getValues()[0];
+    const copyHeaders = copySheet.getRange(1, 1, 1, copyLastColumn).getValues()[0];
+    if (sourceHeaders.length !== copyHeaders.length || sourceHeaders.some(function(value, index) {
+      return normalizeDatabaseCellForComparison_(value) !== normalizeDatabaseCellForComparison_(copyHeaders[index]);
+    })) {
+      mismatches.push(name + ': header berbeda');
+      return;
+    }
+
+    for (let startRow = 2; startRow <= sourceLastRow; startRow += chunkSize) {
+      const rowCount = Math.min(chunkSize, sourceLastRow - startRow + 1);
+      const sourceValues = sourceSheet.getRange(startRow, 1, rowCount, sourceLastColumn).getValues();
+      const copyValues = copySheet.getRange(startRow, 1, rowCount, copyLastColumn).getValues();
+      let chunkMismatch = false;
+      for (let row = 0; row < rowCount && !chunkMismatch; row++) {
+        for (let column = 0; column < sourceLastColumn; column++) {
+          if (normalizeDatabaseCellForComparison_(sourceValues[row][column]) !==
+              normalizeDatabaseCellForComparison_(copyValues[row][column])) {
+            chunkMismatch = true;
+            break;
+          }
+        }
+      }
+      if (chunkMismatch) {
+        mismatches.push(name + ': isi berbeda pada baris ' + startRow + '-' + (startRow + rowCount - 1));
+        break;
+      }
+    }
+  });
+  return { valid: mismatches.length === 0, mismatches: mismatches };
+}
+
+function isAccessibleDatabaseBackupFile_(fileId, backupFolderId) {
+  try {
+    if (!fileId || !backupFolderId) return false;
+    const file = DriveApp.getFileById(String(fileId));
+    if (!file || file.getMimeType() !== MimeType.GOOGLE_SHEETS) return false;
+    const parents = file.getParents();
+    while (parents.hasNext()) {
+      if (parents.next().getId() === backupFolderId) return true;
+    }
+  } catch (error) {
+    return false;
+  }
+  return false;
+}
+
+function hasRecentSuccessfulDatabaseBackup_(spreadsheet, maxAgeHours, backupFolderId) {
+  const sheet = spreadsheet && spreadsheet.getSheetByName('backup_logs');
+  if (!sheet) return false;
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (lastRow < 2 || lastColumn < 1) return false;
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function(value) {
+    return String(value || '').trim();
+  });
+  const createdAtIndex = headers.indexOf('createdAt');
+  const fileIdIndex = headers.indexOf('fileId');
+  const statusIndex = headers.indexOf('status');
+  if (createdAtIndex < 0 || fileIdIndex < 0 || statusIndex < 0) return false;
+
+  const startRow = Math.max(2, lastRow - 29);
+  const rows = sheet.getRange(startRow, 1, lastRow - startRow + 1, lastColumn).getValues();
+  const now = Date.now();
+  const cutoff = now - Math.max(1, Number(maxAgeHours) || 30) * 60 * 60 * 1000;
+  return rows.some(function(row) {
+    const timestamp = Date.parse(String(row[createdAtIndex] || ''));
+    const fileId = String(row[fileIdIndex] || '').trim();
+    return String(row[statusIndex] || '').trim().toUpperCase() === 'SUCCESS' &&
+      Number.isFinite(timestamp) && timestamp >= cutoff && timestamp <= now + 5 * 60 * 1000 &&
+      isAccessibleDatabaseBackupFile_(fileId, backupFolderId);
+  });
+}
+
+function getHealthReadiness_() {
+  const properties = PropertiesService.getScriptProperties();
+  const spreadsheetId = String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim();
+  const googleOAuthConfigured = Boolean(String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim());
+  if (!spreadsheetId) return error_(503, 'Backend belum siap: Spreadsheet belum dikonfigurasi.');
+
+  let spreadsheet;
+  try {
+    spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  } catch (error) {
+    return error_(503, 'Backend belum siap: Spreadsheet tidak dapat diakses.');
+  }
+
+  const validation = validateDatabaseSpreadsheet_(spreadsheet);
+  const backupFolderId = String(properties.getProperty('HDOS_BACKUP_FOLDER_ID') || '').trim();
+  let backupFolderAccessible = false;
+  if (backupFolderId) {
+    try {
+      const backupFolder = DriveApp.getFolderById(backupFolderId);
+      backupFolderAccessible = Boolean(backupFolder && backupFolder.getId() === backupFolderId);
+    } catch (backupFolderError) {
+      backupFolderAccessible = false;
+    }
+  }
+  let dailyBackupTriggerInstalled = false;
+  try {
+    dailyBackupTriggerInstalled = ScriptApp.getProjectTriggers().some(function(trigger) {
+      return trigger.getHandlerFunction() === 'createDatabaseBackup';
+    });
+  } catch (triggerError) {
+    dailyBackupTriggerInstalled = false;
+  }
+  const recentSuccessfulBackup = hasRecentSuccessfulDatabaseBackup_(spreadsheet, 30, backupFolderId);
+  const backupReady = backupFolderAccessible && dailyBackupTriggerInstalled && recentSuccessfulBackup;
+  const ready = validation.valid && googleOAuthConfigured && backupReady;
+  return success_({
+    status: ready ? 'ready' : 'not_ready',
+    checks: {
+      spreadsheetAccessible: true,
+      schemaReady: validation.valid,
+      googleOAuthConfigured: googleOAuthConfigured,
+      backupFolderAccessible: backupFolderAccessible,
+      dailyBackupTriggerInstalled: dailyBackupTriggerInstalled,
+      recentSuccessfulBackup: recentSuccessfulBackup,
+      backupReady: backupReady,
+      missingSheetCount: validation.missingSheets.length,
+      invalidSchemaSheetCount: validation.invalidSheets.length
+    }
+  });
+}
+
+
+/**
+ * Read-only administrator diagnostic. Run manually from the Apps Script editor.
+ * Reports missing sheet names and readiness flags without exposing IDs, tokens,
+ * email domains, or changing the database.
+ */
+
+/**
+ * One-time administrator workflow for a legacy/incomplete database.
+ * Sequence: verified full snapshot -> non-destructive schema reconciliation
+ * -> daily backup trigger -> verified post-migration backup -> readiness report.
+ * Never clears operational records and never changes registration policy.
+ */
+function prepareBackendAfterVerifiedBackup() {
+  const properties = PropertiesService.getScriptProperties();
+  const spreadsheetId = String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim();
+  if (!spreadsheetId) throw new Error('Isi Script Property HDOS_SPREADSHEET_ID terlebih dahulu.');
+  if (!String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim()) {
+    throw new Error('Isi Script Property GOOGLE_CLIENT_ID sebelum persiapan backend.');
+  }
+
+  // The backup routine creates a dedicated folder if none is configured and
+  // verifies the entire copied spreadsheet before returning success.
+  const preMigrationBackup = createDatabaseBackup();
+  if (!preMigrationBackup || preMigrationBackup.success !== true) {
+    throw new Error('Backup sebelum migrasi belum terverifikasi; setup dibatalkan.');
+  }
+
+  // setup() reconciles sheet/header schemas by field name and preserves
+  // unknown columns. It does not clear operational rows or create demo users.
+  setup();
+  const triggerId = installDailyDatabaseBackupTrigger();
+
+  // Readiness requires a recent successful backup of the post-migration schema.
+  const postMigrationBackup = createDatabaseBackup();
+  const diagnostic = diagnoseBackendSetup();
+  return {
+    success: true,
+    preMigrationBackup: preMigrationBackup,
+    postMigrationBackup: postMigrationBackup,
+    dailyBackupTriggerId: triggerId,
+    diagnostic: diagnostic,
+    note: diagnostic.ready
+      ? 'Backend siap menurut pemeriksaan konfigurasi; lanjutkan UAT akun dan modul.'
+      : 'Migrasi schema dan backup selesai, tetapi readiness masih memerlukan konfigurasi administrator yang ditampilkan pada diagnostic.'
+  };
+}
+
+function diagnoseBackendSetup() {
+  const properties = PropertiesService.getScriptProperties();
+  const report = {
+    checkedAt: new Date().toISOString(),
+    spreadsheetConfigured: Boolean(String(properties.getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID || '').trim()),
+    googleOAuthConfigured: Boolean(String(properties.getProperty('GOOGLE_CLIENT_ID') || '').trim()),
+    missingSheets: [],
+    invalidSchemaSheets: [],
+    backupFolderAccessible: false,
+    dailyBackupTriggerInstalled: false,
+    recentSuccessfulBackup: false
+  };
+
+  let spreadsheet = null;
+  try {
+    spreadsheet = getSpreadsheet_();
+    const validation = validateDatabaseSpreadsheet_(spreadsheet);
+    report.spreadsheetAccessible = true;
+    report.missingSheets = validation.missingSheets;
+    report.invalidSchemaSheets = validation.invalidSheets;
+  } catch (error) {
+    report.spreadsheetAccessible = false;
+    report.spreadsheetError = String(error && error.message || error);
+  }
+
+  const backupFolderId = String(properties.getProperty('HDOS_BACKUP_FOLDER_ID') || '').trim();
+  if (backupFolderId) {
+    try {
+      const folder = DriveApp.getFolderById(backupFolderId);
+      report.backupFolderAccessible = Boolean(folder && folder.getId() === backupFolderId);
+    } catch (error) {
+      report.backupFolderAccessible = false;
+    }
+  }
+
+  try {
+    report.dailyBackupTriggerInstalled = ScriptApp.getProjectTriggers().some(function(trigger) {
+      return trigger.getHandlerFunction() === 'createDatabaseBackup';
+    });
+  } catch (error) {
+    report.dailyBackupTriggerInstalled = false;
+  }
+
+  if (spreadsheet && backupFolderId) {
+    report.recentSuccessfulBackup = hasRecentSuccessfulDatabaseBackup_(spreadsheet, 30, backupFolderId);
+  }
+
+  report.backupReady = report.backupFolderAccessible &&
+    report.dailyBackupTriggerInstalled && report.recentSuccessfulBackup;
+  report.schemaReady = report.spreadsheetAccessible &&
+    report.missingSheets.length === 0 && report.invalidSchemaSheets.length === 0;
+  report.ready = report.schemaReady && report.googleOAuthConfigured && report.backupReady;
+
+  Logger.log('HDOS BACKEND DIAGNOSTIC: ' + JSON.stringify(report, null, 2));
+  return report;
+}
+
+function getSpreadsheet_() {
+  const spreadsheetId = PropertiesService.getScriptProperties().getProperty('HDOS_SPREADSHEET_ID') || CONFIG.SPREADSHEET_ID;
+  if (!spreadsheetId) throw new Error('Script Property HDOS_SPREADSHEET_ID belum dikonfigurasi.');
+  return SpreadsheetApp.openById(spreadsheetId);
+}
+
+
+function getSheet_(
+  name
+) {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(name);
+  if (!sheet && ENTITY_SCHEMAS[name]) {
+    sheet = spreadsheet.insertSheet(name);
+    sheet.getRange(1, 1, 1, ENTITY_SCHEMAS[name].length).setValues([ENTITY_SCHEMAS[name]]);
+    sheet.setFrozenRows(1);
+  }
+  if (!sheet) throw new Error('Sheet tidak ditemukan: ' + name);
+  return sheet;
+}
+
+
+// ============================================================
+// CRUD — READ ALL
+// ============================================================
+
+function readRecentAuditLogs_(limit) {
+  const sheet = getSheet_('audit_logs');
+  const lastRow = sheet.getLastRow();
+  const columnCount = sheet.getLastColumn();
+  if (lastRow < 2 || columnCount < 1) return [];
+  const headers = sheet.getRange(1, 1, 1, columnCount).getValues()[0].map(function(value) {
+    return String(value || '').trim();
+  });
+  const safeLimit = Math.max(1, Math.min(1000, Number(limit) || 500));
+  const startRow = Math.max(2, lastRow - safeLimit + 1);
+  const values = sheet.getRange(startRow, 1, lastRow - startRow + 1, columnCount).getValues();
+  return values.filter(function(row) {
+    return row[0] !== '' && row[0] !== null && row[0] !== undefined;
+  }).map(function(row) {
+    return parseRowValues_(sheet.getName(), headers, row);
+  }).reverse();
+}
+
+
+function readAll_(
+  entity
+) {
+  const sheet = getSheet_(entity);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  const columnCount = sheet.getLastColumn();
+  if (columnCount < 1) return [];
+
+  // Read the register in one Spreadsheet request. The former row-by-row
+  // getRange calls scaled poorly and could time out as operational records grew.
+  const values = sheet.getRange(1, 1, lastRow, columnCount).getValues();
+  const headers = values[0].map(function(value) {
+    return String(value || '').trim();
+  });
+  const idIndex = headers.indexOf('id');
+  if (idIndex < 0) throw new Error('Kolom id tidak ditemukan pada sheet ' + sheet.getName() + '.');
+
+  // Locate records by the header name, not by column A. Some existing HDOS
+  // workbooks have a blank leading column, which otherwise hides every row.
+  return values.slice(1).filter(function(row) {
+    return row[idIndex] !== '' && row[idIndex] !== null && row[idIndex] !== undefined;
+  }).map(function(row) {
+    return parseRowValues_(sheet.getName(), headers, row);
+  });
+}
+
+
+// ============================================================
+// CRUD — READ ONE
+// ============================================================
+
+function readOne_(
+  entity,
+  id
+) {
+  const sheet =
+    getSheet_(
+      entity
+    );
+
+  const rowNumber =
+    findRecordRow_(
+      sheet,
+      id
+    );
+
+  if (!rowNumber) {
+    throw httpError_(
+      404,
+      'Record not found'
+    );
+  }
+
+  return parseRow_(
+    sheet,
+    rowNumber
+  );
+}
+
+
+// ============================================================
+// CRUD — CREATE
+// ============================================================
+
+function normalizeCreateValue_(value) {
+  if (Array.isArray(value)) return value.map(normalizeCreateValue_);
+  if (value && typeof value === 'object') {
+    const normalized = {};
+    Object.keys(value).sort().forEach(function(key) {
+      normalized[key] = normalizeCreateValue_(value[key]);
+    });
+    return normalized;
+  }
+  return value;
+}
+
+function createPayloadFingerprint_(payload) {
+  const canonical = JSON.stringify(normalizeCreateValue_(payload || {}));
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    canonical,
+    Utilities.Charset.UTF_8
+  );
+  return Utilities.base64EncodeWebSafe(digest);
+}
+
+function isSameCreatePayload_(existing, payload) {
+  // New records retain the original CREATE fingerprint. This remains stable
+  // even after later UPDATE operations change the live operational fields.
+  if (existing && existing._createFingerprint) {
+    return existing._createFingerprint === createPayloadFingerprint_(payload);
+  }
+
+  // Backward compatibility for records created before fingerprints existed.
+  return Object.keys(payload || {}).every(function(key) {
+    return JSON.stringify(normalizeCreateValue_(existing[key])) ===
+      JSON.stringify(normalizeCreateValue_(payload[key]));
+  });
+}
+
+function getExistingRecordForCreate_(sheet, id, user, payload) {
+  const rowNumber = findRecordRow_(sheet, id);
+  if (!rowNumber) return null;
+  const existing = parseRow_(sheet, rowNumber);
+  if (!isAdminCGG_(user) && !isRecordVisibleToUser_(existing, user)) {
+    throw httpError_(403, 'ID record sudah digunakan di luar cakupan perusahaan Anda.');
+  }
+  if (payload && !isSameCreatePayload_(existing, payload)) {
+    throw httpError_(409, 'ID record sudah pernah digunakan untuk data yang berbeda. Periksa antrean dan buat laporan baru jika memang merupakan kejadian berbeda.');
+  }
+  return existing;
+}
+
+function createRecord_(
+  entity,
+  payload,
+  user
+) {
+  const sheet =
+    getSheet_(
+      entity
+    );
+
+  const safePayload =
+    isObject_(
+      payload
+    )
+      ? payload
+      : {};
+
+  const now =
+    new Date().toISOString();
+
+
+  // ----------------------------------------------------------
+  // PRESERVE LOCAL ID
+  // ----------------------------------------------------------
+
+  const id =
+    typeof safePayload.id ===
+      'string' &&
+    safePayload.id.trim()
+      ? safePayload.id.trim()
+      : Utilities.getUuid();
+
+
+  // ----------------------------------------------------------
+  // IDEMPOTENCY
+  // ----------------------------------------------------------
+
+  const existing = getExistingRecordForCreate_(sheet, id, user, safePayload);
+  if (existing) {
+    // Complete the CREATE audit if the original request committed its record
+    // but failed before the audit append/response completed.
+    logAudit_(user, 'CREATE', entity, id, { code: existing.code }, 'CREATE:' + entity + ':' + id);
+    return existing;
+  }
+
+
+  // ----------------------------------------------------------
+  // TIMESTAMP
+  // ----------------------------------------------------------
+
+  const createdAt =
+    typeof safePayload.createdAt ===
+        'string' &&
+      safePayload.createdAt
+      ? safePayload.createdAt
+      : now;
+
+  const updatedAt =
+    typeof safePayload.updatedAt ===
+        'string' &&
+      safePayload.updatedAt
+      ? safePayload.updatedAt
+      : now;
+
+
+  // ----------------------------------------------------------
+  // SCHEMA
+  // ----------------------------------------------------------
+
+  const headers =
+    ENTITY_SCHEMAS[
+      entity
+    ];
+
+  if (!headers) {
+    throw new Error(
+      'Schema entity tidak ditemukan: ' +
+        entity
+    );
+  }
+
+
+  // ----------------------------------------------------------
+  // LOCK CONCURRENT CREATE
+  // ----------------------------------------------------------
+
+  const lock =
+    LockService
+      .getScriptLock();
+
+  let item;
+
+  lock.waitLock(
+    10000
+  );
+
+  try {
+
+    // Recheck after lock to prevent duplicate records and duplicate
+    // human-readable codes when two devices create records concurrently.
+    const duplicate = getExistingRecordForCreate_(sheet, id, user, safePayload);
+    if (duplicate) return duplicate;
+
+    // Allocate a monotonic per-entity/year sequence while holding the
+    // Script Lock. The sequence is derived from existing codes, not row
+    // positions, so deleting a trailing row cannot recycle an issued code.
+    const suppliedCode = typeof safePayload.code === 'string' ? safePayload.code.trim() : '';
+    const code = suppliedCode || buildEntityCode_(entity, sheet);
+    if (isEntityCodeInUse_(sheet, code)) {
+      throw httpError_(409, 'Nomor register ' + code + ' sudah digunakan. Muat ulang data dan coba kembali.');
+    }
+
+    // Canonical item is assembled inside the same critical section as
+    // the duplicate check and append.
+    item = Object.assign({}, safePayload, {
+      id: id,
+      _createFingerprint: createPayloadFingerprint_(safePayload),
+      code: code,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      status: safePayload.status || 'OPEN'
+    });
+
+    sheet.appendRow(
+      buildEntityRow_(
+        entity,
+        item,
+        headers
+      )
+    );
+
+    SpreadsheetApp.flush();
+
+  } finally {
+    lock.releaseLock();
+  }
+
+
+  // ----------------------------------------------------------
+  // AUDIT
+  // ----------------------------------------------------------
+
+  logAudit_(
+    user,
+    'CREATE',
+    entity,
+    id,
+    { code: item.code },
+    'CREATE:' + entity + ':' + id
+  );
+
+  return item;
+}
+
+
+// ============================================================
+// CRUD — UPDATE
+// ============================================================
+
+function isExpectedPicaStateCurrent_(current, expected) {
+  if (!expected) return true;
+  const currentStages = current && current.approvalStages || {};
+  const expectedStages = expected.approvalStages || {};
+  return String(current && current.status || '').toUpperCase() === String(expected.status || '').toUpperCase() &&
+    ['foreman', 'spvHse', 'ktt'].every(function(stage) {
+      return (currentStages[stage] === true) === (expectedStages[stage] === true);
+    });
+}
+
+function isExpectedRecordVersionCurrent_(current, expectedUpdatedAt) {
+  if (expectedUpdatedAt === null || expectedUpdatedAt === undefined || expectedUpdatedAt === '') return true;
+  return String(current && current.updatedAt || '') === String(expectedUpdatedAt);
+}
+
+function areUpdateValuesEqual_(left, right) {
+  if (left === right) return true;
+  if (left === null || right === null || left === undefined || right === undefined) return left === right;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    for (let index = 0; index < left.length; index++) {
+      if (!areUpdateValuesEqual_(left[index], right[index])) return false;
+    }
+    return true;
+  }
+  if (typeof left === 'object' || typeof right === 'object') {
+    if (typeof left !== 'object' || typeof right !== 'object') return false;
+    // Update payloads may intentionally contain partial nested objects
+    // (for example riskMatrix or approvalStages, which the API merges).
+    // Treat the payload as applied when every submitted nested key matches
+    // the persisted record; unrelated server-side nested keys may remain.
+    const expectedKeys = Object.keys(right);
+    for (let index = 0; index < expectedKeys.length; index++) {
+      const key = expectedKeys[index];
+      if (!Object.prototype.hasOwnProperty.call(left, key) ||
+          !areUpdateValuesEqual_(left[key], right[key])) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isUpdatePayloadAlreadyApplied_(current, payload) {
+  if (!current || !isObject_(payload)) return false;
+  const keys = Object.keys(payload).filter(function(key) {
+    // updatedAt is deliberately changed by the server after each successful write.
+    return key !== 'updatedAt';
+  });
+  if (keys.length === 0) return false;
+  return keys.every(function(key) {
+    return areUpdateValuesEqual_(current[key], payload[key]);
+  });
+}
+
+function updateRecord_(
+  entity,
+  id,
+  payload,
+  user,
+  auditDetails,
+  expectedPicaState,
+  expectedRecordUpdatedAt
+) {
+  const sheet = getSheet_(entity);
+  const headers = ENTITY_SCHEMAS[entity];
+  if (!headers) throw new Error('Schema entity tidak ditemukan: ' + entity);
+  const safePayload = isObject_(payload) ? payload : {};
+  const lock = LockService.getScriptLock();
+  let item;
+  let replayedUpdate = false;
+  let linkedHazardUpdate = null;
+  let linkedHazardRollback = null;
+
+  lock.waitLock(10000);
+  try {
+    const rowNumber = findRecordRow_(sheet, id);
+    if (!rowNumber) throw httpError_(404, 'Record not found');
+    const old = parseRow_(sheet, rowNumber);
+
+    const recordVersionCurrent = isExpectedRecordVersionCurrent_(old, expectedRecordUpdatedAt);
+    replayedUpdate = !recordVersionCurrent && isUpdatePayloadAlreadyApplied_(old, safePayload);
+
+    // A successful update may reach the Spreadsheet while its response is lost.
+    // When the same queued payload is replayed against the newer version, accept
+    // it as already applied instead of converting a successful write into 409.
+    if (replayedUpdate) {
+      item = old;
+    } else {
+      // Reject PICA writes validated against a stale approval state.
+      if (entity === 'picas' && !isExpectedPicaStateCurrent_(old, expectedPicaState)) {
+        throw httpError_(409, 'PICA telah diperbarui oleh pengguna lain. Muat ulang data sebelum melanjutkan persetujuan.');
+      }
+
+      // Reject stale edits for every operational entity, not only PICA approvals.
+      if (!recordVersionCurrent) {
+        throw httpError_(409, 'Data telah diperbarui oleh pengguna lain. Muat ulang data sebelum menyimpan perubahan.');
+      }
+
+      item = Object.assign({}, old, safePayload, {
+        id: String(id),
+        code: old.code,
+        createdAt: old.createdAt,
+        updatedAt: new Date().toISOString(),
+        // The original CREATE fingerprint is server-owned immutable metadata.
+        // Never accept a client-supplied replacement during a later UPDATE.
+        _createFingerprint: old._createFingerprint
+      });
+
+      if (entity === 'hazards' && safePayload.riskMatrix && isObject_(safePayload.riskMatrix)) {
+        item.riskMatrix = Object.assign({}, old.riskMatrix || {}, safePayload.riskMatrix);
+      }
+
+      if (entity === 'picas' && safePayload.approvalStages && isObject_(safePayload.approvalStages)) {
+        item.approvalStages = Object.assign({}, old.approvalStages || {}, safePayload.approvalStages);
+      }
+
+      const oldPicaRowValues = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
+      try {
+        sheet.getRange(rowNumber, 1, 1, headers.length).setValues([
+          buildEntityRow_(entity, item, headers)
+        ]);
+        // A Hazard-origin PICA and its source Hazard form one logical closure.
+        // Keep a rollback snapshot so a failed flush cannot leave only one side closed.
+        if (entity === 'picas' && String(item.status || '').toUpperCase() === 'CLOSED' &&
+            String(old.status || '').toUpperCase() !== 'CLOSED') {
+          linkedHazardRollback = {};
+          linkedHazardUpdate = syncHazardClosedFromPica_(item, linkedHazardRollback);
+        }
+        SpreadsheetApp.flush();
+      } catch (writeError) {
+        let rollbackError = null;
+        try {
+          if (linkedHazardRollback && linkedHazardRollback.sheet && linkedHazardRollback.rowNumber &&
+              linkedHazardRollback.previousRowValues) {
+            linkedHazardRollback.sheet.getRange(
+              linkedHazardRollback.rowNumber, 1, 1, linkedHazardRollback.previousRowValues.length
+            ).setValues([linkedHazardRollback.previousRowValues]);
+          }
+          sheet.getRange(rowNumber, 1, 1, headers.length).setValues([oldPicaRowValues]);
+          SpreadsheetApp.flush();
+        } catch (errorDuringRollback) {
+          rollbackError = errorDuringRollback;
+        }
+        if (rollbackError) {
+          throw new Error('Penutupan PICA/Hazard gagal dan rollback tidak tuntas: ' +
+            String(rollbackError && rollbackError.message || rollbackError) +
+            '. Kesalahan awal: ' + String(writeError && writeError.message || writeError));
+        }
+        throw writeError;
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  // Always attempt the same version-scoped audit event, including on replay.
+  // If an earlier audit append failed, the retry completes it; if it succeeded,
+  // deterministic event identity prevents a duplicate row.
+  const updateAuditKey = 'UPDATE:' + entity + ':' + id + ':' + String(item.updatedAt || '');
+  logAudit_(user, 'UPDATE', entity, id, auditDetails, updateAuditKey);
+  if (entity === 'picas' && String(item.status || '').toUpperCase() === 'CLOSED' &&
+      String(item.source || '').trim().toUpperCase() === 'HAZARD') {
+    const hazard = linkedHazardUpdate || findLinkedHazardForPica_(item);
+    if (hazard) {
+      logAudit_(user, 'AUTO_CLOSE_FROM_PICA', 'hazards', hazard.id, {
+        hazardCode: hazard.code,
+        sourcePicaCode: item.code,
+        reason: 'PICA telah ditutup setelah persetujuan Foreman Safety dan SPV HSE.'
+      }, 'AUTO_CLOSE_FROM_PICA:' + id + ':' + String(item.updatedAt || ''));
+    }
+  }
+  return item;
+}
+
+/**
+ * Closes the Hazard register record linked to a successfully closed Hazard-origin PICA.
+ * Matching is tenant-scoped and performed while updateRecord_ holds the script lock.
+ */
+function findLinkedHazardForPica_(pica) {
+  if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
+  const sourceRefCode = String(pica.sourceRefCode || '').trim();
+  const companyCode = String(pica.companyCode || '').trim().toUpperCase();
+  if (!sourceRefCode || !companyCode) return null;
+  const sheet = getSheet_('hazards');
+  const lastRow = sheet.getLastRow();
+  for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
+    const hazard = parseRow_(sheet, rowNumber);
+    if (String(hazard.code || '').trim() === sourceRefCode &&
+        String(hazard.companyCode || '').trim().toUpperCase() === companyCode) return hazard;
+  }
+  return null;
+}
+
+function syncHazardClosedFromPica_(pica, rollbackContext) {
+  if (String(pica && pica.source || '').trim().toUpperCase() !== 'HAZARD') return null;
+  const sourceRefCode = String(pica.sourceRefCode || '').trim();
+  const companyCode = String(pica.companyCode || '').trim().toUpperCase();
+  if (!sourceRefCode || !companyCode) throw new Error('Referensi Hazard dan perusahaan pada PICA wajib tersedia untuk penutupan.');
+
+  const sheet = getSheet_('hazards');
+  const headers = ENTITY_SCHEMAS.hazards;
+  const lastRow = sheet.getLastRow();
+  for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
+    const hazard = parseRow_(sheet, rowNumber);
+    if (String(hazard.code || '').trim() !== sourceRefCode ||
+        String(hazard.companyCode || '').trim().toUpperCase() !== companyCode) continue;
+    if (String(hazard.status || '').trim().toUpperCase() === 'CLOSED') return null;
+
+    const previousRowValues = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
+    if (rollbackContext) {
+      rollbackContext.sheet = sheet;
+      rollbackContext.rowNumber = rowNumber;
+      rollbackContext.previousRowValues = previousRowValues;
+    }
+    const updated = Object.assign({}, hazard, {
+      status: 'CLOSED',
+      updatedAt: new Date().toISOString()
+    });
+    sheet.getRange(rowNumber, 1, 1, headers.length).setValues([
+      buildEntityRow_('hazards', updated, headers)
+    ]);
+    return updated;
+  }
+  throw new Error('Hazard sumber ' + sourceRefCode + ' tidak ditemukan pada perusahaan ' + companyCode + '; PICA tidak dapat ditutup.');
+}
+
+// ============================================================
+// PARSE SHEET ROW
+// ============================================================
+
+function parseRowValues_(sheetName, headers, row) {
+  const normalized = {};
+  headers.forEach(function(header, index) {
+    if (header !== 'payload') normalized[header] = row[index];
+  });
+
+  let payload = {};
+  const payloadIndex = headers.indexOf('payload');
+  if (payloadIndex >= 0) {
+    try {
+      payload = JSON.parse(String(row[payloadIndex] || '{}'));
+    } catch (error) {
+      payload = {};
+    }
+  }
+
+  const result = Object.assign({}, payload, normalized);
+
+  if (sheetName === 'hazards') {
+    result.riskMatrix = {
+      severity: Number(normalized.severity || (payload.riskMatrix && payload.riskMatrix.severity) || 0),
+      likelihood: Number(normalized.likelihood || (payload.riskMatrix && payload.riskMatrix.likelihood) || 0),
+      score: Number(normalized.riskScore || (payload.riskMatrix && payload.riskMatrix.score) || 0),
+      level: String(normalized.riskLevel || (payload.riskMatrix && payload.riskMatrix.level) || '')
+    };
+  }
+
+  if (sheetName === 'picas') {
+    result.approvalStages = {
+      foreman: Boolean(normalized.foremanApproval || (payload.approvalStages && payload.approvalStages.foreman)),
+      spvHse: Boolean(normalized.spvHseApproval || (payload.approvalStages && payload.approvalStages.spvHse))
+    };
+  }
+
+  return result;
+}
+
+function parseRow_(
+  sheet,
+  rowNumber
+) {
+  const columnCount = sheet.getLastColumn();
+  if (columnCount < 1) return {};
+  const headers = sheet.getRange(1, 1, 1, columnCount).getValues()[0].map(function(value) {
+    return String(value || '').trim();
+  });
+  const row = sheet.getRange(rowNumber, 1, 1, columnCount).getValues()[0];
+  return parseRowValues_(sheet.getName(), headers, row);
+}
+
+
+// ============================================================
+// BUILD NORMALIZED SHEET ROW
+// ============================================================
+
+function buildEntityRow_(
+  entity,
+  item,
+  headers
+) {
+  return headers.map(
+    function(header) {
+
+      // ------------------------------------------------------
+      // CANONICAL JSON
+      // ------------------------------------------------------
+
+      if (
+        header ===
+          'payload'
+      ) {
+        return JSON.stringify(
+          item
+        );
+      }
+
+
+      // ------------------------------------------------------
+      // HAZARD NESTED RISK MATRIX
+      // ------------------------------------------------------
+
+      if (
+        entity ===
+          'hazards' &&
+        header ===
+          'severity'
+      ) {
+        return getNestedValue_(
+          item,
+          [
+            'riskMatrix',
+            'severity'
+          ],
+          ''
+        );
+      }
+
+      if (
+        entity ===
+          'hazards' &&
+        header ===
+          'likelihood'
+      ) {
+        return getNestedValue_(
+          item,
+          [
+            'riskMatrix',
+            'likelihood'
+          ],
+          ''
+        );
+      }
+
+      if (
+        entity ===
+          'hazards' &&
+        header ===
+          'riskScore'
+      ) {
+        return getNestedValue_(
+          item,
+          [
+            'riskMatrix',
+            'score'
+          ],
+          ''
+        );
+      }
+
+      if (
+        entity ===
+          'hazards' &&
+        header ===
+          'riskLevel'
+      ) {
+        return getNestedValue_(
+          item,
+          [
+            'riskMatrix',
+            'level'
+          ],
+          ''
+        );
+      }
+
+
+      // ------------------------------------------------------
+      // HAZARD AI SUGGESTIONS
+      // ------------------------------------------------------
+
+      if (
+        header ===
+          'aiSuggestions'
+      ) {
+        const value =
+          item.aiSuggestions;
+
+        return Array.isArray(
+          value
+        )
+          ? value.join(
+              ' | '
+            )
+          : String(
+              value || ''
+            );
+      }
+
+
+      // ------------------------------------------------------
+      // PICA NESTED APPROVAL
+      // ------------------------------------------------------
+
+      if (
+        entity ===
+          'picas' &&
+        header ===
+          'foremanApproval'
+      ) {
+        return Boolean(
+          getNestedValue_(
+            item,
+            [
+              'approvalStages',
+              'foreman'
+            ],
+            false
+          )
+        );
+      }
+
+      if (
+        entity ===
+          'picas' &&
+        header ===
+          'spvHseApproval'
+      ) {
+        return Boolean(
+          getNestedValue_(
+            item,
+            [
+              'approvalStages',
+              'spvHse'
+            ],
+            false
+          )
+        );
+      }
+
+      if (
+        entity ===
+          'picas' &&
+        header ===
+          'kttApproval'
+      ) {
+        return Boolean(
+          getNestedValue_(
+            item,
+            [
+              'approvalStages',
+              'ktt'
+            ],
+            false
+          )
+        );
+      }
+
+
+      // ------------------------------------------------------
+      // NULL / UNDEFINED
+      // ------------------------------------------------------
+
+      const value =
+        item[header];
+
+      if (
+        value ===
+          undefined ||
+        value ===
+          null
+      ) {
+        return '';
+      }
+
+
+      // ------------------------------------------------------
+      // ARRAY
+      // ------------------------------------------------------
+
+      if (
+        Array.isArray(
+          value
+        )
+      ) {
+        return value.join(
+          ' | '
+        );
+      }
+
+
+      // ------------------------------------------------------
+      // OBJECT
+      // ------------------------------------------------------
+
+      if (
+        typeof value ===
+          'object'
+      ) {
+        return JSON.stringify(
+          value
+        );
+      }
+
+
+      return value;
+    }
+  );
+}
+
+
+// ============================================================
+// FIND RECORD BY ID
+// ============================================================
+
+function findRecordRow_(
+  sheet,
+  id
+) {
+  const lastRow =
+    sheet.getLastRow();
+
+  if (
+    lastRow < 2
+  ) {
+    return null;
+  }
+
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn < 1) return null;
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0]
+    .map(function(value) { return String(value || '').trim(); });
+  const idIndex = headers.indexOf('id');
+  if (idIndex < 0) throw new Error('Kolom id tidak ditemukan pada sheet ' + sheet.getName() + '.');
+  const ids = sheet.getRange(2, idIndex + 1, lastRow - 1, 1).getValues();
+
+  for (
+    let i = 0;
+    i < ids.length;
+    i++
+  ) {
+    if (
+      String(
+        ids[i][0]
+      ) ===
+      String(id)
+    ) {
+      return i + 2;
+    }
+  }
+
+  return null;
+}
+
+
+// ============================================================
+// ENTITY CODE
+// ============================================================
+
+function getEntityCodePrefix_(entity) {
+  const prefixMap = {
+    inspections: 'INS',
+    hazards: 'HAZ',
+    picas: 'PICA',
+    incidents: 'INC'
+  };
+  return prefixMap[entity] || String(entity || '').slice(0, 3).toUpperCase();
+}
+
+/**
+ * Checks a human-readable code against the entity's code column.
+ * Header lookup keeps this safe if columns are reordered or legacy columns exist.
+ */
+function isEntityCodeInUse_(sheet, code) {
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (lastRow < 2 || lastColumn < 1) return false;
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0]
+    .map(function(value) { return String(value || '').trim(); });
+  const codeIndex = headers.indexOf('code');
+  if (codeIndex < 0) throw new Error('Kolom code tidak ditemukan pada sheet ' + sheet.getName() + '.');
+  const values = sheet.getRange(2, codeIndex + 1, lastRow - 1, 1).getValues();
+  const normalized = String(code || '').trim().toUpperCase();
+  return values.some(function(row) {
+    return String(row[0] || '').trim().toUpperCase() === normalized;
+  });
+}
+
+/**
+ * Generates the next numeric sequence for the current year.
+ * Existing non-numeric legacy codes remain untouched and are not rewritten.
+ */
+function buildEntityCode_(entity, sheet) {
+  const prefix = getEntityCodePrefix_(entity);
+  const year = new Date().getFullYear();
+  const expectedStart = prefix + '-' + year + '-';
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  let maxSequence = 0;
+  const sequenceProperty = 'HDOS_CODE_SEQUENCE_' + String(entity || '').toUpperCase() + '_' + year;
+  const properties = PropertiesService.getScriptProperties();
+  const persistedSequence = Number(properties.getProperty(sequenceProperty) || 0);
+  if (Number.isFinite(persistedSequence) && persistedSequence > 0) {
+    maxSequence = Math.floor(persistedSequence);
+  }
+
+  if (lastRow >= 2 && lastColumn >= 1) {
+    const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0]
+      .map(function(value) { return String(value || '').trim(); });
+    const codeIndex = headers.indexOf('code');
+    if (codeIndex < 0) throw new Error('Kolom code tidak ditemukan pada sheet ' + sheet.getName() + '.');
+    const codes = sheet.getRange(2, codeIndex + 1, lastRow - 1, 1).getValues();
+    codes.forEach(function(row) {
+      const existing = String(row[0] || '').trim();
+      if (existing.indexOf(expectedStart) !== 0) return;
+      const suffix = existing.slice(expectedStart.length);
+      if (!/^\d+$/.test(suffix)) return;
+      maxSequence = Math.max(maxSequence, Number(suffix));
+    });
+  }
+
+  let candidate;
+  do {
+    maxSequence += 1;
+    candidate = expectedStart + String(maxSequence).padStart(3, '0');
+  } while (isEntityCodeInUse_(sheet, candidate));
+
+  // Persist the high-water mark so a deleted trailing row cannot cause an
+  // issued register number to be recycled by a later submission.
+  properties.setProperty(sequenceProperty, String(maxSequence));
+  return candidate;
+}
+
+
+// ============================================================
+// AUDIT TRAIL
+// ============================================================
+
+function logAudit_(
+  user,
+  action,
+  entity,
+  recordId,
+  details,
+  idempotencyKey
+) {
+  const sheet = getSheet_('audit_logs');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    // Deterministic event IDs make audit writes safely replayable after a
+    // committed operational write whose audit append or HTTP response failed.
+    const id = idempotencyKey
+      ? 'AUDIT-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(
+          Utilities.DigestAlgorithm.SHA_256,
+          String(idempotencyKey),
+          Utilities.Charset.UTF_8
+        )).replace(/=+$/g, '').slice(0, 32)
+      : Utilities.getUuid();
+    if (idempotencyKey && findRecordRow_(sheet, id)) return;
+    const now = new Date().toISOString();
+    // Timestamp + UUID fragment prevents audit-code reuse if rows are
+    // removed and remains unique under concurrent writes protected by this lock.
+    const code = 'AUD-' + new Date().getFullYear() + '-' +
+      Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Makassar', 'yyyyMMdd-HHmmss') +
+      '-' + id.replace(/-/g, '').slice(0, 8).toUpperCase();
+    const auditPayload = {
+      action: action,
+      entity: entity,
+      recordId: recordId,
+      userId: user.id,
+      email: user.email,
+      roles: user.roles || [],
+      timestamp: now,
+      details: details || {}
+    };
+    sheet.appendRow([
+      id,
+      code,
+      JSON.stringify(auditPayload),
+      'RECORDED',
+      now,
+      now
+    ]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+// ============================================================
+// UTILITIES
+// ============================================================
+
+function getNestedValue_(
+  object,
+  path,
+  fallback
+) {
+  let current =
+    object;
+
+  for (
+    let i = 0;
+    i < path.length;
+    i++
+  ) {
+    if (
+      current ===
+        null ||
+      current ===
+        undefined
+    ) {
+      return fallback;
+    }
+
+    current =
+      current[
+        path[i]
+      ];
+  }
+
+  return (
+    current ===
+        undefined ||
+      current ===
+        null
+  )
+    ? fallback
+    : current;
+}
+
+
+function parseJSON_(
+  text
+) {
+  try {
+    return typeof text ===
+      'string'
+      ? JSON.parse(
+          text
+        )
+      : (
+          text || {}
+        );
+  } catch (err) {
+    return {};
+  }
+}
+
+
+function isObject_(
+  value
+) {
+  return (
+    value !==
+      null &&
+    typeof value ===
+      'object' &&
+    !Array.isArray(
+      value
+    )
+  );
+}
+
+
+function httpError_(
+  status,
+  message
+) {
+  const err =
+    new Error(
+      message
+    );
+
+  err.status =
+    Number(
+      status
+    );
+
+  return err;
+}
+
+
+function getErrorStatus_(
+  err
+) {
+  return (
+    err &&
+    Number(
+      err.status
+    )
+  ) || 500;
+}
+/**
+ * Run manually ONLY after making a Spreadsheet backup.
+ * Clears operational/demo rows while preserving headers, users, and audit history.
+ * This helper is intentionally not called by setup() or by web requests.
+ */
+function clearOperationalDataForCleanStart() {
+  const confirmation = PropertiesService.getScriptProperties().getProperty('CONFIRM_CLEAN_START');
+  if (confirmation !== 'DELETE_HDOS_OPERATIONAL_DATA') {
+    throw new Error('Untuk mengonfirmasi penghapusan, set Script Property CONFIRM_CLEAN_START=DELETE_HDOS_OPERATIONAL_DATA setelah membuat backup.');
+  }
+  const ss = getSpreadsheet_();
+  const sheetNames = ['inspections', 'hazards', 'picas', 'incidents', 'repository', 'form-definition', 'contractor', 'maps', 'photos', 'inspection-draft'];
+  const result = [];
+  sheetNames.forEach(function(name) {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) return;
+    const lastRow = sheet.getLastRow();
+    const lastColumn = sheet.getLastColumn();
+    if (lastRow > 1 && lastColumn > 0) {
+      sheet.getRange(2, 1, lastRow - 1, lastColumn).clearContent();
+      result.push(name + ': ' + (lastRow - 1) + ' baris dihapus');
+    } else {
+      result.push(name + ': kosong');
+    }
+  });
+  PropertiesService.getScriptProperties().deleteProperty('CONFIRM_CLEAN_START');
+  Logger.log('Pembersihan data operasional selesai. Akun users dan audit_logs dipertahankan. ' + result.join(' | '));
+  return result;
+}
+
+
+/**
+ * Create a full Google Drive copy of the central HDOS Spreadsheet.
+ * Run manually for an immediate backup, or install the daily trigger below.
+ */
+function createDatabaseBackup() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let logSheet = null;
+  const backupId = Utilities.getUuid();
+  const createdAt = new Date().toISOString();
+  let fileName = '';
+  try {
+    const spreadsheet = getSpreadsheet_();
+    const properties = PropertiesService.getScriptProperties();
+    const configuredFolderId = properties.getProperty('HDOS_BACKUP_FOLDER_ID');
+    let folder;
+    if (configuredFolderId) {
+      folder = DriveApp.getFolderById(configuredFolderId);
+    } else {
+      folder = DriveApp.createFolder('CGG HDOS Database Backups');
+      properties.setProperty('HDOS_BACKUP_FOLDER_ID', folder.getId());
+    }
+
+    const timeZone = Session.getScriptTimeZone() || 'Asia/Makassar';
+    const timestamp = Utilities.formatDate(new Date(), timeZone, 'yyyyMMdd_HHmmss_SSS');
+    fileName = 'CGG_HDOS_DB_BACKUP_' + timestamp;
+    logSheet = getSheet_('backup_logs');
+
+    const backupFile = DriveApp.getFileById(spreadsheet.getId()).makeCopy(fileName, folder);
+    // Confirm the Drive copy is readable before recording a successful backup.
+    const verifiedBackup = DriveApp.getFileById(backupFile.getId());
+    if (!verifiedBackup || verifiedBackup.getMimeType() !== MimeType.GOOGLE_SHEETS) {
+      throw new Error('Salinan backup tidak dapat diverifikasi sebagai Google Spreadsheet.');
+    }
+    // Verify that the copied spreadsheet opens and retains every required HDOS
+    // sheet/header before logging the backup as successful.
+    const backupSpreadsheet = SpreadsheetApp.openById(verifiedBackup.getId());
+    // This is deliberately a pre-migration snapshot: do not require the live
+    // database schema to be ready before allowing a backup. Compare every
+    // existing source sheet and every populated cell so legacy/incomplete
+    // schemas can still be safely backed up before setup() reconciles headers.
+    const snapshotComparison = compareAllSpreadsheetSnapshots_(spreadsheet, backupSpreadsheet);
+    if (!snapshotComparison.valid) throw new Error('Salinan backup berbeda dari sumber: ' + snapshotComparison.mismatches.join('; '));
+
+    logSheet.appendRow([backupId, createdAt, verifiedBackup.getId(), verifiedBackup.getName(), 'SUCCESS', 'SCRIPT', 'Database Spreadsheet berhasil dicadangkan dan diverifikasi di Google Drive.']);
+    SpreadsheetApp.flush();
+    Logger.log('Backup HDOS berhasil dan terverifikasi: ' + verifiedBackup.getId());
+    return { success: true, fileId: verifiedBackup.getId(), fileName: verifiedBackup.getName(), createdAt: createdAt };
+  } catch (error) {
+    if (!logSheet) {
+      try { logSheet = getSheet_('backup_logs'); } catch (logSheetError) { /* preserve original backup error */ }
+    }
+    if (logSheet) {
+      try {
+        logSheet.appendRow([backupId, createdAt, '', fileName, 'FAILED', 'SCRIPT', String(error && error.message || error)]);
+        SpreadsheetApp.flush();
+      } catch (loggingError) {
+        Logger.log('Gagal mencatat kegagalan backup: ' + String(loggingError && loggingError.message || loggingError));
+      }
+    }
+    throw error;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Create a non-destructive recovery copy from a verified HDOS backup.
+ * This function never changes HDOS_SPREADSHEET_ID or overwrites the live database.
+ * Run manually from the Apps Script editor as the authorized database owner.
+ *
+ * @param {string} backupFileId Google Drive ID returned by createDatabaseBackup().
+ * @return {{success:boolean,fileId:string,fileName:string,url:string}}
+ */
+function createDatabaseRecoveryCopy(backupFileId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let recoveryFile = null;
+  try {
+    const sourceId = String(backupFileId || '').trim();
+    if (!sourceId) throw new Error('ID file backup wajib diisi.');
+    const properties = PropertiesService.getScriptProperties();
+    const backupFolderId = String(properties.getProperty('HDOS_BACKUP_FOLDER_ID') || '').trim();
+    if (!backupFolderId) throw new Error('Folder backup belum dikonfigurasi.');
+
+    const sourceFile = DriveApp.getFileById(sourceId);
+    if (sourceFile.getMimeType() !== MimeType.GOOGLE_SHEETS) {
+      throw new Error('File sumber bukan Google Spreadsheet.');
+    }
+    if (sourceFile.getName().indexOf('CGG_HDOS_DB_BACKUP_') !== 0) {
+      throw new Error('File sumber bukan backup HDOS yang dikenali.');
+    }
+    const parents = sourceFile.getParents();
+    let belongsToBackupFolder = false;
+    while (parents.hasNext()) {
+      if (parents.next().getId() === backupFolderId) {
+        belongsToBackupFolder = true;
+        break;
+      }
+    }
+    if (!belongsToBackupFolder) {
+      throw new Error('File sumber tidak berada di folder backup HDOS yang dikonfigurasi.');
+    }
+
+    const folder = DriveApp.getFolderById(backupFolderId);
+    const timeZone = Session.getScriptTimeZone() || 'Asia/Makassar';
+    const timestamp = Utilities.formatDate(new Date(), timeZone, 'yyyyMMdd_HHmmss_SSS');
+    const recoveryName = 'CGG_HDOS_RECOVERY_COPY_' + timestamp;
+    recoveryFile = sourceFile.makeCopy(recoveryName, folder);
+    if (recoveryFile.getMimeType() !== MimeType.GOOGLE_SHEETS) {
+      throw new Error('Salinan pemulihan bukan Google Spreadsheet.');
+    }
+
+    const recoveredSpreadsheet = SpreadsheetApp.openById(recoveryFile.getId());
+    const recoveryValidation = validateDatabaseSpreadsheet_(recoveredSpreadsheet);
+    if (!recoveryValidation.valid) {
+      throw new Error('Validasi salinan pemulihan gagal. Sheet hilang: ' + recoveryValidation.missingSheets.join(', ') + '; skema tidak valid: ' + recoveryValidation.invalidSheets.join(', ') + '.');
+    }
+    const recoveryComparison = compareDatabaseSpreadsheetSnapshots_(SpreadsheetApp.openById(sourceId), recoveredSpreadsheet);
+    if (!recoveryComparison.valid) throw new Error('Salinan pemulihan berbeda dari backup sumber: ' + recoveryComparison.mismatches.join('; '));
+
+    const logSheet = getSheet_('backup_logs');
+    logSheet.appendRow([Utilities.getUuid(), new Date().toISOString(), recoveryFile.getId(), recoveryName, 'RECOVERY_COPY_VERIFIED', 'SCRIPT', 'Salinan pemulihan diverifikasi; database aktif tidak diubah. Sumber backup: ' + sourceId]);
+    SpreadsheetApp.flush();
+    return {
+      success: true,
+      fileId: recoveryFile.getId(),
+      fileName: recoveryName,
+      url: 'https://docs.google.com/spreadsheets/d/' + recoveryFile.getId() + '/edit',
+      liveDatabaseChanged: false
+    };
+  } catch (error) {
+    if (recoveryFile) {
+      try { recoveryFile.setTrashed(true); } catch (cleanupError) {
+        Logger.log('Salinan pemulihan gagal divalidasi dan tidak dapat dipindahkan ke sampah: ' + recoveryFile.getId());
+      }
+    }
+    throw error;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Install or replace the daily 02:00 backup trigger.
+ * The hour uses the Apps Script project's configured timezone.
+ */
+function installDailyDatabaseBackupTrigger() {
+  const handler = 'createDatabaseBackup';
+  ScriptApp.getProjectTriggers().forEach(function(trigger) {
+    if (trigger.getHandlerFunction() === handler) ScriptApp.deleteTrigger(trigger);
+  });
+  const trigger = ScriptApp.newTrigger(handler).timeBased().everyDays(1).atHour(2).create();
+  Logger.log('Backup harian HDOS terpasang pada pukul 02:00 timezone project. Trigger: ' + trigger.getUniqueId());
+  return trigger.getUniqueId();
+}
+
+/**
+ * Jalankan fungsi ini secara manual dari editor Apps Script satu kali
+ * untuk memunculkan dialog otorisasi Google Drive bagi pemilik/deployer script.
+ */
+function authorizeRepositoryDriveAccess() {
+  var folderName = 'CGG HDOS Repository';
+  var folders = DriveApp.getFoldersByName(folderName);
+  var props = PropertiesService.getScriptProperties();
+  var configuredId = props.getProperty('HDOS_REPOSITORY_FOLDER_ID');
+  if (configuredId) {
+    var configuredFolder = DriveApp.getFolderById(configuredId);
+    Logger.log('Otorisasi Drive berhasil. Folder Repository: ' + configuredFolder.getId());
+    return configuredFolder.getId();
+  }
+  var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+  props.setProperty('HDOS_REPOSITORY_FOLDER_ID', folder.getId());
+  Logger.log('Otorisasi Drive berhasil. Folder Repository: ' + folder.getId());
+  return folder.getId();
+}, 'i')).test(evidenceFile.getMimeType())) return error_(403, 'Foto bukti tidak valid atau bukan milik penyimpanan perusahaan ini.');
     } catch (evidenceError) {
       return error_(400, 'Foto bukti tidak ditemukan di Google Drive. Unggah ulang sebelum mengajukan PICA.');
     }
