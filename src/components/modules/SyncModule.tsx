@@ -128,6 +128,10 @@ export const SyncModule: React.FC = () => {
     });
     const un2 = hdosEvents.on('sync:queue_updated', (q) => {
       setQueue(q);
+      // The engine emits queue_updated from its finally block even when every
+      // queued mutation fails. Keep the UI indicator tied to the actual engine
+      // state instead of relying only on sync:completed (success-only).
+      setSyncing(hdosSync.getIsSyncing());
       setLogs(hdosSync.getSyncLogs());
     });
     const un3 = hdosEvents.on('sync:started', () => setSyncing(true));
