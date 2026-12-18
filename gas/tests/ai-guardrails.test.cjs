@@ -53,21 +53,21 @@ test('incident report submission always releases busy state and surfaces save er
   assert.match(handler, /if \(!title\.trim\(\) \|\| !location \|\| !date \|\| !time\)/);
 });
 
-test('PICA store rejects final closure by Foreman Safety alone', () => {
+test('PICA store allows verified HSE to close without a second approval chain', () => {
   const store = fs.readFileSync(path.join(root, 'src', 'core', 'store.ts'), 'utf8');
   assert.match(store, /const isHSEValidator = sessionUser\?\.roleVerified === true && roles\.some\(candidateRole => \['Foreman Safety', 'SPV HSE'\]\.includes\(candidateRole\)\)/);
   assert.match(store, /if \(!isAdminCGG && !isHSEValidator\) throw new Error\('Penutupan PICA hanya dapat dilakukan HSE terverifikasi atau Admin CGG\.'/);
-  assert.match(store, /if \(!isAdminCGG && \(currentStages\.foreman !== true \|\| currentStages\.spvHse !== true\)\)/);
+  assert.doesNotMatch(store, /if \(!isAdminCGG && \(currentStages\.foreman !== true \|\| currentStages\.spvHse !== true\)\)/);
 });
 
 test('PICA final closure is available to verified HSE after department submission', () => {
   const pica = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'PICAModule.tsx'), 'utf8');
-  assert.match(pica, /const isHSEValidator = sessionUser\?\.roleVerified === true && sessionRoles\.includes\('SPV HSE'\)/);
+  assert.match(pica, /const isHSEValidator = isVerifiedReviewer/);
   assert.match(pica, /const canClosePica = isAdminCGG \|\| isHSEValidator/);
-  assert.match(pica, /!canClosePica \|\| \(!isAdminCGG && \(selectedPica\.status !== 'WAITING_HSE' \|\| !stages\.foreman \|\| !stages\.spvHse\)\)/);
+  assert.match(pica, /!canClosePica \|\| \(!isAdminCGG && selectedPica\.status !== 'WAITING_HSE'\)/);
   assert.match(pica, /isAdminCGG \? selectedPica\.status !== 'CLOSED' : selectedPica\.status === 'WAITING_HSE'/);
-  assert.match(pica, /Admin CGG memiliki otoritas tertinggi untuk melakukan penutupan PICA/);
-  assert.doesNotMatch(pica, /const isHSEValidator = .*Foreman Safety.*SPV HSE/);
+  assert.match(pica, /Pengajuan penyelesaian dapat dilakukan PIC atau Foreman ke atas pada departemen terkait/);
+  assert.match(pica, /const isVerifiedReviewer = sessionUser\?\.roleVerified === true && sessionRoles\.some\(\(role\) => \['Foreman Safety', 'SPV HSE'\]\.includes\(role\)\)/);
 });
 
 test('dashboard owner-wide data scope follows the verified Admin CGG role', () => {
