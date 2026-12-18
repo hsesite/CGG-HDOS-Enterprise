@@ -38,7 +38,6 @@ export const SatelliteMap: React.FC<Props> = ({ locations }) => {
   const mapRef = useRef<any>(null);
   const layerRef = useRef<any>(null);
   const markersRef = useRef<any>(null);
-  const [style, setStyle] = useState<'satellite'>('satellite');
   const [error, setError] = useState('');
   const instanceId = String(import.meta.env.VITE_COPERNICUS_INSTANCE_ID || '').trim();
   const layerName = String(import.meta.env.VITE_COPERNICUS_LAYER || 'TRUE_COLOR').trim();
@@ -85,16 +84,6 @@ export const SatelliteMap: React.FC<Props> = ({ locations }) => {
     if (validLocations.length === 1) map.setView([Number(validLocations[0].lat), Number(validLocations[0].lng)], Math.max(map.getZoom(), 13));
     else if (validLocations.length > 1) map.fitBounds(L.latLngBounds(validLocations.map(l => [Number(l.lat), Number(l.lng)])), { padding: [28, 28], maxZoom: 15 });
   }, [validLocations]);
-
-  useEffect(() => {
-    const L = window.L, map = mapRef.current;
-    if (!L || !map || !tileUrl) return;
-    if (layerRef.current) map.removeLayer(layerRef.current);
-    layerRef.current = L.tileLayer(tileUrl, {
-      minZoom: 1, maxZoom: 19, tileSize: 256, attribution: ATTRIBUTION,
-      crossOrigin: true, updateWhenIdle: true, keepBuffer: 2,
-    }).addTo(map);
-  }, [tileUrl]);
 
   useEffect(() => () => {
     if (mapRef.current) mapRef.current.remove();
