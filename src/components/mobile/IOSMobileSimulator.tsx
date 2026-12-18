@@ -207,12 +207,12 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
         )}
 
         {/* Mobile bottom navigation */}
-        <div className="hdos-iphone-tabbar absolute bottom-0 left-0 right-0 min-h-[4.7rem] pb-[max(env(safe-area-inset-bottom),0.45rem)] bg-[#111319]/85 backdrop-blur-2xl border-t border-white/10 flex items-center justify-around px-1 text-neutral-400 z-30 select-none">
+        <div className="hdos-iphone-tabbar absolute bottom-0 left-0 right-0 min-h-[4.7rem] pb-[max(env(safe-area-inset-bottom),0.45rem)] bg-[#111319]/95 backdrop-blur-2xl border-t border-white/10 flex items-center justify-around gap-0.5 px-1 text-neutral-400 z-30 select-none">
           {canAccessModule(currentUser, 'dashboard') && <button
             onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-              activeTab === 'dashboard' ? 'text-[#00E676] font-semibold' : 'hover:text-white'
-            }`}
+            aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+            aria-label="Buka Dashboard"
+            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'dashboard' ? 'bg-emerald-400/10 text-[#00E676] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
           >
             <LayoutDashboard className="w-4 h-4" />
             <span className="text-[10px]">Dashboard</span>
@@ -220,9 +220,9 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
 
           {canAccessModule(currentUser, 'inspection') && <button
             onClick={() => setActiveTab('inspection')}
-            className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-              activeTab === 'inspection' ? 'text-[#00E676] font-semibold' : 'hover:text-white'
-            }`}
+            aria-current={activeTab === 'inspection' ? 'page' : undefined}
+            aria-label="Buka Inspeksi"
+            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'inspection' ? 'bg-emerald-400/10 text-[#00E676] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
           >
             <ClipboardCheck className="w-4 h-4" />
             <span className="text-[10px]">Inspeksi</span>
@@ -230,7 +230,9 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
 
           {canAccessModule(currentUser, 'hazard') && <button
             onClick={() => setActiveTab('hazard')}
-            className="flex flex-col items-center -mt-5 cursor-pointer group"
+            aria-current={activeTab === 'hazard' ? 'page' : undefined}
+            aria-label="Buka pelaporan Hazard"
+            className="flex min-h-12 min-w-0 flex-1 flex-col items-center -mt-5 cursor-pointer group"
           >
             <div className="w-12 h-12 rounded-full bg-[#FF5252] text-white flex items-center justify-center shadow-lg border-2 border-[#121216] group-hover:scale-105 transition-transform">
               <Plus className="w-6 h-6" />
@@ -240,9 +242,9 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
 
           {canAccessModule(currentUser, 'map') && <button
             onClick={() => setActiveTab('map')}
-            className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-              activeTab === 'map' ? 'text-[#00E676] font-semibold' : 'hover:text-white'
-            }`}
+            aria-current={activeTab === 'map' ? 'page' : undefined}
+            aria-label="Buka Peta GIS"
+            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'map' ? 'bg-emerald-400/10 text-[#00E676] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
           >
             <MapPin className="w-4 h-4" />
             <span className="text-[10px]">Peta GIS</span>
@@ -250,9 +252,9 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
 
           {canAccessModule(currentUser, 'pica') && <button
             onClick={() => setActiveTab('pica')}
-            className={`flex flex-col items-center gap-0.5 cursor-pointer ${
-              activeTab === 'pica' ? 'text-[#00E676] font-semibold' : 'hover:text-white'
-            }`}
+            aria-current={activeTab === 'pica' ? 'page' : undefined}
+            aria-label="Buka PICA"
+            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'pica' ? 'bg-emerald-400/10 text-[#00E676] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
           >
             <CheckSquare className="w-4 h-4" />
             <span className="text-[10px]">PICA</span>
@@ -262,7 +264,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
             onClick={() => setMoreOpen((open) => !open)}
             aria-expanded={moreOpen}
             aria-label="Modul lainnya"
-            className={`flex flex-col items-center gap-0.5 cursor-pointer ${moreOpen ? 'text-[#00E676]' : 'hover:text-white'}`}
+            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${moreOpen ? 'bg-emerald-400/10 text-[#00E676]' : 'hover:bg-white/5 hover:text-white'}`}
           >
             <MoreHorizontal className="w-4 h-4" />
             <span className="text-[10px]">Lainnya</span>
