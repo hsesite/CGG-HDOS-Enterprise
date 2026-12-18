@@ -19,17 +19,19 @@ declare global {
 }
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
-const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Hauling', 'Warehouse', 'HRGA'] as const;
+const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Hauling', 'Warehouse', 'HRGA', 'QAQC', 'Survey'] as const;
 // Pilihan disusun dari pimpinan departemen hingga pelaksana/crew.
 const POSITIONS: Record<string, string[]> = {
-  HSE: ['Manager HSE', 'Superintendent HSE', 'Supervisor HSE', 'Foreman HSE', 'Safety Officer', 'Safety Man', 'HSE Admin', 'Safety Crew'],
+  HSE: ['Manager HSE', 'Superintendent HSE', 'Supervisor HSE', 'Foreman HSE', 'Compliance Officer', 'Compliance Staff', 'Safety Officer', 'Safety Man', 'HSE Admin', 'Safety Crew'],
   Produksi: ['Manager Produksi', 'Superintendent Produksi', 'Supervisor Produksi', 'Foreman Produksi', 'Production Engineer', 'Dispatcher Produksi', 'Operator Excavator', 'Operator Dozer', 'Operator Grader', 'Operator Compactor', 'Operator Produksi'],
   Plant: ['Plant Manager', 'Superintendent Plant', 'Supervisor Plant', 'Foreman Plant', 'Plant Engineer', 'Planner', 'Mechanic', 'Electrician', 'Welder', 'Tyreman', 'Lubricator', 'Helper Mechanic'],
   Engineering: ['Engineering Manager', 'Chief Engineer', 'Superintendent Engineering', 'Supervisor Engineering', 'Foreman Engineering', 'Mine Engineer', 'Surveyor', 'Drafter', 'Engineering Staff'],
   Geology: ['Geology Manager', 'Chief Geologist', 'Superintendent Geology', 'Supervisor Geology', 'Foreman Geology', 'Senior Geologist', 'Geologist', 'Grade Control', 'Sampler'],
   Hauling: ['Hauling Manager', 'Superintendent Hauling', 'Supervisor Hauling', 'Foreman Hauling', 'Hauling Coordinator', 'Dispatcher', 'Road Maintenance', 'Driver DT', 'Hauling Crew'],
   Warehouse: ['Warehouse Manager', 'Superintendent Warehouse', 'Supervisor Warehouse', 'Foreman Warehouse', 'Warehouse Coordinator', 'Storekeeper', 'Warehouse Admin', 'Warehouse Crew'],
-  HRGA: ['HRGA Manager', 'Superintendent HRGA', 'Supervisor HRGA', 'Foreman HRGA', 'HR Officer', 'HR Admin', 'General Affairs', 'HRGA Staff']
+  HRGA: ['HRGA Manager', 'Superintendent HRGA', 'Supervisor HRGA', 'Foreman HRGA', 'HR Officer', 'HR Admin', 'General Affairs', 'HRGA Staff'],
+  QAQC: ['QAQC Manager', 'Superintendent QAQC', 'Supervisor QAQC', 'Foreman QAQC', 'QAQC Engineer', 'QAQC Inspector', 'QAQC Technician', 'QAQC Staff'],
+  Survey: ['Survey Manager', 'Superintendent Survey', 'Supervisor Survey', 'Foreman Survey', 'Chief Surveyor', 'Senior Surveyor', 'Surveyor', 'Survey Assistant', 'Survey Staff']
 };
 const isCompanyWidePosition = (level: string) => ['KTT', 'PM', 'PJO'].includes(level);
 
