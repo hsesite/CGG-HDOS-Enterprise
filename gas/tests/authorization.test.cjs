@@ -1514,6 +1514,14 @@ test('operational DELETE is tenant-authorized, locked, and idempotent after a lo
 });
 
 
+test('cloud snapshots do not resurrect deleted records from conflicted or resolved local queue items', () => {
+  const storeSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'store.ts'), 'utf8');
+  const start = storeSource.indexOf('async mergeCloudOperationalRecords(');
+  const end = storeSource.indexOf('\\n  subscribe(', start);
+  const merge = storeSource.slice(start, end);
+  assert.match(merge, /item\\.status === 'PENDING' \\|\\| item\\.status === 'SYNCING'/);
+  assert.doesNotMatch(merge, /item\\.status !== 'SYNCED'/);
+});
 test('cloud snapshot merge cannot publish stale account data after an account switch', () => {
   const storeSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'store.ts'), 'utf8');
   const start = storeSource.indexOf('async mergeCloudOperationalRecords(');
