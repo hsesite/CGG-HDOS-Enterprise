@@ -468,3 +468,55 @@
     gap: 12px !important;
   }
 }
+
+
+/* Mobile simulator content has its own narrow viewport even on desktop browsers.
+   Do not gate these rules on the outer browser width. */
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .55rem !important;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi {
+  min-width: 0 !important;
+  min-height: 7.2rem;
+  padding: .7rem !important;
+  border-radius: 1rem !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.11), rgba(255,255,255,.035) 55%, rgba(8,12,20,.82)) !important;
+  border: 1px solid rgba(255,255,255,.17) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.17), 0 8px 22px rgba(0,0,0,.32), 0 0 18px rgba(0,230,118,.035) !important;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi > div:first-child {
+  align-items: flex-start;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi > div:nth-child(2) {
+  font-size: 1.45rem;
+  line-height: 1.1;
+  margin-top: .45rem;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi > div:last-child {
+  flex-wrap: wrap;
+  gap: .25rem .4rem;
+  font-size: 9px;
+  line-height: 1.3;
+  margin-top: .45rem;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi button {
+  min-height: 1.5rem;
+  font-size: 9px;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-header {
+  padding: .85rem !important;
+  border-radius: 1rem !important;
+}
+.hdos-mobile-content .hdos-dashboard .hdos-dashboard-weather {
+  padding: .85rem !important;
+  border-radius: 1rem !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(10,14,22,.84)) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(175%) !important;
+  backdrop-filter: blur(26px) saturate(175%) !important;
+}
