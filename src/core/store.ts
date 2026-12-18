@@ -1486,7 +1486,7 @@ export class HDOSCentralStore {
     // The header/UI session and the central mutation store can refresh at different
     // times. Merge their role snapshots so the same authenticated Admin CGG account
     // does not see the admin action while the store silently applies PIC restrictions.
-    const roles = [...new Set([...(sessionUser?.roles || []), ...(uiSessionUser?.roles || [])])];
+    const roles = [...new Set([...(sessionUser?.roles || []), ...(uiSessionUser?.role ? [uiSessionUser.role] : [])])];
     const isAssignedPIC = Boolean(current.assignedToEmail && current.assignedToEmail.toLowerCase() === email);
     const isAdminCGG = roles.includes('Admin CGG');
     const isHSEValidator = sessionUser?.roleVerified === true && roles.some(candidateRole => ['Foreman Safety', 'SPV HSE'].includes(candidateRole));
@@ -1494,7 +1494,7 @@ export class HDOSCentralStore {
     const userDepartment = String(sessionUser?.department || '').trim().toLowerCase();
     const sameDepartment = Boolean(userDepartment && userDepartment === String(current.picDepartment || '').trim().toLowerCase());
     const isDepartmentForemanUp = sessionUser?.roleVerified === true && sameDepartment && roles.some(candidateRole => (roleRank[candidateRole] || 0) >= 1);
-    const canReturnToPIC = sessionUser?.roleVerified === true && (sessionUser.roles || []).some((candidateRole) => ['Foreman Safety', 'SPV HSE'].includes(candidateRole));
+    const canReturnToPIC = sessionUser?.roleVerified === true && roles.some((candidateRole) => ['Foreman Safety', 'SPV HSE'].includes(candidateRole));
     const currentStages = current.approvalStages || { foreman: false, spvHse: false };
     if (updates.approvalStages) {
       if (Object.keys(updates).length !== 1 || current.status !== 'WAITING_HSE') throw new Error('Persetujuan hanya dapat diperbarui pada PICA yang menunggu validasi HSE.');
