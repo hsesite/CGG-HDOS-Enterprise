@@ -160,7 +160,7 @@ export const DashboardModule: React.FC = () => {
       <header className={`hdos-dashboard-header apple-glass-card rounded-2xl border border-[#00E676]/20 ${store.isMobileMode ? 'p-3.5' : 'p-5'} space-y-1 min-w-0`}><h2 className="text-lg font-bold text-white">{dashboardTitle}</h2><p className="text-xs text-neutral-400">{dashboardDescription}</p><p className="text-[10px] text-neutral-500 hidden sm:block">Cakupan data mengikuti otorisasi perusahaan pada server.</p><p className="text-[10px] text-neutral-500 hdos-dashboard-sync-meta">{cloudRefreshLabel}{cloudRefreshWarning}</p></header>
 
       {/* Executive KPI Grid */}
-      <div className={`grid ${store.isMobileMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'} min-w-0`}>
+      <div className={`hdos-dashboard-kpi-grid grid ${store.isMobileMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'} min-w-0`}>
         {/* KPI 1: Safe Man Hours */}
         <div className={`hdos-dashboard-kpi apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden group min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
@@ -222,7 +222,7 @@ export const DashboardModule: React.FC = () => {
         </div>
 
         {/* KPI 4: Active PICA */}
-        <div className="apple-glass-card p-4 rounded-2xl relative overflow-hidden">
+        <div className={`hdos-dashboard-kpi apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
             <span className="font-medium">Tindakan Koreksi (PICA)</span>
             <CheckCircle2 className="w-4 h-4 text-[#FFC107]" />
