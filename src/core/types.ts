@@ -389,6 +389,7 @@ export type WindowId =
   | 'incident'
   | 'repository'
   | 'contractor'
+  | 'hse-statistics'
   | 'map'
   | 'ai'
   | 'sync'
