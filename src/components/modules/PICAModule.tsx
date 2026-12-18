@@ -127,8 +127,8 @@ export const PICAModule: React.FC = () => {
   const validateClose = async () => {
     if (!selectedPica) return;
     const stages = approvalStagesFor(selectedPica);
-    if (!canClosePica || (!isAdminCGG && (selectedPica.status !== 'WAITING_HSE' || !stages.foreman || !stages.spvHse))) {
-      window.alert('Penutupan hanya dapat dilakukan Admin CGG, atau SPV HSE setelah persetujuan Foreman Safety dan SPV HSE lengkap.');
+    if (!canClosePica || (!isAdminCGG && selectedPica.status !== 'WAITING_HSE')) {
+      window.alert('Penutupan hanya dapat dilakukan Admin CGG atau HSE terverifikasi setelah PICA diajukan.');
       return;
     }
     if (busyRef.current) return;
@@ -244,7 +244,7 @@ export const PICAModule: React.FC = () => {
           {canClosePica && (isAdminCGG ? selectedPica.status !== 'CLOSED' : selectedPica.status === 'WAITING_HSE') && <div className="space-y-2 border-t border-white/10 pt-3"><p className="text-xs font-bold text-white flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> {isAdminCGG ? 'Otoritas Admin CGG' : 'Otoritas HSE'}</p>
             {isAdminCGG || isHSEValidator
               ? <button disabled={busy} onClick={validateClose} className="w-full p-2 rounded-lg bg-emerald-400 text-black text-xs font-bold disabled:opacity-50">{isAdminCGG ? 'Admin: Tutup Temuan Langsung' : 'HSE: Validasi & Close PICA'}</button>
-              : <p className="text-[10px] text-amber-300">Penutupan tersedia setelah persetujuan Foreman Safety dan SPV HSE selesai.</p>}
+              : <p className="text-[10px] text-amber-300">PICA dapat ditutup setelah diajukan dan diverifikasi HSE.</p>}
           </div>}
           {isVerifiedReviewer && selectedPica.status === 'WAITING_HSE' && !Object.values(approvalStagesFor(selectedPica)).some(Boolean) && <div className="space-y-2 border-t border-white/10 pt-3"><p className="text-xs font-semibold text-white">Tinjau pengajuan PICA</p><textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} rows={2} placeholder="Alasan jika bukti belum sesuai" className="w-full p-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white" /><button disabled={busy} onClick={returnToPIC} className="w-full p-2 rounded-lg bg-red-500/20 text-red-200 text-xs font-semibold disabled:opacity-50">Kembalikan ke PIC</button></div>}
         </> : <div className="text-center text-xs text-neutral-500 py-12"><UserCheck className="w-8 h-8 mx-auto mb-2" />Pilih PICA untuk melihat penugasan dan tindak lanjut.</div>}
