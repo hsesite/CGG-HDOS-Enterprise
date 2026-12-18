@@ -135,10 +135,15 @@ export const PICAModule: React.FC = () => {
     busyRef.current = true;
     setBusy(true);
     try {
-      // Admin CGG may directly close test records before PIC accounts and
-      // evidence workflows are onboarded. Preserve entered fields when present.
-      const evidence = isAdminCGG && evidencePhotoFile ? await uploadEvidenceIfSelected() : {};
-      const updated = await store.updatePICAStatus(selectedPica.id, { status: 'CLOSED', ...(isAdminCGG ? { ...(correctiveAction.trim() ? { correctiveAction: correctiveAction.trim() } : {}), ...(selectedPica.source === 'HAZARD' && closureMethod.trim() ? { closureMethod: closureMethod.trim() } : {}), ...evidence } : {}) });
+      // Admin CGG has unrestricted PICA close authority. Do not block direct
+      // closure on PIC assignment, evidence upload, or the HSE submission stages.
+      const updated = await store.updatePICAStatus(selectedPica.id, {
+        status: 'CLOSED',
+        ...(isAdminCGG ? {
+          ...(correctiveAction.trim() ? { correctiveAction: correctiveAction.trim() } : {}),
+          ...(selectedPica.source === 'HAZARD' && closureMethod.trim() ? { closureMethod: closureMethod.trim() } : {})
+        } : {})
+      });
       if (updated) setSelectedPica(updated);
     } catch (error) { window.alert(error instanceof Error ? error.message : 'Validasi HSE gagal.'); }
     finally { busyRef.current = false; setBusy(false); }
