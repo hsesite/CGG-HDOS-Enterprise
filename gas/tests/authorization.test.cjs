@@ -1514,6 +1514,14 @@ test('operational DELETE is tenant-authorized, locked, and idempotent after a lo
 });
 
 
+test('rejected legacy PICA close requests are archived and never replayed', () => {
+  assert.match(syncEngineSource, /function resolveRejectedLegacyPicaClosures/);
+  assert.match(syncEngineSource, /PICA belum diajukan PIC untuk validasi HSE/);
+  assert.match(syncEngineSource, /status: 'RESOLVED'/);
+  assert.match(syncEngineSource, /REJECTED_STALE_CLOSE/);
+  assert.doesNotMatch(syncEngineSource, /recoverLegacyClosedPicaUpdates/);
+  assert.match(syncEngineSource, /resolveRejectedLegacyPicaClosures\(storedQueue\)/);
+});
 test('cloud snapshots do not resurrect deleted records from conflicted or resolved local queue items', () => {
   const storeSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'store.ts'), 'utf8');
   const start = storeSource.indexOf('async mergeCloudOperationalRecords(');
