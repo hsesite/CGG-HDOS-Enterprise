@@ -1084,6 +1084,13 @@ test('PICA register is visible by department and permits department foreman-or-a
   assert.ok(source.includes('HSE terverifikasi atau Admin CGG'));
   assert.ok(source.includes('PICA hasil Hazard/Inspeksi wajib memiliki departemen dan nama PIC.'));
 });
+test('operational PICA creation resolves missing assignment from its source report', () => {
+  assert.match(source, /function resolveOperationalPicaAssignment_\(payload\)/);
+  assert.match(source, /sourceRecord\.picaDepartment \|\| sourceRecord\.picDepartment \|\| sourceRecord\.department/);
+  assert.match(source, /sourceRecord\.picaPicName \|\| sourceRecord\.picName \|\| sourceRecord\.pic/);
+  assert.match(source, /resolveOperationalPicaAssignment_\(scopedCreatePayload\)/);
+  assert.match(source, /validateOperationalPicaAssignee_\(resolvedPicaPayload\)/);
+});
 test('missing records fail closed in tenant visibility checks', () => {
   const context = {
     isAdminCGG_: user => (user.roles || []).includes('Admin CGG'),
