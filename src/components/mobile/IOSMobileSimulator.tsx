@@ -188,7 +188,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
 
         {/* Mobile quick access for secondary operational modules */}
         {moreOpen && (
-          <div className="absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-40 w-56 rounded-2xl border border-white/10 bg-[#17171b]/95 p-2 shadow-2xl backdrop-blur-xl">
+          <div className="hdos-field-more-menu absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-40 w-56 rounded-2xl border border-white/10 bg-[#17171b]/95 p-2 shadow-2xl backdrop-blur-xl">
             {([
               ['incident', 'Investigasi Insiden', ShieldAlert],
               ['repository', 'Repository Dokumen', FolderGit2],
