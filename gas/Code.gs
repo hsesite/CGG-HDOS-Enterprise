@@ -1543,7 +1543,7 @@ function handleRoute_(
     return success_(records.filter(function(record) {
       if (!isRecordVisibleToUser_(record, user)) return false;
       if (entity !== 'picas') return true;
-      return canMonitorPicas_(user) || isDepartmentForemanOrAbove_(record, user) || String(record.assignedToEmail || '').trim().toLowerCase() === String(user.email || '').trim().toLowerCase() || isSameDepartment_(record, user);
+      return canMonitorPicas_(user) || isHSEDepartmentUser_(user) || isDepartmentForemanOrAbove_(record, user) || String(record.assignedToEmail || '').trim().toLowerCase() === String(user.email || '').trim().toLowerCase() || isSameDepartment_(record, user);
     }));
   }
 
@@ -1557,7 +1557,7 @@ function handleRoute_(
     if (!record) return error_(404, 'Record not found');
     if (!isRecordVisibleToUser_(record, user)) return error_(403, 'Anda tidak memiliki akses ke data ini.');
     if (entity === 'picas') {
-      if (!canMonitorPicas_(user) && !isDepartmentForemanOrAbove_(record, user) && !isSameDepartment_(record, user) && String(record.assignedToEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
+      if (!canMonitorPicas_(user) && !isHSEDepartmentUser_(user) && !isDepartmentForemanOrAbove_(record, user) && !isSameDepartment_(record, user) && String(record.assignedToEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
         return error_(403, 'PICA ini tidak ditugaskan kepada akun Anda.');
       }
     }
@@ -3635,6 +3635,10 @@ function isDepartmentHSE_(user) {
   return user && user.roleVerified === true && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; });
 }
 
+function isHSEDepartmentUser_(user) {
+  return Boolean(user && String(user.department || '').trim().toLowerCase() === 'hse') || isDepartmentHSE_(user);
+}
+
 function isSameDepartment_(record, user) {
   const userDepartment = String(user && user.department || '').trim().toLowerCase();
   const recordDepartment = String(record && (record.picDepartment || record.department) || '').trim().toLowerCase();
@@ -3688,7 +3692,7 @@ function isRecordVisibleToUser_(record, user) {
   // department metadata. Repository/reference records keep their existing scope.
   if (record.picDepartment === undefined && record.department === undefined) return true;
   // HSE has cross-department visibility within its authorized company scope.
-  return isDepartmentHSE_(user) || isSameDepartment_(record, user);
+  return isHSEDepartmentUser_(user) || isSameDepartment_(record, user);
 }
 
 function requiresRoleVerification_(user) {
