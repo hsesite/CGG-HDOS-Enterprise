@@ -27,6 +27,9 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
 import { useHDOSStore } from '../../core/store';
 import { hdosSync } from '../../core/sync';
@@ -130,10 +133,14 @@ export const DashboardModule: React.FC = () => {
     const manpower = Array.isArray(row.manpowerByDepartment) ? row.manpowerByDepartment.reduce((sum: number, item: any) => sum + Number(item.count || 0), 0) : 0;
     const parent = String(row.parentCompanyCode || row.companyCode || '').toUpperCase();
     acc.manpower += manpower;
+    (Array.isArray(row.manpowerByDepartment) ? row.manpowerByDepartment : []).forEach((item: any) => { const department = String(item.department || 'Lainnya'); acc.departments[department] = (acc.departments[department] || 0) + Number(item.count || 0); });
     acc.hours += manpower * (parent === 'CGG' ? 8 : parent === 'VIP' ? 10 : parent === 'SLS' ? 11 : 0);
     acc.permits += Array.isArray(row.permitRecords) ? row.permitRecords.length : 0;
     acc.fleet += Array.isArray(row.fleetRecords) ? row.fleetRecords.length : 0;
     acc.violations += Array.isArray(row.violationRecords) ? row.violationRecords.length : 0;
+    (Array.isArray(row.permitRecords) ? row.permitRecords : []).forEach((item: any) => { const key = item.type === 'SIMPER' ? 'SIMPER' : 'Mine Permit'; acc.permitTypes[key] = (acc.permitTypes[key] || 0) + 1; });
+    (Array.isArray(row.fleetRecords) ? row.fleetRecords : []).forEach((item: any) => { const key = item.category === 'LV' ? 'LV' : item.category === 'DT' ? 'DT' : 'Alat Berat'; acc.fleetTypes[key] = (acc.fleetTypes[key] || 0) + 1; });
+    (Array.isArray(row.violationRecords) ? row.violationRecords : []).forEach((item: any) => { const key = String(item.sanction || 'Belum ditentukan'); acc.sanctions[key] = (acc.sanctions[key] || 0) + 1; });
     const code = String(row.companyCode || 'UNKNOWN').toUpperCase();
     if (!acc.companies[code]) acc.companies[code] = { manpower: 0, hours: 0, permits: 0, fleet: 0, violations: 0 };
     acc.companies[code].manpower += manpower;
@@ -142,7 +149,7 @@ export const DashboardModule: React.FC = () => {
     acc.companies[code].fleet += Array.isArray(row.fleetRecords) ? row.fleetRecords.length : 0;
     acc.companies[code].violations += Array.isArray(row.violationRecords) ? row.violationRecords.length : 0;
     return acc;
-  }, { manpower: 0, hours: 0, permits: 0, fleet: 0, violations: 0, companies: {} as Record<string, {manpower:number;hours:number;permits:number;fleet:number;violations:number}> }), [hseStatistics]);
+  }, { manpower: 0, hours: 0, permits: 0, fleet: 0, violations: 0, companies: {} as Record<string, {manpower:number;hours:number;permits:number;fleet:number;violations:number}>, departments: {} as Record<string, number>, permitTypes: {} as Record<string, number>, fleetTypes: {} as Record<string, number>, sanctions: {} as Record<string, number> }), [hseStatistics]);
 
   const [timeRange, setTimeRange] = useState<'7D' | '14D' | '30D'>('30D');
 
@@ -295,8 +302,13 @@ export const DashboardModule: React.FC = () => {
 
       {canSeeHSERegister && <section className="apple-glass-card rounded-2xl border border-emerald-400/20 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">Ringkasan Data Operasional & Statistik HSE</h3><p className="text-[10px] text-neutral-400">{isOwnerAdmin ? 'Konsolidasi CGG, seluruh kontraktor, dan subkontraktor.' : 'Data perusahaan Anda sesuai kewenangan Admin Perusahaan.'}</p></div><span className="text-[10px] text-neutral-400">{hseStatisticsLoading ? 'Memuat...' : hseStatistics.length + ' laporan'}</span></div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
           {[['Manpower',hseSummary.manpower],['Jam kerja',hseSummary.hours.toLocaleString('id-ID')],['Permit/SIMPER',hseSummary.permits],['Unit',hseSummary.fleet],['Pelanggaran',hseSummary.violations]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="text-[10px] text-neutral-400">{label}</div><div className="mt-1 text-xl font-bold text-white tabular-nums">{value}</div></div>)}
+        </div>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-white/10 bg-white/[.025] p-3"><h4 className="text-xs font-semibold text-neutral-200 mb-2">Komposisi Manpower per Departemen</h4>{Object.keys(hseSummary.departments).length ? <ResponsiveContainer width="100%" height={250}><PieChart><Pie data={Object.entries(hseSummary.departments).map(([name,value])=>({name,value}))} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={82} label={({name,percent})=>String(name)+' '+(Number(percent)*100).toFixed(0)+'%'}><Cell fill="#34d399"/><Cell fill="#60a5fa"/><Cell fill="#fbbf24"/><Cell fill="#c084fc"/><Cell fill="#fb7185"/><Cell fill="#22d3ee"/></Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer> : <p className="text-xs text-neutral-500 py-8 text-center">Belum ada data manpower per departemen.</p>}</div>
+          <div className="rounded-xl border border-white/10 bg-white/[.025] p-3"><h4 className="text-xs font-semibold text-neutral-200 mb-2">Komposisi Register Operasional</h4>{hseSummary.permits+hseSummary.fleet+hseSummary.violations>0 ? <ResponsiveContainer width="100%" height={250}><PieChart><Pie data={[{name:'Mine Permit',value:hseSummary.permitTypes['Mine Permit']||0},{name:'SIMPER',value:hseSummary.permitTypes.SIMPER||0},{name:'LV',value:hseSummary.fleetTypes.LV||0},{name:'DT',value:hseSummary.fleetTypes.DT||0},{name:'Alat Berat',value:hseSummary.fleetTypes['Alat Berat']||0},{name:'Pelanggaran',value:hseSummary.violations}].filter(x=>x.value>0)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={82} label={({name,value})=>String(name)+': '+String(value)}/><Tooltip/><Legend/></PieChart></ResponsiveContainer> : <p className="text-xs text-neutral-500 py-8 text-center">Belum ada data register operasional.</p>}</div>
+          <div className="rounded-xl border border-white/10 bg-white/[.025] p-3 xl:col-span-2"><h4 className="text-xs font-semibold text-neutral-200 mb-2">Jumlah Karyawan per Departemen</h4>{Object.keys(hseSummary.departments).length ? <ResponsiveContainer width="100%" height={220}><BarChart data={Object.entries(hseSummary.departments).map(([department,total])=>({department,total}))}><CartesianGrid strokeDasharray="3 3" stroke="#ffffff18"/><XAxis dataKey="department" tick={{fill:'#cbd5e1',fontSize:11}}/><YAxis allowDecimals={false} tick={{fill:'#cbd5e1',fontSize:11}}/><Tooltip/><Bar dataKey="total" name="Karyawan" fill="#34d399" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer> : <p className="text-xs text-neutral-500">Belum ada data.</p>}</div>
         </div>
         {isOwnerAdmin && Object.keys(hseSummary.companies).length > 0 && <div className="overflow-x-auto rounded-xl border border-white/10"><table className="w-full min-w-[620px] text-xs text-left"><thead className="bg-white/[.05] text-neutral-300"><tr><th className="p-2.5">Perusahaan</th><th className="p-2.5">Manpower</th><th className="p-2.5">Jam kerja</th><th className="p-2.5">Permit</th><th className="p-2.5">Unit</th><th className="p-2.5">Pelanggaran</th></tr></thead><tbody>{(Object.entries(hseSummary.companies) as Array<[string, {manpower:number;hours:number;permits:number;fleet:number;violations:number}]>).sort(([a],[b])=>a.localeCompare(b)).map(([code,stats])=><tr key={code} className="border-t border-white/10"><td className="p-2.5 font-semibold">{code}</td><td className="p-2.5">{stats.manpower}</td><td className="p-2.5">{stats.hours.toLocaleString('id-ID')}</td><td className="p-2.5">{stats.permits}</td><td className="p-2.5">{stats.fleet}</td><td className="p-2.5">{stats.violations}</td></tr>)}</tbody></table></div>}
         {hseStatistics.length === 0 && !hseStatisticsLoading && <p className="text-xs text-neutral-400">Belum ada laporan statistik HSE yang tersimpan.</p>}
