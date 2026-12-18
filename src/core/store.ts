@@ -16,7 +16,7 @@ function isLocalRecordVisible(
   const roles = user.roles || [];
   if (roles.includes('Admin CGG')) return true;
   const isHSEWide = user.roleVerified === true && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
-  if (!isHSEWide) {
+  if (!isHSEWide && (record.picDepartment !== undefined || record.department !== undefined)) {
     const userDepartment = String(user.department || '').trim().toLowerCase();
     const recordDepartment = String(record.picDepartment || record.department || '').trim().toLowerCase();
     if (!userDepartment || !recordDepartment || userDepartment !== recordDepartment) return false;
@@ -62,6 +62,7 @@ function getCurrentTenantFields() {
   const parentCompanyCode = String(user?.parentCompanyCode || '').trim().toUpperCase();
   return {
     companyCode,
+    department: String(user?.department || '').trim(),
     contractorCode: parentCompanyCode || companyCode,
     parentCompanyCode,
     ...(parentCompanyCode ? { subcontractorCode: companyCode } : {}),
