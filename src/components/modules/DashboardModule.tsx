@@ -359,12 +359,12 @@ export const DashboardModule: React.FC = () => {
                 margin={{ top: 8, right: 20, left: 8, bottom: 8 }}
                 barCategoryGap="24%"
               >
-                <CartesianGrid horizontal={false} stroke="rgba(255,255,255,0.08)" />
+                <CartesianGrid horizontal={false} stroke="rgba(104,83,65,0.22)" />
                 <XAxis
                   type="number"
                   allowDecimals={false}
-                  stroke="rgba(255,255,255,0.35)"
-                  tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 11 }}
+                  stroke="#76695d"
+                  tick={{ fill: '#51463d', fontSize: 12, fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -372,18 +372,18 @@ export const DashboardModule: React.FC = () => {
                   type="category"
                   dataKey="code"
                   width={52}
-                  stroke="rgba(255,255,255,0.35)"
-                  tick={{ fill: '#FFFFFF', fontSize: 11, fontWeight: 600 }}
+                  stroke="#76695d"
+                  tick={{ fill: '#302d2a', fontSize: 12, fontWeight: 700 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                  contentStyle={{ background: '#171717', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12, color: '#FFFFFF', fontSize: 12 }}
+                  cursor={{ fill: 'rgba(165,31,43,0.08)' }}
+                  contentStyle={{ background: '#fffaf2', border: '1px solid rgba(104,83,65,0.28)', borderRadius: 12, color: '#302d2a', fontSize: 12, boxShadow: '0 8px 24px rgba(76,57,43,0.16)' }}
                   formatter={(value, name) => [Number(value ?? 0).toLocaleString('id-ID'), String(name)]}
                   labelFormatter={(label) => `Perusahaan: ${label}`}
                 />
-                <Legend wrapperStyle={{ fontSize: 11, color: '#D4D4D4' }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: '#51463d', paddingTop: 8 }} formatter={(value) => <span style={{ color: '#51463d', fontWeight: 600 }}>{value}</span>} />
                 <Bar dataKey="inspections" name="Inspeksi" fill="#42A5F5" radius={[0, 4, 4, 0]} maxBarSize={16} />
                 <Bar dataKey="hazards" name="Hazard" fill="#FF6B6B" radius={[0, 4, 4, 0]} maxBarSize={16} />
                 <Bar dataKey="picas" name="PICA" fill="#FFC107" radius={[0, 4, 4, 0]} maxBarSize={16} />
@@ -472,7 +472,7 @@ export const DashboardModule: React.FC = () => {
               data={activeTrendData}
               margin={{ top: 12, right: 12, left: -10, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(104,83,65,0.22)" vertical={false} />
               <XAxis
                 dataKey="date"
                 stroke="rgba(255,255,255,0.35)"
@@ -483,8 +483,8 @@ export const DashboardModule: React.FC = () => {
               />
               <YAxis
                 allowDecimals={false}
-                stroke="rgba(255,255,255,0.35)"
-                tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 10 }}
+                stroke="#76695d"
+                tick={{ fill: '#51463d', fontSize: 11, fontWeight: 600 }}
                 tickLine={false}
                 axisLine={false}
               />
@@ -492,7 +492,7 @@ export const DashboardModule: React.FC = () => {
                 contentStyle={{ background: '#171717', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 12, color: '#fff', fontSize: 11 }}
                 labelStyle={{ color: '#fff', fontWeight: 700 }}
               />
-              <Legend wrapperStyle={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }} />
+              <Legend wrapperStyle={{ fontSize: 11, color: '#51463d', paddingTop: 8 }} formatter={(value) => <span style={{ color: '#51463d', fontWeight: 600 }}>{value}</span>} />
               <Bar dataKey="inspections" name="Inspeksi" fill="#42A5F5" radius={[3, 3, 0, 0]} />
               <Bar dataKey="hazards" name="Hazard" fill="#FF5252" radius={[3, 3, 0, 0]} />
               <Bar dataKey="incidents" name="Insiden" fill="#F59E0B" radius={[3, 3, 0, 0]} />
