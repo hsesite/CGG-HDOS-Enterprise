@@ -34,6 +34,19 @@ test('stale login responses cannot replace a newer active session or undo its lo
   assert.match(logoutBlock, /getToken\(\) === tokenToRevoke/);
 });
 
+
+test('installed PWA keeps the authenticated session after the app is closed and reopened', () => {
+  assert.match(apiSource, /window\.localStorage\.getItem\(TOKEN_KEY\)/);
+  assert.match(apiSource, /window\.localStorage\.setItem\(TOKEN_KEY, token\)/);
+  assert.match(apiSource, /window\.sessionStorage\.removeItem\(TOKEN_KEY\)/);
+  assert.match(apiSource, /const legacyToken = window\.sessionStorage\.getItem\(TOKEN_KEY\)/);
+  assert.match(authStateSource, /localStorage\.setItem\('hdos_current_user'/);
+  assert.match(authStateSource, /localStorage\.getItem\('hdos_current_user'\)/);
+  assert.match(authStateSource, /localStorage\.removeItem\('hdos_current_user'\)/);
+  // Logout remains an explicit user action; closing the app must not call it.
+  assert.doesNotMatch(apiSource, /addEventListener\(['"]beforeunload['"][\s\S]*?logout/);
+});
+
 test('IndexedDB getById surfaces transaction setup failures instead of reporting a missing record', () => {
   const start = syncDbSource.indexOf('async getById<');
   assert.ok(start >= 0);
