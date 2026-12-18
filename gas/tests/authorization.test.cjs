@@ -1623,6 +1623,10 @@ test('unexpected sync recovery clears the interrupted lease timestamp', () => {
 test('offline sync replays queue by creation time and blocks later writes to a failed record', () => {
   const sync = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'sync.ts'), 'utf8');
   assert.match(sync, /function compareQueueItemsByTime\(a: SyncQueueItem, b: SyncQueueItem\)/);
+  assert.match(sync, /normalized === 'INSPECTION'[\s\S]*?return 'inspection'/);
+  assert.match(sync, /normalized === 'HAZARD'[\s\S]*?return 'hazard'/);
+  assert.match(sync, /bPicaSourceEntity === aSourceEntity[\s\S]*?sourceRefCode[\s\S]*?return -1/);
+  assert.match(sync, /aPicaSourceEntity === bSourceEntity[\s\S]*?sourceRefCode[\s\S]*?return 1/);
   assert.match(sync, /storedQueue\.filter\(item => item\.ownerUserId === owner\.userId && item\.ownerCompanyCode === owner\.companyCode\)\.sort\(compareQueueItemsByTime\)/);
   assert.match(sync, /const orderedQueueIds = \[\.\.\.this\.queue\][\s\S]*?\.map\(queued => queued\.id\)/);
   assert.match(sync, /for \(const queuedId of orderedQueueIds\) \{\s*let item = this\.queue\.find\(queued => queued\.id === queuedId\)/);
