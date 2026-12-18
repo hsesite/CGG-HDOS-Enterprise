@@ -1932,3 +1932,85 @@
   line-height: 1.35 !important;
   opacity: 1 !important;
 }
+
+
+/* FINAL MOBILE PASS: visible navigation + unmistakable module transitions. */
+@keyframes hdos-mobile-module-enter {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(.992); filter: blur(2px); }
+  65% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-frame {
+  animation: hdos-mobile-module-enter 420ms cubic-bezier(.2,.75,.25,1) both;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading h2 {
+  color: #28231f !important;
+  font-size: clamp(16px, 4.2vw, 19px) !important;
+  line-height: 1.3 !important;
+  font-weight: 800 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading p {
+  color: #51483f !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading > div > div > div {
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-body {
+  color: #302923 !important;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-body :is(p,span,label,small,li,th,td) {
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-body [class~="text-[9px]"],
+.hdos-field-theme .hdos-mobile-content .hdos-module-body [class~="text-[10px]"],
+.hdos-field-theme .hdos-mobile-content .hdos-module-body [class~="text-[11px]"] {
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar {
+  min-height: 5rem !important;
+  background: rgba(250,247,240,.98) !important;
+  border-top: 1px solid rgba(105,81,62,.22) !important;
+  box-shadow: 0 -5px 16px rgba(61,43,29,.12) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(110%) !important;
+  backdrop-filter: blur(8px) saturate(110%) !important;
+  color: #5a5048 !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar button {
+  color: #62574e !important;
+  opacity: 1 !important;
+  min-height: 3.2rem !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar button svg {
+  width: 19px !important;
+  height: 19px !important;
+  opacity: 1 !important;
+  stroke-width: 2.1 !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar button span {
+  color: inherit !important;
+  opacity: 1 !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  font-weight: 700 !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] {
+  color: #9f1f2c !important;
+  background: rgba(179,38,45,.12) !important;
+  border: 1px solid rgba(179,38,45,.24) !important;
+  box-shadow: 0 2px 7px rgba(117,37,43,.10) !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] span {
+  color: #9f1f2c !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hdos-field-theme .hdos-mobile-content .hdos-module-frame {
+    animation: none !important;
+  }
+}
