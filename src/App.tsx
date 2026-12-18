@@ -7,13 +7,17 @@ import { Dock } from './components/layout/Dock';
 import { WindowWrapper } from './components/layout/WindowWrapper';
 import { ModuleFrame } from './components/layout/ModuleFrame';
 import { MissionControl } from './components/layout/MissionControl';
-import { IOSMobileSimulator } from './components/mobile/IOSMobileSimulator';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { getCurrentUser, logoutUser } from './core/auth-utils';
 import { AuthState } from './core/auth-state';
 import { ApiError, hseApi } from './core/api';
 import { hdosEvents } from './core/events';
 import { hdosStore } from './core/store';
+
+// Keep the mobile workspace and its UI dependencies out of the desktop entry chunk.
+const IOSMobileSimulator = React.lazy(() =>
+  import('./components/mobile/IOSMobileSimulator').then(module => ({ default: module.IOSMobileSimulator }))
+);
 
 // Lazy-loaded operational modules keep the initial application bundle small.
 import {
@@ -378,7 +382,11 @@ export default function App() {
       <MissionControl />
 
       {/* iOS 18 Mobile Simulator (Blueprint §8) */}
-      {store.isMobileMode && <IOSMobileSimulator onLogout={handleLogout} />}
+      {store.isMobileMode && (
+        <React.Suspense fallback={null}>
+          <IOSMobileSimulator onLogout={handleLogout} />
+        </React.Suspense>
+      )}
     </div>
   );
 }
