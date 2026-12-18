@@ -104,15 +104,30 @@ function getEntityEndpoint(
 }
 
 function compareQueueItemsByTime(a: SyncQueueItem, b: SyncQueueItem): number {
-  // A PICA created from a Hazard must reach the server after its source Hazard.
+  // Source records must reach the server before their automatically generated PICA.
+  // Inspection and Hazard create PICA in the same local batch, so timestamp order
+  // alone is insufficient when the PICA queue item was inserted first.
   const payloadA = a.payload && typeof a.payload === 'object' && !Array.isArray(a.payload) ? a.payload as Record<string, unknown> : {};
   const payloadB = b.payload && typeof b.payload === 'object' && !Array.isArray(b.payload) ? b.payload as Record<string, unknown> : {};
-  const aIsSourceHazard = a.action === 'CREATE' && a.entity === 'hazard' && typeof payloadA.code === 'string';
-  const bIsSourcePica = b.action === 'CREATE' && b.entity === 'pica' && String(payloadB.source || '').toUpperCase() === 'HAZARD';
-  if (aIsSourceHazard && bIsSourcePica && String(payloadB.sourceRefCode || '') === String(payloadA.code)) return -1;
-  const bIsSourceHazard = b.action === 'CREATE' && b.entity === 'hazard' && typeof payloadB.code === 'string';
-  const aIsSourcePica = a.action === 'CREATE' && a.entity === 'pica' && String(payloadA.source || '').toUpperCase() === 'HAZARD';
-  if (bIsSourceHazard && aIsSourcePica && String(payloadA.sourceRefCode || '') === String(payloadB.code)) return 1;
+  const sourceEntityForPica = (source: unknown): SyncQueueItem['entity'] | null => {
+    const normalized = String(source || '').trim().toUpperCase();
+    if (normalized === 'INSPECTION') return 'inspection';
+    if (normalized === 'HAZARD') return 'hazard';
+    return null;
+  };
+  const aSourceEntity = a.action === 'CREATE' && typeof payloadA.code === 'string'
+    ? a.entity : null;
+  const bSourceEntity = b.action === 'CREATE' && typeof payloadB.code === 'string'
+    ? b.entity : null;
+  const aPicaSourceEntity = a.action === 'CREATE' && a.entity === 'pica'
+    ? sourceEntityForPica(payloadA.source) : null;
+  const bPicaSourceEntity = b.action === 'CREATE' && b.entity === 'pica'
+    ? sourceEntityForPica(payloadB.source) : null;
+
+  if (aSourceEntity && bPicaSourceEntity === aSourceEntity &&
+      String(payloadB.sourceRefCode || '') === String(payloadA.code)) return -1;
+  if (bSourceEntity && aPicaSourceEntity === bSourceEntity &&
+      String(payloadA.sourceRefCode || '') === String(payloadB.code)) return 1;
 
   const sameRecord = getRecordId(a) && getRecordId(a) === getRecordId(b) && a.entity === b.entity;
   if (sameRecord && Boolean(a.resolutionOfQueueItemId) !== Boolean(b.resolutionOfQueueItemId)) {
