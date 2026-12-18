@@ -787,6 +787,34 @@ export class HDOSSyncEngine {
     return revisedItem;
   }
 
+  async archiveRejectedPicaCloseConflicts(): Promise<number> {
+    const owner = this.getCurrentOwner();
+    const token = hseApi.authToken;
+    if (!owner || !token || !AuthState.getUser()?.roles?.includes('Admin CGG')) throw new Error('Arsip konflik PICA ini hanya tersedia untuk Admin CGG.');
+    if (this.isSyncing) throw new Error('Tunggu sinkronisasi aktif selesai.');
+    const ownerKey = owner.userId + '::' + owner.companyCode;
+    const persisted = await hdosDB.getAll<SyncQueueItem>('queue');
+    const rejected = persisted.filter(item => {
+      const payload = item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload) ? item.payload as Record<string, unknown> : {};
+      const error = String(item.error || '');
+      return item.ownerUserId === owner.userId && item.ownerCompanyCode === owner.companyCode &&
+        item.entity === 'pica' && item.action === 'UPDATE' && item.status === 'CONFLICT' &&
+        String(payload.status || '').trim().toUpperCase() === 'CLOSED' && Boolean(String(payload.id || '').trim()) &&
+        error.includes('PICA belum diajukan PIC untuk validasi HSE');
+    });
+    if (!rejected.length) return 0;
+    const active = this.getCurrentOwner();
+    if (!active || active.userId !== owner.userId || active.companyCode !== owner.companyCode || hseApi.authToken !== token || this.queueOwnerKey !== ownerKey) throw new Error('Sesi berubah. Arsip konflik dibatalkan.');
+    const archived = rejected.map(item => ({ ...item, status: 'RESOLVED' as const, retryCount: Math.max(item.retryCount || 0, MAX_RETRIES), syncStartedAt: undefined, resolvedAt: new Date().toISOString(), resolvedBy: 'Admin CGG', note: [item.note, 'REJECTED_STALE_CLOSE: server menolak penutupan karena PIC belum mengajukan ke HSE. Diarsipkan tanpa mengubah status server.'].filter(Boolean).join(' '), error: 'Diarsipkan. Server tetap menjadi sumber status PICA; permintaan CLOSED lama tidak dikirim ulang.' }));
+    await hdosDB.putBundle(archived.map(item => ({ storeName: 'queue' as const, item })));
+    const activeAfter = this.getCurrentOwner();
+    if (!activeAfter || activeAfter.userId !== owner.userId || activeAfter.companyCode !== owner.companyCode || hseApi.authToken !== token || this.queueOwnerKey !== ownerKey) throw new Error('Sesi berubah setelah arsip disimpan. Muat ulang antrean.');
+    const archivedById = new Map(archived.map(item => [item.id, item]));
+    this.queue = this.queue.map(item => archivedById.get(item.id) || item).sort(compareQueueItemsByTime);
+    this.syncLogs.unshift({ time: formatTime(), message: archived.length + ' konflik penutupan PICA yang ditolak server diarsipkan. Status PICA pusat tidak diubah.', type: 'info' });
+    hdosEvents.emit('sync:queue_updated', [...this.queue]);
+    return archived.length;
+  }
   async retryKnownAdminConflicts(): Promise<number> {
     const owner = this.getCurrentOwner();
     const user = AuthState.getUser();
