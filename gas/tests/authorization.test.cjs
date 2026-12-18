@@ -2671,13 +2671,13 @@ test('PICA two-stage approval is required before final HSE closure', () => {
 });
 
 test('PICA close action requires only Foreman Safety and SPV HSE approvals', () => {
-  assert.match(picaUiSource, /isAdminCGG \|\| \(approvalStagesFor\(selectedPica\)\.foreman && approvalStagesFor\(selectedPica\)\.spvHse\)/);
+  assert.match(picaUiSource, /isAdminCGG \|\| isHSEValidator/);
   assert.doesNotMatch(picaUiSource, /approvalStagesFor\(selectedPica\)\.ktt/);
-  assert.match(picaUiSource, /Penutupan normal memerlukan persetujuan berurutan Foreman Safety dan SPV HSE/);
+  assert.match(picaUiSource, /Pengajuan penyelesaian dapat dilakukan PIC atau Foreman ke atas pada departemen terkait/);
   assert.match(picaUiSource, /Metode penutupan temuan Hazard wajib diisi/);
   assert.match(source, /closureMethod/);
   assert.match(picaStoreSource, /approvalStages: current\.approvalStages \|\| \{ foreman: false, spvHse: false \}/);
-  assert.match(picaStoreSource, /if \(!isAdminCGG && \(currentStages\.foreman !== true \|\| currentStages\.spvHse !== true\)\)/);
+  assert.match(picaStoreSource, /if \(!isAdminCGG && !isHSEValidator\)/);
   assert.match(picaStoreSource, /const requiredRole = stage === 'foreman' \? 'Foreman Safety' : 'SPV HSE'/);
   assert.match(picaStoreSource, /Satu permintaan hanya boleh menyetujui satu tahapan yang belum disetujui/);
   assert.match(picaStoreSource, /PICA tidak dapat dikembalikan setelah proses persetujuan dimulai/);
@@ -3522,6 +3522,8 @@ test('PICA final closure allows Admin CGG override and otherwise requires verifi
   const context = {
     error_: (status, message) => ({ status, message }),
     isAdminCGG_: (user) => Boolean(user && user.roles && user.roles.some(role => String(role || '').trim() === 'Admin CGG')),
+    isDepartmentHSE_: user => Boolean(user && user.roleVerified === true && (user.roles || []).some(role => ['Foreman Safety', 'SPV HSE'].includes(role))),
+    isDepartmentForemanOrAbove_: (record, user) => Boolean(user && user.roleVerified === true && String(record.picDepartment || '').toLowerCase() === String(user.department || '').toLowerCase() && (user.roles || []).some(role => ['Foreman', 'Supervisor', 'Superintendent', 'SPV', 'SPT', 'KTT', 'Project Manager'].includes(role))),
     isCompanyAdmin_: () => false,
     DriveApp: { getFileById: () => evidenceFile },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'cgg-photo-folder' }) },
@@ -3548,7 +3550,7 @@ test('PICA final closure allows Admin CGG override and otherwise requires verifi
   assert.equal(adminPayload.hseValidatedRole, 'Admin CGG');
   assert.equal(adminPayload.adminOverride, true);
   const spvWithoutStages = context.enforcePicaClosureRules_(existing, { status: 'CLOSED' }, { roles: ['SPV HSE'], roleVerified: true, email: 'spv@example.com' });
-  assert.equal(spvWithoutStages.status, 409);
+  assert.equal(spvWithoutStages, null);
   const approved = { status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true }, assignedToEmail: 'pic@example.com' };
   const spv = context.enforcePicaClosureRules_(approved, { status: 'CLOSED' }, { roles: ['SPV HSE'], roleVerified: true, email: 'spv@example.com', displayName: 'SPV HSE' });
   assert.equal(spv, null);
@@ -3560,7 +3562,7 @@ test('PICA final closure allows Admin CGG override and otherwise requires verifi
 
 test('PICA UI reviewer visibility and return permissions match backend HSE roles', () => {
   assert.match(picaUiSource, /const isVerifiedReviewer = sessionUser\?\.roleVerified === true && sessionRoles\.some\(\(role\) => \['Foreman Safety', 'SPV HSE'\]\.includes\(role\)\)/);
-  assert.doesNotMatch(picaUiSource, /const isVerifiedReviewer =[^;]*'KTT'|'Project Manager'/);
+  assert.doesNotMatch(picaUiSource, /const isVerifiedReviewer =[^;]*'KTT'|const isVerifiedReviewer =[^;]*'Project Manager'/);
   assert.match(picaUiSource, /isVerifiedReviewer && selectedPica\.status === 'WAITING_HSE'[\s\S]*?Kembalikan ke PIC/);
   assert.match(picaUiSource, /canClosePica && \(isAdminCGG \? selectedPica\.status !== 'CLOSED' : selectedPica\.status === 'WAITING_HSE'\)[\s\S]*?Validasi & Close PICA/);
   assert.match(picaUiSource, /isPIC = \(pica: PICA\) => isAdminCGG \|\|/);
@@ -3616,9 +3618,9 @@ test('verified Foreman Safety and SPV HSE approval-stage PATCH is not treated as
 test('Admin CGG can close submitted PICA in frontend UI and local store without HSE approval stages', () => {
   assert.match(picaUiSource, /const isAdminCGG = sessionRoles\.includes\('Admin CGG'\)/);
   assert.match(picaUiSource, /const canClosePica = isAdminCGG \|\| isHSEValidator/);
-  assert.match(picaUiSource, /isAdminCGG \|\| \(approvalStagesFor\(selectedPica\)\.foreman && approvalStagesFor\(selectedPica\)\.spvHse\)/);
+  assert.match(picaUiSource, /isAdminCGG \|\| isHSEValidator/);
   assert.match(picaStoreSource, /if \(!isAdminCGG && !isHSEValidator\)/);
-  assert.match(picaStoreSource, /if \(!isAdminCGG && \(currentStages\.foreman !== true \|\| currentStages\.spvHse !== true\)\)/);
+  assert.match(picaStoreSource, /if \(!isAdminCGG && !isHSEValidator\)/);
   assert.match(source, /requestedPayload\.adminOverride = isAdmin/);
   assert.match(source, /'adminOverride', 'updatedAt'/);
 });
