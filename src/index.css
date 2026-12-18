@@ -368,3 +368,103 @@
     gap: .6rem !important;
   }
 }
+
+
+/* HDOS mobile dashboard: explicit responsive overrides with higher specificity */
+@media screen and (max-width: 767px) {
+  body .hdos-dashboard .hdos-dashboard-kpi-grid,
+  body .hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    align-items: stretch;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-kpi {
+    min-width: 0 !important;
+    min-height: 118px;
+    padding: 12px !important;
+    border-radius: 17px !important;
+    background:
+      linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.035) 58%, rgba(10,14,22,.72)) !important;
+    border: 1px solid rgba(255,255,255,.16) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(185%) !important;
+    backdrop-filter: blur(30px) saturate(185%) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.18),
+      inset 0 -1px 0 rgba(255,255,255,.035),
+      0 9px 24px rgba(0,0,0,.34),
+      0 0 18px rgba(0,230,118,.035) !important;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-kpi > div:first-child {
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-kpi > div:nth-child(2) {
+    font-size: 1.55rem;
+    line-height: 1.1;
+    margin-top: 8px;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-kpi > div:last-child {
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 10px;
+    line-height: 1.35;
+    margin-top: 8px;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-kpi button {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-quick-actions {
+    display: none !important;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-weather {
+    padding: 13px !important;
+    border-radius: 17px !important;
+    background: linear-gradient(145deg, rgba(255,255,255,.085), rgba(12,16,24,.78)) !important;
+    border: 1px solid rgba(255,255,255,.15) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-weather > div:nth-child(2) {
+    gap: 8px !important;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-weather > div:nth-child(2) > div {
+    padding: 10px !important;
+    border-radius: 13px !important;
+  }
+
+  body .hdos-dashboard .apple-glass-card {
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+  }
+
+  body .hdos-dashboard .hdos-dashboard-header {
+    padding: 14px !important;
+    border-radius: 18px !important;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-header h2 {
+    font-size: 1.08rem !important;
+    letter-spacing: -.035em;
+  }
+
+  body .hdos-dashboard .hdos-dashboard-header p {
+    line-height: 1.4;
+  }
+
+  body .hdos-dashboard > .grid {
+    gap: 12px !important;
+  }
+}
