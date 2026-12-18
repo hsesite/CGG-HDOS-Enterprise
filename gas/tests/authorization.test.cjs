@@ -3612,7 +3612,7 @@ test('PICA UI reviewer visibility and return permissions match backend HSE roles
   assert.match(picaUiSource, /canClosePica && \(isAdminCGG \? selectedPica\.status !== 'CLOSED' : selectedPica\.status === 'WAITING_HSE'\)[\s\S]*?Validasi & Close PICA/);
   assert.match(picaUiSource, /isPIC = \(pica: PICA\) => isAdminCGG \|\|/);
   assert.match(picaStoreSource, /if \(!isAdminCGG && current\.status !== 'WAITING_HSE'\)/);
-  assert.match(picaStoreSource, /const canReturnToPIC = sessionUser\?\.roleVerified === true && \(sessionUser\.roles \|\| \[\]\)\.some\(\(candidateRole\) => \['Foreman Safety', 'SPV HSE'\]\.includes\(candidateRole\)\)/);
+  assert.match(picaStoreSource, /const canReturnToPIC = sessionUser\?\.roleVerified === true && roles\.some\(\(candidateRole\) => \['Foreman Safety', 'SPV HSE'\]\.includes\(candidateRole\)\)/);
   assert.match(picaStoreSource, /if \(!canReturnToPIC\) throw new Error\('Pengembalian PICA hanya dapat dilakukan Foreman Safety atau SPV HSE yang telah diverifikasi\.'/);
 });
 
@@ -3884,7 +3884,7 @@ test('Admin CGG can directly close an OPEN PICA without PIC, approval, or eviden
   assert.equal(payload.hseValidatedRole, 'Admin CGG');
   assert.equal(payload.completionDate, '2026-12-19');
   assert.match(picaStoreSource, /const uiSessionUser = hdosAuth\.getCurrentUser\(\)/);
-  assert.match(picaStoreSource, /const roles = \[\.\.\.new Set\(\[\.\.\.\(sessionUser\?\.roles \|\| \[\]\), \.\.\.\(uiSessionUser\?\.roles \|\| \[\]\)\]\)\]/);
+  assert.match(picaStoreSource, /const roles = \[\.\.\.new Set\(\[\.\.\.\(sessionUser\?\.roles \|\| \[\]\), \.\.\.\(uiSessionUser\?\.role \? \[uiSessionUser\.role\] : \[\]\)\]\)\]/);
   assert.match(picaStoreSource, /const syncPayload = updates\.status === 'CLOSED'[\s\S]*?completionDate: current\.completionDate \|\| ''/);
   assert.match(picaUiSource, /Admin CGG has unrestricted PICA close authority/);
 });
