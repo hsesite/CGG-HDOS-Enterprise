@@ -77,3 +77,18 @@ test('dashboard owner-wide data scope follows the verified Admin CGG role', () =
   assert.match(dashboard, /const isOwnerAdmin = roles\.includes\('Admin CGG'\)/);
   assert.match(dashboard, /Cakupan data mengikuti otorisasi perusahaan pada server/);
 });
+
+
+test('dashboard PICA KPI reports total, active, closed, and source breakdown separately', () => {
+  const dashboard = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'DashboardModule.tsx'), 'utf8');
+  assert.match(dashboard, /const inspectionPicas = dashboardPicas\.filter\(\(p\) => p\.source === 'INSPECTION'\)\.length/);
+  assert.match(dashboard, /const hazardPicas = dashboardPicas\.filter\(\(p\) => p\.source === 'HAZARD'\)\.length/);
+  assert.match(dashboard, /<span>\{dashboardPicas\.length\}<\/span>/);
+  assert.match(dashboard, /\{activePicas\} aktif · \{dashboardPicas\.length - activePicas\} Closed/);
+});
+
+test('desktop dashboard tooltip text remains dark on its light tooltip surface', () => {
+  const css = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
+  assert.match(css, /\.hdos-desktop-shell \.hdos-dashboard \.recharts-tooltip-wrapper \.recharts-tooltip-item[\s\S]*?color: #24121b !important/);
+  assert.match(css, /\.hdos-desktop-shell \.hdos-dashboard :is\(\.text-neutral-400,\.text-neutral-500,\.text-neutral-300/);
+});
