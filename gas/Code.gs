@@ -48,7 +48,11 @@ const CONFIG = {
     'contractor_reports',
     'contractor_fleet',
     'contractor_p2h_history',
-    'hse_statistics'
+    'hse_statistics',
+    'hse_manpower',
+    'hse_permits',
+    'hse_fleet',
+    'hse_violations'
   ],
 
   SESSION_TTL:
@@ -192,7 +196,11 @@ const ENTITY_SCHEMAS = {
     'inspectionDate', 'status', 'hourMeter', 'operatorName', 'findings',
     'correctiveAction', 'checkedBy', 'photoFileId', 'photoFileName', 'photoMimeType', 'createdAt', 'payload'
   ],
-  hse_statistics: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'createdAt', 'updatedAt', 'payload']
+  hse_statistics: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'createdAt', 'updatedAt', 'payload'],
+  hse_manpower: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'department', 'count', 'createdAt', 'updatedAt', 'payload'],
+  hse_permits: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'type', 'name', 'number', 'issuedAt', 'expiresAt', 'issuer', 'status', 'createdAt', 'updatedAt', 'payload'],
+  hse_fleet: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'category', 'unitNumber', 'brand', 'model', 'capacity', 'year', 'plateNumber', 'ownership', 'status', 'createdAt', 'updatedAt', 'payload'],
+  hse_violations: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'occurredAt', 'personName', 'unitNumber', 'violationType', 'description', 'sanction', 'documentNumber', 'photoFileId', 'photoFileName', 'photoMimeType', 'createdAt', 'updatedAt', 'payload']
 };
 
 
@@ -996,7 +1004,14 @@ function handleRoute_(
   if (path === '/api/hse/statistics' && method === 'GET') {
     if (!isAdminCGG_(user) && !isCompanyAdmin_(user)) return error_(403, 'Modul Statistik HSE hanya dapat diakses Admin CGG dan Admin Perusahaan.');
     const rows = readAll_('hse_statistics').filter(function(item) { return isRecordVisibleToUser_(item, user); });
-    return success_(rows);
+    return success_(rows.map(function(item) {
+      const matches = function(row) { return String(row.companyCode || '').toUpperCase() === String(item.companyCode || '').toUpperCase() && String(row.workDate || '') === String(item.workDate || ''); };
+      item.manpowerByDepartment = readAll_('hse_manpower').filter(matches).map(function(x) { return { department: x.department, count: Number(x.count || 0) }; });
+      item.permitRecords = readAll_('hse_permits').filter(matches);
+      item.fleetRecords = readAll_('hse_fleet').filter(matches);
+      item.violationRecords = readAll_('hse_violations').filter(matches);
+      return item;
+    }));
   }
   if (path === '/api/hse/statistics' && method === 'POST') {
     if (!isAdminCGG_(user) && !isCompanyAdmin_(user)) return error_(403, 'Hanya Admin CGG dan Admin Perusahaan yang dapat mengelola statistik HSE.');
@@ -1014,9 +1029,7 @@ function handleRoute_(
     const manpower = Array.isArray(data.manpowerByDepartment) ? data.manpowerByDepartment : [];
     const normalizedManpower = manpower.map(function(row) { return { department: String(row.department || '').trim().slice(0,100), count: safeNumber(row.count) }; });
     if (normalizedManpower.some(function(row) { return !row.department || row.count === null; })) return error_(400, 'Rincian manpower harus memiliki departemen dan jumlah bilangan bulat nol atau lebih.');
-    const categories = ['minePermit', 'simper', 'lv', 'dt', 'heavyEquipment', 'counseling', 'sp1', 'sp2', 'sp3'];
     const counts = {};
-    for (let i = 0; i < categories.length; i++) { const n = safeNumber(data[categories[i]]); if (n === null) return error_(400, 'Jumlah ' + categories[i] + ' harus bilangan bulat nol atau lebih.'); counts[categories[i]] = n; }
     const permits = Array.isArray(data.permitRecords) ? data.permitRecords : [];
     const fleet = Array.isArray(data.fleetRecords) ? data.fleetRecords : [];
     const violationRecords = Array.isArray(data.violationRecords) ? data.violationRecords : [];
@@ -1036,6 +1049,19 @@ function handleRoute_(
       const existing = readAll_('hse_statistics').find(function(item) { return String(item.companyCode || '').toUpperCase() === companyCode && String(item.workDate || '') === workDate; });
       const now = new Date().toISOString();
       record = { id: existing ? existing.id : Utilities.getUuid(), code: 'HSE-' + companyCode + '-' + workDate, workDate: workDate, companyCode: companyCode, parentCompanyCode: parentCode, manpowerByDepartment: normalizedManpower, permitRecords: normalizedPermits, fleetRecords: normalizedFleet, violationRecords: normalizedViolations, minePermit: normalizedPermits.filter(function(x){return x.type==='MINE_PERMIT';}).length, simper: normalizedPermits.filter(function(x){return x.type==='SIMPER';}).length, lv: normalizedFleet.filter(function(x){return x.category==='LV';}).length, dt: normalizedFleet.filter(function(x){return x.category==='DT';}).length, heavyEquipment: normalizedFleet.filter(function(x){return x.category==='HEAVY_EQUIPMENT';}).length, counseling: normalizedViolations.filter(function(x){return x.sanction==='COUNSELING';}).length, sp1: normalizedViolations.filter(function(x){return x.sanction==='SP1';}).length, sp2: normalizedViolations.filter(function(x){return x.sanction==='SP2';}).length, sp3: normalizedViolations.filter(function(x){return x.sanction==='SP3';}).length, simper: counts.simper, lv: counts.lv, dt: counts.dt, heavyEquipment: counts.heavyEquipment, counseling: counts.counseling, sp1: counts.sp1, sp2: counts.sp2, sp3: counts.sp3, remarks: String(data.remarks || '').trim().slice(0,1000), createdAt: existing ? existing.createdAt : now, updatedAt: now };
+      const replaceCategory = function(entity, items) {
+        const target = getSheet_(entity);
+        const oldRows = readAll_(entity).filter(function(x) { return String(x.companyCode || '').toUpperCase() === companyCode && String(x.workDate || '') === workDate; });
+        oldRows.map(function(x) { return findRecordRow_(target, x.id); }).filter(Boolean).sort(function(a,b){return b-a;}).forEach(function(rowNumber){target.deleteRow(rowNumber);});
+        items.forEach(function(item, index) {
+          const detail = Object.assign({}, item, { id: String(item.id || Utilities.getUuid()), code: 'HSE-' + companyCode + '-' + workDate + '-' + entity + '-' + (index + 1), workDate: workDate, companyCode: companyCode, parentCompanyCode: parentCode, createdAt: now, updatedAt: now });
+          target.appendRow(buildEntityRow_(entity, detail, ENTITY_SCHEMAS[entity]));
+        });
+      };
+      replaceCategory('hse_manpower', normalizedManpower);
+      replaceCategory('hse_permits', normalizedPermits);
+      replaceCategory('hse_fleet', normalizedFleet);
+      replaceCategory('hse_violations', normalizedViolations);
       if (existing) { const row = findRecordRow_(sheet, existing.id); if (!row) return error_(409, 'Data statistik berubah. Muat ulang sebelum menyimpan.'); sheet.getRange(row, 1, 1, ENTITY_SCHEMAS.hse_statistics.length).setValues([buildEntityRow_('hse_statistics', record, ENTITY_SCHEMAS.hse_statistics)]); }
       else sheet.appendRow(buildEntityRow_('hse_statistics', record, ENTITY_SCHEMAS.hse_statistics));
       SpreadsheetApp.flush();
