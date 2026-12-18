@@ -641,3 +641,43 @@
   .hdos-dashboard .apple-glass-card,
   .hdos-location-button { transition: none; }
 }
+
+
+/* Shared visual system for every operational module (desktop and field mobile). */
+.hdos-module-heading {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(0,230,118,.085), transparent 48%),
+    linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.018) 58%, rgba(8,12,20,.42));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 10px 28px rgba(0,0,0,.16);
+}
+.hdos-module-body { color: rgba(245,245,245,.94); }
+.hdos-module-body > * { min-width: 0; max-width: 100%; }
+.hdos-module-body table { max-width: 100%; }
+.hdos-module-body img, .hdos-module-body canvas, .hdos-module-body video { max-width: 100%; }
+.hdos-module-body input:not([type="checkbox"]):not([type="radio"]),
+.hdos-module-body select,
+.hdos-module-body textarea {
+  max-width: 100%;
+}
+.hdos-module-body :focus-visible {
+  outline-color: rgba(0,230,118,.85);
+  outline-offset: 2px;
+}
+.hdos-mobile-content .hdos-module-frame { gap: .8rem; }
+.hdos-mobile-content .hdos-module-heading { padding: .85rem !important; border-radius: 1rem !important; }
+.hdos-mobile-content .hdos-module-body { font-size: 13px; }
+.hdos-mobile-content .hdos-module-body input:not([type="checkbox"]):not([type="radio"]),
+.hdos-mobile-content .hdos-module-body select,
+.hdos-mobile-content .hdos-module-body textarea {
+  width: 100%;
+  min-height: 42px;
+  font-size: 16px !important;
+}
+.hdos-mobile-content .hdos-module-body button { touch-action: manipulation; }
+.hdos-iphone-tabbar button { -webkit-tap-highlight-color: transparent; }
+.hdos-iphone-tabbar button:focus-visible,
+.hdos-iphone-tabbar button[aria-current="page"] { outline: 1px solid rgba(0,230,118,.45); outline-offset: -2px; }
+@media (max-width: 380px) {
+  .hdos-iphone-tabbar { padding-left: 2px; padding-right: 2px; }
+  .hdos-iphone-tabbar span { font-size: 9px !important; }
+}
