@@ -3684,8 +3684,10 @@ function isRecordVisibleToUser_(record, user) {
     else companyVisible = recordCompany === ownCompany || recordSubkon === ownCompany;
   }
   if (!companyVisible) return false;
+  // Department restriction applies only to operational records that carry
+  // department metadata. Repository/reference records keep their existing scope.
+  if (record.picDepartment === undefined && record.department === undefined) return true;
   // HSE has cross-department visibility within its authorized company scope.
-  // All other staff are restricted to their own department's operational records.
   return isDepartmentHSE_(user) || isSameDepartment_(record, user);
 }
 
