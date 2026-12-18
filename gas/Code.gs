@@ -283,7 +283,11 @@ function setupDataSheets_(
     'contractor_reports',
     'contractor_fleet',
     'contractor_p2h_history',
-    'hse_statistics'
+    'hse_statistics',
+    'hse_manpower',
+    'hse_permits',
+    'hse_fleet',
+    'hse_violations'
   ];
 
   names.forEach(
