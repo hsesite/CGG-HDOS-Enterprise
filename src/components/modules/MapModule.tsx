@@ -83,7 +83,7 @@ export const MapModule: React.FC = () => {
             <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-3"><div className="text-xs text-neutral-400">Status Alert</div><div className="mt-1 text-2xl font-bold text-red-300">{alertCount}</div></div>
           </div>
 
-          {import.meta.env.VITE_MAPTILER_KEY ? (
+          {import.meta.env.VITE_COPERNICUS_INSTANCE_ID ? (
             <section className="space-y-2">
               <div className="text-sm font-semibold text-white">Peta GIS Operasional</div>
               <SatelliteMap locations={mappedLocations.map(location => ({
