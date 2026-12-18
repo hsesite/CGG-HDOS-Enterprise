@@ -34,7 +34,6 @@ export const HazardModule: React.FC = () => {
   const [actionTaken, setActionTaken] = useState('');
   const [picaDepartment, setPicaDepartment] = useState('');
   const [picaPicName, setPicaPicName] = useState('');
-  const [picaPicEmail, setPicaPicEmail] = useState('');
   const [hazardPhoto, setHazardPhoto] = useState<File | null>(null);
   const [severity, setSeverity] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [likelihood, setLikelihood] = useState<1 | 2 | 3 | 4 | 5>(3);
@@ -114,7 +113,6 @@ export const HazardModule: React.FC = () => {
         actionTaken,
         picaDepartment: picaDepartment.trim(),
         picaPicName: picaPicName.trim(),
-        picaPicEmail: picaPicEmail.trim().toLowerCase(),
         localPhotoId,
         aiDetected: false,
       });
@@ -126,7 +124,6 @@ export const HazardModule: React.FC = () => {
       setActionTaken('');
       setPicaDepartment('');
       setPicaPicName('');
-      setPicaPicEmail('');
       setHazardPhoto(null);
       setTimeout(() => { setSuccessMsg(''); setActiveTab('register'); }, 2000);
     } catch (error) {
@@ -278,16 +275,13 @@ export const HazardModule: React.FC = () => {
 
                 <div className="pt-3 border-t border-white/10 space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-300">Penanggung Jawab Tindak Lanjut PICA *</h4>
-                  <p className="text-[10px] text-neutral-500">Isi departemen, nama, dan email akun HDOS milik PIC. Email digunakan sistem untuk menautkan tiket ke akun yang benar.</p>
+                  <p className="text-[10px] text-neutral-500">Isi departemen dan nama penanggung jawab tindak lanjut.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label className="block text-xs font-medium text-neutral-300">Departemen tujuan *
                       <input required value={picaDepartment} onChange={(e) => setPicaDepartment(e.target.value)} placeholder="Contoh: Operations / Plant" className="mt-1 w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs placeholder-neutral-500" />
                     </label>
                     <label className="block text-xs font-medium text-neutral-300">Nama PIC *
                       <input required value={picaPicName} onChange={(e) => setPicaPicName(e.target.value)} placeholder="Nama penanggung jawab" className="mt-1 w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs placeholder-neutral-500" />
-                    </label>
-                    <label className="block text-xs font-medium text-neutral-300 sm:col-span-2">Email akun HDOS PIC *
-                      <input required type="email" value={picaPicEmail} onChange={(e) => setPicaPicEmail(e.target.value)} placeholder="email akun HDOS PIC" className="mt-1 w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs placeholder-neutral-500" />
                     </label>
                   </div>
                 </div>
