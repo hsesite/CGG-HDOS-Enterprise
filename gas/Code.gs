@@ -47,7 +47,8 @@ const CONFIG = {
     'backup_logs',
     'contractor_reports',
     'contractor_fleet',
-    'contractor_p2h_history'
+    'contractor_p2h_history',
+    'hse_statistics'
   ],
 
   SESSION_TTL:
@@ -190,7 +191,8 @@ const ENTITY_SCHEMAS = {
     'id', 'code', 'fleetId', 'companyCode', 'parentCompanyCode', 'unitNumber',
     'inspectionDate', 'status', 'hourMeter', 'operatorName', 'findings',
     'correctiveAction', 'checkedBy', 'photoFileId', 'photoFileName', 'photoMimeType', 'createdAt', 'payload'
-  ]
+  ],
+  hse_statistics: ['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'createdAt', 'updatedAt', 'payload']
 };
 
 
@@ -272,7 +274,8 @@ function setupDataSheets_(
     'backup_logs',
     'contractor_reports',
     'contractor_fleet',
-    'contractor_p2h_history'
+    'contractor_p2h_history',
+    'hse_statistics'
   ];
 
   names.forEach(
@@ -987,6 +990,49 @@ function handleRoute_(
     const users = listPublicUsers_();
     return success_(isAdminCGG_(user) ? users : users.filter(function(account) { return canManageCompany_(user, account.companyCode); }));
   }
+  // ----------------------------------------------------------
+  // HSE OPERATIONAL STATISTICS — TENANT SCOPED
+  // ----------------------------------------------------------
+  if (path === '/api/hse/statistics' && method === 'GET') {
+    if (!isAdminCGG_(user) && !isCompanyScopedRole_(user) && !isOversightRole_(user)) return error_(403, 'Akses statistik HSE ditolak.');
+    const rows = readAll_('hse_statistics').filter(function(item) { return isRecordVisibleToUser_(item, user); });
+    return success_(rows);
+  }
+  if (path === '/api/hse/statistics' && method === 'POST') {
+    const input = isObject_(params.payload) ? params.payload : {};
+    const companyCode = String(input.companyCode || user.companyCode || '').trim().toUpperCase();
+    const workDate = String(input.workDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return error_(400, 'Tanggal laporan wajib YYYY-MM-DD.');
+    if (!isAdminCGG_(user) && companyCode !== String(user.companyCode || '').trim().toUpperCase()) return error_(403, 'Anda hanya dapat mengisi data perusahaan sendiri.');
+    const company = companyCode === 'CGG' ? { role: 'Owner', parentCompanyCode: '' } : findCompanyRegistry_(companyCode);
+    if (!company || (companyCode !== 'CGG' && company.status !== 'ACTIVE')) return error_(400, 'Perusahaan tidak terdaftar atau tidak aktif.');
+    if (companyCode === 'CGG' && !isAdminCGG_(user)) return error_(403, 'Hanya Admin CGG yang dapat mengisi data CGG.');
+    const data = input.data;
+    if (!isObject_(data)) return error_(400, 'Data statistik tidak valid.');
+    const safeNumber = function(value) { const n = Number(value); return Number.isSafeInteger(n) && n >= 0 ? n : null; };
+    const manpower = Array.isArray(data.manpowerByDepartment) ? data.manpowerByDepartment : [];
+    const normalizedManpower = manpower.map(function(row) { return { department: String(row.department || '').trim().slice(0,100), count: safeNumber(row.count) }; });
+    if (normalizedManpower.some(function(row) { return !row.department || row.count === null; })) return error_(400, 'Rincian manpower harus memiliki departemen dan jumlah bilangan bulat nol atau lebih.');
+    const categories = ['minePermit', 'simper', 'lv', 'dt', 'heavyEquipment', 'counseling', 'sp1', 'sp2', 'sp3'];
+    const counts = {};
+    for (let i = 0; i < categories.length; i++) { const n = safeNumber(data[categories[i]]); if (n === null) return error_(400, 'Jumlah ' + categories[i] + ' harus bilangan bulat nol atau lebih.'); counts[categories[i]] = n; }
+    const parentCode = company.role === 'Subkon' ? String(company.parentCompanyCode || '').trim().toUpperCase() : companyCode;
+    const sheet = getSheet_('hse_statistics');
+    const lock = LockService.getScriptLock();
+    let record;
+    lock.waitLock(10000);
+    try {
+      const existing = readAll_('hse_statistics').find(function(item) { return String(item.companyCode || '').toUpperCase() === companyCode && String(item.workDate || '') === workDate; });
+      const now = new Date().toISOString();
+      record = { id: existing ? existing.id : Utilities.getUuid(), code: 'HSE-' + companyCode + '-' + workDate, workDate: workDate, companyCode: companyCode, parentCompanyCode: parentCode, manpowerByDepartment: normalizedManpower, minePermit: counts.minePermit, simper: counts.simper, lv: counts.lv, dt: counts.dt, heavyEquipment: counts.heavyEquipment, counseling: counts.counseling, sp1: counts.sp1, sp2: counts.sp2, sp3: counts.sp3, remarks: String(data.remarks || '').trim().slice(0,1000), createdAt: existing ? existing.createdAt : now, updatedAt: now };
+      if (existing) { const row = findRecordRow_(sheet, existing.id); if (!row) return error_(409, 'Data statistik berubah. Muat ulang sebelum menyimpan.'); sheet.getRange(row, 1, 1, ENTITY_SCHEMAS.hse_statistics.length).setValues([buildEntityRow_('hse_statistics', record, ENTITY_SCHEMAS.hse_statistics)]); }
+      else sheet.appendRow(buildEntityRow_('hse_statistics', record, ENTITY_SCHEMAS.hse_statistics));
+      SpreadsheetApp.flush();
+    } finally { lock.releaseLock(); }
+    logAudit_(user, 'UPSERT', 'hse_statistics', record.id, { companyCode: companyCode, workDate: workDate });
+    return success_(record);
+  }
+
   // ----------------------------------------------------------
   // CONTRACTOR MONTHLY COMPLIANCE REPORTS
   // ----------------------------------------------------------
