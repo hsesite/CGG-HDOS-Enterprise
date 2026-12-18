@@ -377,7 +377,7 @@ export const InspectionModule: React.FC = () => {
       {activeTab === 'form' ? (
         selectedRepositoryForm ? (
           createPortal(
-          <div className={`fixed inset-0 z-[9999] flex items-stretch sm:items-center justify-center p-0 sm:p-5 backdrop-blur-sm ${store.isMobileMode ? "hdos-field-form" : "bg-black/90"}`} role="dialog" aria-modal="true" aria-label={`Form inspeksi ${selectedRepositoryForm.title}`}>
+          <div className={`fixed inset-0 z-[9999] flex items-stretch sm:items-center justify-center p-0 sm:p-5 backdrop-blur-sm ${store.isMobileMode ? "hdos-field-form" : "hdos-desktop-inspection-form"}`} role="dialog" aria-modal="true" aria-label={`Form inspeksi ${selectedRepositoryForm.title}`}>
             <div className="w-full h-full sm:h-auto max-w-5xl max-h-[100dvh] sm:max-h-[94vh] overflow-hidden rounded-none sm:rounded-2xl border border-[#42A5F5]/30 bg-[#111418] shadow-2xl flex flex-col">
               <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-white/10 bg-[#171b21]">
                 <div className="min-w-0">
