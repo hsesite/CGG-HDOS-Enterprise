@@ -32,6 +32,7 @@ import {
   AIModule,
   SyncModule,
   SettingsModule,
+  HSEStatisticsModule,
   RoleVerificationPanel,
 } from './components/modules/lazyModules';
 
@@ -48,6 +49,7 @@ import {
   Cpu,
   RefreshCw,
   Settings,
+  Activity,
 } from 'lucide-react';
 
 export default function App() {
@@ -352,6 +354,10 @@ export default function App() {
         {/* Contractor Passport Window */}
         <WindowWrapper id="contractor" title="Contractor Passport & Compliance Registry" icon={HardHat}>
           <ModuleFrame module="contractor"><ContractorModule /></ModuleFrame>
+        </WindowWrapper>
+
+        <WindowWrapper id="hse-statistics" title="Data Operasional & Statistik HSE" icon={Activity}>
+          <ModuleFrame module="hse-statistics"><HSEStatisticsModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Mining GIS Map Window */}
