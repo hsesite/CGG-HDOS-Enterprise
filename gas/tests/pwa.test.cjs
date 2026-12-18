@@ -156,7 +156,11 @@ test('desktop and iPhone shells provide responsive device framing and motion-awa
   const mobile = fs.readFileSync(path.join(root, 'src', 'components', 'mobile', 'IOSMobileSimulator.tsx'), 'utf8');
   const styles = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
   const dock = fs.readFileSync(path.join(root, 'src', 'components', 'layout', 'Dock.tsx'), 'utf8');
-  assert.match(app, /<MenuBar\s*\/>/);
+  const menu = fs.readFileSync(path.join(root, 'src', 'components', 'layout', 'MenuBar.tsx'), 'utf8');
+  assert.match(app, /<MenuBar\s+onLogout=\{handleLogout\}\s*\/>/);
+  assert.match(menu, /interface MenuBarProps\s*\{\s*onLogout: \(\) => void/);
+  assert.match(menu, /onClick=\{onLogout\}/);
+  assert.match(menu, /aria-label="Keluar dari akun"/);
   assert.match(app, /hdos-desktop-wallpaper/);
   assert.match(desktopWindow, /hdos-window/);
   assert.match(desktopWindow, /hdos-traffic-light/);
