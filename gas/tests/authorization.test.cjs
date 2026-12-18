@@ -65,9 +65,9 @@ test('legacy schema migration aborts before clearing source rows when a payload 
   const end = source.indexOf('function ', start + 12);
   assert.ok(start >= 0 && end > start);
   const migration = source.slice(start, end);
-  assert.match(migration, /rowIndex \\+ 2/);
-  assert.match(migration, /throw new Error[\\s\\S]*?payload legacy tidak valid[\\s\\S]*?Data sumber dipertahankan/);
-  assert.doesNotMatch(migration, /catch \\(error\\) \\{\\s*payload = \\{\\};/);
+  assert.match(migration, /rowIndex \+ 2/);
+  assert.match(migration, /throw new Error[\s\S]*?payload legacy tidak valid[\s\S]*?Data sumber dipertahankan/);
+  assert.doesNotMatch(migration, /catch \(error\) \{\s*payload = \{\};/);
   assert.ok(migration.indexOf('throw new Error') < migration.indexOf('sheet.clearContents()'));
 });
 
