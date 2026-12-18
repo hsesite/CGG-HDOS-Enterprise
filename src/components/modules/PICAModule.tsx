@@ -14,7 +14,7 @@ export const PICAModule: React.FC = () => {
   const [selectedPica, setSelectedPica] = useState<PICA | null>(null);
   const [selectedHazardPhoto, setSelectedHazardPhoto] = useState<string>('');
   const [summaryModal, setSummaryModal] = useState<'OPEN' | 'PROGRESS' | 'WAITING_HSE' | 'CLOSED' | null>(null);
-  const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'ALL' | 'CLOSED'>('ACTIVE');
+  const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'ALL' | 'CLOSED'>('ALL');
   const [correctiveAction, setCorrectiveAction] = useState('');
   const [closureMethod, setClosureMethod] = useState('');
   const [evidencePhotoUrl, setEvidencePhotoUrl] = useState('');
@@ -176,7 +176,7 @@ export const PICAModule: React.FC = () => {
     finally { busyRef.current = false; setBusy(false); }
   };
 
-  return <div className="space-y-6 max-w-6xl mx-auto">
+  return <div className="hdos-pica-module space-y-6 max-w-6xl mx-auto">
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-white/10">
       <div><h2 className="text-lg font-bold text-white flex items-center gap-2"><CheckSquare className="w-5 h-5 text-[#FFC107]" /> PICA · Tindak Lanjut Temuan</h2>
         <p className="text-xs text-neutral-400 mt-1">PIC departemen menindaklanjuti temuan. Pengajuan penyelesaian dapat dilakukan PIC atau Foreman ke atas pada departemen terkait. HSE dan Admin CGG berwenang memvalidasi serta menutup PICA.</p></div>
