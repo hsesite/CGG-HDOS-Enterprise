@@ -33,6 +33,8 @@ export function requiresRoleVerification(user: ApiUser | null | undefined): bool
 export function canAccessModule(user: ApiUser | null | undefined, module: HDOSModule): boolean {
   if (!user) return false;
   if (isCggAdmin(user)) return true;
+  // The HSE register is a management database: only tenant Admins and Admin CGG may access it.
+  if (module === 'hse-statistics') return Boolean(user.roles?.includes('Company Admin'));
 
   if (requiresRoleVerification(user) && user.roleVerified !== true) {
     return (CREW_BASE_MODULES as readonly string[]).includes(module);
