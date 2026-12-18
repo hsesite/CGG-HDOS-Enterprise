@@ -3857,3 +3857,34 @@ test('idempotent replay of a closed Hazard-origin PICA repairs a missing linked 
   assert.match(helperSource, /matches\.length !== 1/,
     'legacy matching without company metadata must reject ambiguous Hazard links');
 });
+
+
+test('Admin CGG can directly close an OPEN PICA without PIC, approval, or evidence prerequisites', () => {
+  const helperStart = source.indexOf('function enforcePicaClosureRules_(');
+  const helperEnd = source.indexOf('function createSessionResponse_(', helperStart);
+  const context = {
+    error_: (status, message) => ({ status, message }),
+    isAdminCGG_: user => (user.roles || []).includes('Admin CGG'),
+    isDepartmentHSE_: () => false,
+    isDepartmentForemanOrAbove_: () => false,
+    isCompanyAdmin_: () => false,
+    Utilities: { formatDate: () => '2026-12-19' },
+    Session: { getScriptTimeZone: () => 'Asia/Makassar' },
+    Date
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(helperStart, helperEnd), context);
+  const payload = { status: 'CLOSED' };
+  assert.equal(context.enforcePicaClosureRules_(
+    { status: 'OPEN', source: 'INSPECTION', companyCode: 'CGG' },
+    payload,
+    { roles: ['Admin CGG'], email: 'admin@example.test', displayName: 'Admin CGG' }
+  ), null);
+  assert.equal(payload.adminOverride, true);
+  assert.equal(payload.hseValidatedRole, 'Admin CGG');
+  assert.equal(payload.completionDate, '2026-12-19');
+  assert.match(picaStoreSource, /const uiSessionUser = hdosAuth\.getCurrentUser\(\)/);
+  assert.match(picaStoreSource, /const roles = \[\.\.\.new Set\(\[\.\.\.\(sessionUser\?\.roles \|\| \[\]\), \.\.\.\(uiSessionUser\?\.roles \|\| \[\]\)\]\)\]/);
+  assert.match(picaStoreSource, /const syncPayload = updates\.status === 'CLOSED'[\s\S]*?completionDate: current\.completionDate \|\| ''/);
+  assert.match(picaUiSource, /Admin CGG has unrestricted PICA close authority/);
+});
