@@ -320,11 +320,11 @@ test('unverified elevated roles can submit only inspections and hazards', () => 
   assert.equal(applyRecordScope('inspections',{},user,true).companyCode,'SLS');
   assert.throws(()=>applyRecordScope('incidents',{},user,true),e=>e.status===403);
 });
-test('Employee can submit only inspections and hazards', () => {
+test('Employee can submit inspections, hazards, and their linked automatic PICA records', () => {
   const user={roles:['Employee'],companyCode:'VIP',parentCompanyCode:''};
   assert.equal(applyRecordScope('hazards',{},user,true).companyCode,'VIP');
   assert.equal(applyRecordScope('inspections',{},user,true).companyCode,'VIP');
-  assert.throws(()=>applyRecordScope('picas',{},user,true),e=>e.status===403);
+  assert.equal(applyRecordScope('picas',{picDepartment:'Plant',picName:'PIC'},user,true).companyCode,'VIP');
 });
 test('Admin CGG creates records under the CGG tenant while retaining global administrative access', () => {
   const record={id:'admin-created',contractorCode:'SLS',subcontractorCode:'BCJ'};
@@ -849,7 +849,7 @@ test('PICA can be submitted by its assigned PIC and closed after Foreman and SPV
 
   const waiting = {status:'WAITING_HSE',assignedToEmail:'pic@example.com',companyCode:'CGG',completionDate:'',approvalStages:{foreman:true,spvHse:true}};
   const close = {status:'CLOSED'};
-  assert.equal(context.enforcePicaClosureRules_(waiting,close,{roles:['Employee','Foreman Safety'],displayName:'HSE Foreman',roleVerified:true}).status,403);
+  assert.equal(context.enforcePicaClosureRules_(waiting,close,{roles:['Employee','Foreman Safety'],displayName:'HSE Foreman',roleVerified:true}),null);
   const spvClose = {status:'CLOSED'};
   assert.equal(context.enforcePicaClosureRules_(waiting,spvClose,{roles:['SPV HSE'],displayName:'SPV HSE',roleVerified:true}),null);
   assert.equal(spvClose.hseValidatedBy,'SPV HSE');
@@ -1019,7 +1019,7 @@ test('PICA monitoring permission is centralized and requires verified HSE roles'
   assert.equal(context.canMonitorPicas_({ roles: ['Foreman Safety'], roleVerified: false }), false);
   assert.equal(context.canMonitorPicas_({ roles: ['KTT'], roleVerified: true }), false);
   assert.equal(context.canMonitorPicas_({ roles: ['Project Manager'], roleVerified: true }), false);
-  assert.equal(context.canMonitorPicas_({ roles: ['Company Admin'] }), true);
+  assert.equal(context.canMonitorPicas_({ roles: ['Company Admin'] }), false);
   assert.equal(context.canMonitorPicas_({ roles: ['Admin CGG'] }), true);
   const routeStart = source.indexOf("path.match(\n      /^\\/api\\/(inspections|hazards|picas|incidents)");
   const getAllEnd = source.indexOf('// GET ONE', routeStart);
@@ -1031,7 +1031,7 @@ test('PICA monitoring permission is centralized and requires verified HSE roles'
 test('PICA oversight reads and updates are limited to Foreman Safety and SPV HSE', () => {
   assert.match(source, /function canMonitorPicas_\(user\) \{/);
   assert.equal((source.match(/canMonitorPicas_\(user\)/g) || []).length, 3);
-  assert.ok(source.includes("const isHSEValidator = roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; }) && user.roleVerified === true"));
+  assert.ok(source.includes('const isHSEValidator = isDepartmentHSE_(user)'));
   const routeStart = source.indexOf("path.match(\n      /^\\/api\\/(inspections|hazards|picas|incidents)");
   const getAllEnd = source.indexOf('// GET ONE', routeStart);
   const getOneEnd = source.indexOf('// CREATE', getAllEnd);
