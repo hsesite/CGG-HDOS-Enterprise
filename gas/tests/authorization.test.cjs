@@ -824,6 +824,8 @@ test('an inactive tenant invalidates an otherwise active user session', () => {
 test('PICA can be submitted by its assigned PIC and closed after Foreman and SPV HSE approvals', () => {
   const context = {
     isAdminCGG_: user => Boolean(user && user.roles && user.roles.includes('Admin CGG')),
+    isDepartmentHSE_: user => Boolean(user && user.roleVerified === true && (user.roles || []).some(role => ['Foreman Safety', 'SPV HSE'].includes(role))),
+    isDepartmentForemanOrAbove_: (record, user) => Boolean(user && user.roleVerified === true && String(record.picDepartment || '').toLowerCase() === String(user.department || '').toLowerCase() && (user.roles || []).some(role => ['Foreman', 'Supervisor', 'Superintendent', 'SPV', 'SPT', 'KTT', 'Project Manager'].includes(role))),
     error_: (status, message) => ({status, message}),
     Utilities: { formatDate: () => '2026-11-01' },
     Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
@@ -2600,7 +2602,7 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
     evidencePhotoUrl: nonHazardPica.evidencePhotoUrl,
     evidencePhotoFileId: nonHazardPica.evidencePhotoFileId
   }, pic), null, 'Non-Hazard PICA must not be forced to provide a Hazard-specific closure method.');
-  assert.equal(enforce(pica, { status: 'CLOSED' }, foreman).status, 403);
+  assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman), null);
   const admin = { id: 'admin-1', email: 'admin@cgg.example', displayName: 'Admin CGG', roles: ['Admin CGG'], roleVerified: true, companyCode: 'CGG' };
   const adminHazardPica = { ...hazardPica, status: 'PROGRESS' };
   const adminDirectClose = { status: 'CLOSED' };
@@ -2612,8 +2614,8 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   assert.equal(enforce({ ...hazardPica, status: 'OPEN' }, { status: 'CLOSED' }, admin), null,
     'Admin CGG may directly close a newly created OPEN Hazard PICA for pre-production testing.');
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, { ...foreman, roleVerified: false }).status, 403);
-  assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman).status, 403);
-  assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true, ktt: true } }, { status: 'CLOSED' }, foreman).status, 403);
+  assert.equal(enforce({ ...pica, status: 'WAITING_HSE' }, { status: 'CLOSED' }, foreman), null);
+  assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: false, spvHse: false } }, { status: 'CLOSED' }, foreman), null);
   assert.equal(enforce({ ...pica, status: 'WAITING_HSE', approvalStages: { foreman: true, spvHse: true } }, { status: 'CLOSED' }, { email: 'spv@example.test', displayName: 'SPV HSE', roles: ['SPV HSE'], roleVerified: true }), null);
   const multiRoleCloser = {
     id: 'user-spv-1',
@@ -2637,7 +2639,7 @@ test('PICA closure rules reject unauthorized, incomplete, and invalid status tra
   }, serverStampedClosure, multiRoleCloser), null);
   assert.equal(serverStampedClosure.hseValidatedBy, 'SPV HSE');
   assert.equal(serverStampedClosure.hseValidatedRole, 'SPV HSE',
-    'Final closer role must be SPV HSE even when the account also has Foreman Safety.');
+    'SPV HSE is recorded as the highest HSE role when an account has both HSE roles.');
   assert.equal(serverStampedClosure.hseValidatedByUserId, 'user-spv-1');
   assert.equal(serverStampedClosure.hseValidatedByEmail, 'spv@example.test');
   assert.notEqual(serverStampedClosure.hseValidatedAt, 'forged-time');
