@@ -1750,3 +1750,48 @@
 .hdos-desktop-shell .text-emerald-600 {
   color: inherit;
 }
+
+
+/* Desktop inspection modal: match the burgundy glass workspace.
+   The modal is portalled to document.body, so it needs its own scope. */
+.hdos-desktop-inspection-form {
+  background: rgba(18, 7, 13, .88) !important;
+  color: #fff7fa !important;
+}
+.hdos-desktop-inspection-form > div {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(255,230,238,.13), transparent 44%),
+    linear-gradient(145deg, #482031 0%, #2b1420 58%, #1c0e16 100%) !important;
+  border-color: rgba(232,174,192,.30) !important;
+  color: #fff7fa !important;
+}
+.hdos-desktop-inspection-form > div > div:first-child {
+  background: linear-gradient(135deg, #5b293d, #321725) !important;
+}
+.hdos-desktop-inspection-form :is(h1,h2,h3,h4,p,label,span,div,small,strong) {
+  color: inherit;
+}
+.hdos-desktop-inspection-form :is(input,select,textarea) {
+  background: rgba(255,244,248,.10) !important;
+  color: #fff7fa !important;
+  border-color: rgba(239,190,204,.32) !important;
+  caret-color: #f2c5d2;
+  color-scheme: dark;
+}
+.hdos-desktop-inspection-form :is(input,textarea)::placeholder {
+  color: #d8c1ca !important;
+  opacity: 1 !important;
+}
+.hdos-desktop-inspection-form select option {
+  background: #2b1420 !important;
+  color: #fff7fa !important;
+}
+.hdos-desktop-inspection-form .apple-glass-card {
+  background: linear-gradient(140deg, rgba(255,231,238,.12), rgba(137,55,82,.16) 48%, rgba(27,13,22,.38)) !important;
+  border-color: rgba(239,190,204,.24) !important;
+}
+.hdos-desktop-inspection-form .text-neutral-400,
+.hdos-desktop-inspection-form .text-neutral-500,
+.hdos-desktop-inspection-form .text-neutral-300 {
+  color: #ead9df !important;
+}
