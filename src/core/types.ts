@@ -45,6 +45,8 @@ export interface Inspection {
   contractorCode?: string;
   parentCompanyCode?: string;
   subcontractorCode?: string;
+  /** Reporting department used for operational visibility. */
+  department?: string;
   id: string;
   code: string;
   title: string;
@@ -84,6 +86,8 @@ export interface Hazard {
   contractorCode?: string;
   parentCompanyCode?: string;
   subcontractorCode?: string;
+  /** Reporting department used for operational visibility. */
+  department?: string;
   id: string;
   code: string;
   title: string;
