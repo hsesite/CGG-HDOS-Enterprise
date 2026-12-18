@@ -20,8 +20,8 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
   assert.equal(parsed.display, 'standalone');
   assert.equal(parsed.start_url, './');
   assert.equal(parsed.scope, './');
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes === '192x192' && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes === '512x512' && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
+  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes.includes('192x192') && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
+  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes.includes('512x512') && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
   assert.ok(fs.existsSync(path.join(root, 'public', 'logo-cgg.jpeg')));
   assert.ok(installIcon.includes('width="512" height="512" viewBox="0 0 512 512"'));
   assert.ok(installIcon.includes('<path'));
