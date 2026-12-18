@@ -17,7 +17,7 @@ export const ROLES_REQUIRING_VERIFICATION = [
 
 export type HDOSModule =
   | 'dashboard' | 'inspection' | 'hazard' | 'pica' | 'incident'
-  | 'repository' | 'contractor' | 'map' | 'ai' | 'sync' | 'settings';
+  | 'repository' | 'contractor' | 'hse-statistics' | 'map' | 'ai' | 'sync' | 'settings';
 
 export function isCggAdmin(user: ApiUser | null | undefined): boolean {
   return Boolean(user?.roles?.includes('Admin CGG'));
