@@ -1862,3 +1862,73 @@
 .hdos-desktop-shell .hdos-pica-module [class~="text-[11px]"] {
   font-size: 12px !important;
 }
+
+
+/* MOBILE LEGIBILITY + LIGHTWEIGHT MODULES
+   Keep every module readable on the ivory field theme. Older dark-theme utility
+   classes may carry low opacity even after their text color has been remapped. */
+.hdos-field-theme .hdos-mobile-content :is(
+  h1,h2,h3,h4,h5,h6,p,span,label,small,strong,em,b,i,li,dt,dd,
+  th,td,caption,legend,summary,a
+) {
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+.hdos-field-theme .hdos-mobile-content :is(input,textarea,select,option,button) {
+  opacity: 1;
+}
+.hdos-field-theme .hdos-mobile-content [class*="text-white/"],
+.hdos-field-theme .hdos-mobile-content [class*="text-neutral-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-slate-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-gray-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-zinc-"] {
+  color: #302d2a !important;
+  opacity: 1 !important;
+}
+/* Preserve semantic status colors after the neutral text normalization. */
+.hdos-field-theme .hdos-mobile-content [class*="text-red-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-rose-"] { color: #a51f2b !important; }
+.hdos-field-theme .hdos-mobile-content [class*="text-amber-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-orange-"] { color: #95520b !important; }
+.hdos-field-theme .hdos-mobile-content [class*="text-green-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-emerald-"] { color: #176b45 !important; }
+
+/* Reduce expensive glass blur and layered shadows on narrow devices. */
+@media (max-width: 767px) {
+  .hdos-field-theme .hdos-mobile-content .apple-glass,
+  .hdos-field-theme .hdos-mobile-content .apple-glass-card,
+  .hdos-field-theme .hdos-mobile-content .hdos-module-heading,
+  .hdos-field-theme .hdos-mobile-content section,
+  .hdos-field-theme .hdos-mobile-content article {
+    -webkit-backdrop-filter: blur(7px) saturate(115%) !important;
+    backdrop-filter: blur(7px) saturate(115%) !important;
+    box-shadow: 0 3px 10px rgba(76,57,43,.07), inset 0 1px 0 rgba(255,255,255,.92) !important;
+    transition: none !important;
+  }
+  .hdos-field-theme .hdos-mobile-content .apple-glass-card:hover,
+  .hdos-field-theme .hdos-mobile-content .apple-glass-card:active {
+    transform: none !important;
+  }
+}
+
+/* Horizontally scrollable category strips must never compress their labels. */
+.hdos-mobile-content .hdos-category-scroll {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: .45rem !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  white-space: nowrap !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: .4rem;
+}
+.hdos-mobile-content .hdos-category-scroll > button {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: max-content !important;
+  white-space: nowrap !important;
+  line-height: 1.35 !important;
+  opacity: 1 !important;
+}
