@@ -3231,7 +3231,7 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
   const oldStatus = String(existingRecord && existingRecord.status || '').trim().toUpperCase();
   const nextStatus = String(requestedPayload.status || oldStatus).trim().toUpperCase();
   const roles = user.roles || [];
-  const role = roles.indexOf('Foreman Safety') >= 0 ? 'Foreman Safety' : roles.indexOf('SPV HSE') >= 0 ? 'SPV HSE' : String(roles[0] || 'Employee');
+  const role = roles.indexOf('SPV HSE') >= 0 ? 'SPV HSE' : roles.indexOf('Foreman Safety') >= 0 ? 'Foreman Safety' : String(roles[0] || 'Employee');
   const email = String(user.email || '').trim().toLowerCase();
   const assignedEmail = String(existingRecord.assignedToEmail || '').trim().toLowerCase();
   const isAssignedPIC = Boolean(assignedEmail && assignedEmail === email);
