@@ -1587,9 +1587,15 @@ export class HDOSCentralStore {
       { storeName: 'pica', item: updated },
       ...(closedHazard ? [{ storeName: 'hazard' as const, item: closedHazard }] : [])
     ];
+    // completionDate is server-owned. Sending the optimistic local date back
+    // makes GAS reject the entire PATCH as a forged completion timestamp.
+    // Keep the existing server value in the request; GAS stamps the real close date.
+    const syncPayload = updates.status === 'CLOSED'
+      ? { ...updated, completionDate: current.completionDate || '' }
+      : updated;
     await hdosSync.enqueueBatch(
       records,
-      [{ action: 'UPDATE', entity: 'pica', payload: updated, note: `Tindak lanjut PICA ${updated.code}` }]
+      [{ action: 'UPDATE', entity: 'pica', payload: syncPayload, note: `Tindak lanjut PICA ${updated.code}` }]
     );
     this.picas[index] = updated;
     if (closedHazard) {
