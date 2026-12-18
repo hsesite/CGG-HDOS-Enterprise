@@ -4,7 +4,6 @@ import type { ApiUser } from './api';
 export class AuthState {
   static saveUser(user: ApiUser): void {
     localStorage.setItem('hdos_current_user', JSON.stringify(user));
-    localStorage.removeItem('hdos_current_user');
     sessionStorage.removeItem('hdos_current_user');
   }
 
@@ -22,6 +21,7 @@ export class AuthState {
   }
 
   static clear(): void {
+    localStorage.removeItem('hdos_current_user');
     sessionStorage.removeItem('hdos_current_user');
   }
 
