@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard, ClipboardCheck, AlertTriangle, CheckSquare, ShieldAlert,
-  FolderGit2, MapPin, HardHat, Cpu, RefreshCw, Settings,
+  FolderGit2, MapPin, HardHat, Cpu, RefreshCw, Settings, Activity,
 } from 'lucide-react';
 import { useHDOSStore } from '../../core/store';
 import type { WindowId } from '../../core/types';
@@ -29,6 +29,7 @@ export const Dock: React.FC = () => {
     { id: 'repository', label: 'Dokumen SMKP', icon: FolderGit2, accentColor: '#A855F7' },
     { id: 'map', label: 'Peta GIS', icon: MapPin, accentColor: '#06B6D4' },
     { id: 'contractor', label: 'Kontraktor', icon: HardHat, accentColor: '#F59E0B' },
+    { id: 'hse-statistics', label: 'Statistik HSE', icon: Activity, accentColor: '#00E676' },
     { id: 'ai', label: 'AI Assistant', icon: Cpu, accentColor: '#EC4899' },
     { id: 'sync', label: 'Sinkronisasi', icon: RefreshCw, accentColor: '#10B981' },
     { id: 'settings', label: 'Pengaturan', icon: Settings, accentColor: '#E5E7EB' },
