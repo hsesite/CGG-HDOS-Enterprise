@@ -102,6 +102,8 @@ export const DashboardModule: React.FC = () => {
   const openHazards = dashboardHazards.filter((h) => h.status !== 'CLOSED').length;
   const criticalHazards = dashboardHazards.filter((h) => h.status !== 'CLOSED' && h.riskMatrix?.level === 'CRITICAL').length;
   const activePicas = dashboardPicas.filter((p) => p.status !== 'CLOSED').length;
+  const inspectionPicas = dashboardPicas.filter((p) => p.source === 'INSPECTION').length;
+  const hazardPicas = dashboardPicas.filter((p) => p.source === 'HAZARD').length;
   const today = new Date();
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const overduePicas = dashboardPicas.filter((p) =>
@@ -327,10 +329,12 @@ export const DashboardModule: React.FC = () => {
             <CheckCircle2 className="w-4 h-4 text-[#FFC107]" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-mono tabular-nums flex items-baseline gap-2">
-            <span>{activePicas}</span>
-            <span className="text-xs text-neutral-400 font-normal">berjalan</span>
+            <span>{dashboardPicas.length}</span>
+            <span className="text-xs text-neutral-300 font-normal">total</span>
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-neutral-400">
+            <span>{activePicas} aktif · {dashboardPicas.length - activePicas} Closed</span>
+            <span className="text-neutral-200">Inspeksi: {inspectionPicas} · Hazard: {hazardPicas}</span>
             <span>Overdue: <strong className={overduePicas > 0 ? 'text-red-400' : 'text-emerald-400'}>{overduePicas}</strong></span>
             <button
               onClick={() => openDashboardModule('pica')}
