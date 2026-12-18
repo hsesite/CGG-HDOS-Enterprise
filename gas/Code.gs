@@ -999,6 +999,7 @@ function handleRoute_(
     return success_(rows);
   }
   if (path === '/api/hse/statistics' && method === 'POST') {
+    if (!isAdminCGG_(user) && !canSubmitContractorComplianceReport_(user)) return error_(403, 'Hanya Admin CGG atau Admin/PIC perusahaan yang dapat menginput statistik.');
     const input = isObject_(params.payload) ? params.payload : {};
     const companyCode = String(input.companyCode || user.companyCode || '').trim().toUpperCase();
     const workDate = String(input.workDate || '').trim();
