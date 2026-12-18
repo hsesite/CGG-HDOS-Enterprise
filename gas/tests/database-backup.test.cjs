@@ -8,6 +8,18 @@ const backend = fs.readFileSync(
   'utf8'
 );
 
+test('portable backup never auto-replays restored offline queue mutations', () => {
+  const frontendBackup = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'core', 'backup.ts'),
+    'utf8'
+  );
+  assert.match(frontendBackup, /status: 'CONFLICT'/);
+  assert.match(frontendBackup, /retryCount: Math\.max\(Number\(item\.retryCount\) \|\| 0, 99\)/);
+  assert.match(frontendBackup, /Antrean dari backup ditahan/);
+  assert.match(frontendBackup, /retryCount: Math\.max\(Number\(decodedItem\.retryCount\) \|\| 0, 99\)/);
+  assert.match(frontendBackup, /storeName === 'queue'[\s\S]*?status: 'CONFLICT'[\s\S]*?tidak dikirim otomatis/);
+});
+
 test('database readiness and recovery use one canonical schema validator', () => {
   assert.match(backend, /function validateDatabaseSpreadsheet_\(spreadsheet\)/);
   assert.match(backend, /const validation = validateDatabaseSpreadsheet_\(spreadsheet\)/);
