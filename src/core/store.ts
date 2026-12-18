@@ -1480,9 +1480,13 @@ export class HDOSCentralStore {
     const current = this.picas[index];
     if (current.status === 'CLOSED') throw new Error('PICA sudah ditutup dan tidak dapat diubah.');
     const sessionUser = AuthState.getUser();
+    const uiSessionUser = hdosAuth.getCurrentUser();
     const role = hdosAuth.getCurrentRole();
-    const email = String(sessionUser?.email || '').trim().toLowerCase();
-    const roles = sessionUser?.roles || [];
+    const email = String(sessionUser?.email || uiSessionUser?.email || '').trim().toLowerCase();
+    // The header/UI session and the central mutation store can refresh at different
+    // times. Merge their role snapshots so the same authenticated Admin CGG account
+    // does not see the admin action while the store silently applies PIC restrictions.
+    const roles = [...new Set([...(sessionUser?.roles || []), ...(uiSessionUser?.roles || [])])];
     const isAssignedPIC = Boolean(current.assignedToEmail && current.assignedToEmail.toLowerCase() === email);
     const isAdminCGG = roles.includes('Admin CGG');
     const isHSEValidator = sessionUser?.roleVerified === true && roles.some(candidateRole => ['Foreman Safety', 'SPV HSE'].includes(candidateRole));
@@ -1545,11 +1549,10 @@ export class HDOSCentralStore {
     } else if (updates.status === 'CLOSED') {
       if (!isAdminCGG && !isHSEValidator) throw new Error('Penutupan PICA hanya dapat dilakukan HSE terverifikasi atau Admin CGG.');
       if (!isAdminCGG && current.status !== 'WAITING_HSE') throw new Error('PICA belum diajukan untuk validasi HSE.');
-      if (isAdminCGG) {
-        if (!String(updates.correctiveAction || current.correctiveAction || '').trim()) throw new Error('Admin wajib mengisi tindakan perbaikan sebelum menutup PICA.');
-        if (current.source === 'HAZARD' && !String(updates.closureMethod || current.closureMethod || '').trim()) throw new Error('Admin wajib mengisi metode penutupan Hazard.');
-        if (!String(updates.evidencePhotoUrl || current.evidencePhotoUrl || '').trim() || !String(updates.evidencePhotoFileId || current.evidencePhotoFileId || '').trim()) throw new Error('Admin wajib melampirkan foto bukti penyelesaian.');
-      }
+      // Admin CGG is the system-wide override account: it may close any PICA
+      // directly from OPEN/PROGRESS/WAITING_HSE without PIC assignment, staged
+      // approvals, corrective-action fields, or evidence prerequisites.
+      // Any supplied corrective action/evidence is retained in the record.
       updated.status = 'CLOSED';
       updated.completionDate = new Date().toISOString().split('T')[0];
       updated.hseValidatedBy = sessionUser?.displayName || email;
