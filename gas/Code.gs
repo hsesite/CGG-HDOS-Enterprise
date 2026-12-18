@@ -1543,7 +1543,7 @@ function handleRoute_(
     return success_(records.filter(function(record) {
       if (!isRecordVisibleToUser_(record, user)) return false;
       if (entity !== 'picas') return true;
-      return canMonitorPicas_(user) || String(record.assignedToEmail || '').trim().toLowerCase() === String(user.email || '').trim().toLowerCase();
+      return canMonitorPicas_(user) || isDepartmentForemanOrAbove_(record, user) || String(record.assignedToEmail || '').trim().toLowerCase() === String(user.email || '').trim().toLowerCase() || isSameDepartment_(record, user);
     }));
   }
 
@@ -1557,7 +1557,7 @@ function handleRoute_(
     if (!record) return error_(404, 'Record not found');
     if (!isRecordVisibleToUser_(record, user)) return error_(403, 'Anda tidak memiliki akses ke data ini.');
     if (entity === 'picas') {
-      if (!canMonitorPicas_(user) && String(record.assignedToEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
+      if (!canMonitorPicas_(user) && !isDepartmentForemanOrAbove_(record, user) && !isSameDepartment_(record, user) && String(record.assignedToEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
         return error_(403, 'PICA ini tidak ditugaskan kepada akun Anda.');
       }
     }
@@ -1657,7 +1657,7 @@ function handleRoute_(
     try { assertTenantOwnershipUnchanged_(existingRecord, requestedPayload, user); } catch (ownershipError) { return error_(ownershipError.status || 403, ownershipError.message); }
     if (entity === 'picas') {
       const roles = user.roles || [];
-      const canMonitorPicas = isAdminCGG_(user) || isCompanyAdmin_(user) || (user.roleVerified === true && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; }));
+      const canMonitorPicas = isAdminCGG_(user) || isDepartmentHSE_(user) || isDepartmentForemanOrAbove_(existingRecord, user) || isSameDepartment_(existingRecord, user);
       if (!canMonitorPicas && String(existingRecord.assignedToEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
         return error_(403, 'PICA ini tidak ditugaskan kepada akun Anda.');
       }
@@ -3235,9 +3235,10 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
   const email = String(user.email || '').trim().toLowerCase();
   const assignedEmail = String(existingRecord.assignedToEmail || '').trim().toLowerCase();
   const isAssignedPIC = Boolean(assignedEmail && assignedEmail === email);
-  const isHSEValidator = roles.some(function(candidateRole) { return ['Foreman Safety', 'SPV HSE'].indexOf(candidateRole) >= 0; }) && user.roleVerified === true;
+  const isHSEValidator = isDepartmentHSE_(user);
+  const isDepartmentLead = isDepartmentForemanOrAbove_(existingRecord, user);
   const isAdmin = isAdminCGG_(user);
-  const isFinalPicaCloser = isAdmin || (roles.indexOf('SPV HSE') >= 0 && user.roleVerified === true);
+  const isFinalPicaCloser = isAdmin || isHSEValidator;
 
   if (oldStatus === 'CLOSED' && nextStatus !== 'CLOSED') return error_(403, 'PICA yang sudah ditutup tidak dapat dibuka kembali.');
   if (Object.prototype.hasOwnProperty.call(requestedPayload, 'completionDate') &&
@@ -3246,7 +3247,7 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
   }
 
   if (nextStatus === 'WAITING_HSE' && oldStatus !== 'WAITING_HSE') {
-    if (!isAssignedPIC) return error_(403, 'Hanya PIC yang ditugaskan dapat mengajukan penutupan PICA.');
+    if (!isAssignedPIC && !isDepartmentLead) return error_(403, 'Pengajuan penyelesaian hanya dapat dilakukan PIC atau Foreman ke atas dari departemen PICA.');
     if (['OPEN', 'PROGRESS'].indexOf(oldStatus) === -1) return error_(409, 'Status PICA tidak dapat diajukan dari status saat ini.');
     if (!String(requestedPayload.correctiveAction || existingRecord.correctiveAction || '').trim()) return error_(400, 'Tindakan perbaikan wajib diisi.');
     if (String(existingRecord.source || '').trim().toUpperCase() === 'HAZARD' && !String(requestedPayload.closureMethod || existingRecord.closureMethod || '').trim()) return error_(400, 'Metode penutupan temuan Hazard wajib diisi sebelum diajukan ke HSE.');
@@ -3270,7 +3271,7 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
   }
 
   if (nextStatus === 'CLOSED' && oldStatus !== 'CLOSED') {
-    if (!isFinalPicaCloser) return error_(403, 'Penutupan akhir PICA hanya dapat dilakukan SPV HSE yang telah diverifikasi.');
+    if (!isFinalPicaCloser) return error_(403, 'Penutupan akhir PICA hanya dapat dilakukan HSE terverifikasi atau Admin CGG.');
     // Admin CGG has an explicit emergency/administrative close override in the UI.
     // Keep the normal PIC -> WAITING_HSE -> two approvals path mandatory for SPV HSE,
     // but do not reject the documented Admin CGG direct-close workflow.
@@ -3282,10 +3283,7 @@ function enforcePicaClosureRules_(existingRecord, requestedPayload, user) {
       // governance can re-enable mandatory evidence after acceptance testing.
       if (!['OPEN', 'PROGRESS', 'WAITING_HSE'].includes(oldStatus)) return error_(409, 'Status PICA tidak dapat ditutup langsung oleh Admin CGG.');
     }
-    const approvalStages = existingRecord.approvalStages || {};
-    if (!isAdmin && (approvalStages.foreman !== true || approvalStages.spvHse !== true)) {
-      return error_(409, 'Penutupan PICA memerlukan persetujuan Foreman Safety dan SPV HSE secara berurutan.');
-    }
+    // HSE validation is the final control; a second duplicate approval chain is not required.
     requestedPayload.hseValidatedBy = String(user.displayName || user.email || '');
     requestedPayload.hseValidatedRole = isAdmin ? 'Admin CGG' : 'SPV HSE';
     requestedPayload.hseValidatedByUserId = String(user.id || '').trim();
@@ -3381,7 +3379,7 @@ function canPublishForms_(user) {
 function canMonitorPicas_(user) {
   if (!user) return false;
   const roles = user.roles || [];
-  return isAdminCGG_(user) || isCompanyAdmin_(user) ||
+  return isAdminCGG_(user) ||
     (user.roleVerified === true && roles.some(function(role) {
       return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0;
     }));
@@ -3632,6 +3630,23 @@ function getOversightCompanyCodes_() {
   return allowed;
 }
 
+function isDepartmentHSE_(user) {
+  const roles = user && user.roles || [];
+  return user && user.roleVerified === true && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; });
+}
+
+function isSameDepartment_(record, user) {
+  const userDepartment = String(user && user.department || '').trim().toLowerCase();
+  const recordDepartment = String(record && (record.picDepartment || record.department) || '').trim().toLowerCase();
+  return Boolean(userDepartment && recordDepartment && userDepartment === recordDepartment);
+}
+
+function isDepartmentForemanOrAbove_(record, user) {
+  if (!isSameDepartment_(record, user) || !user || user.roleVerified !== true) return false;
+  const rank = { 'Foreman': 1, 'Supervisor': 2, 'Superintendent': 3, 'SPV': 4, 'SPT': 5, 'KTT': 6, 'Project Manager': 6 };
+  return (user.roles || []).some(function(role) { return (rank[role] || 0) >= 1; });
+}
+
 function isRecordVisibleToUser_(record, user) {
   if (!record) return false;
   if (isAdminCGG_(user)) return true;
@@ -3661,12 +3676,17 @@ function isRecordVisibleToUser_(record, user) {
   }
   // Unverified supervisory accounts behave like crew and remain within their own tenant.
 
-  if (parentCompany) return recordCompany === ownCompany || recordSubkon === ownCompany;
-  const ownRegistry = findCompanyRegistry_(ownCompany);
-  if (ownRegistry && ownRegistry.role === 'Contractor') {
-    return recordCompany === ownCompany || recordSubkon === ownCompany || recordParent === ownCompany;
+  let companyVisible = false;
+  if (parentCompany) companyVisible = recordCompany === ownCompany || recordSubkon === ownCompany;
+  else {
+    const ownRegistry = findCompanyRegistry_(ownCompany);
+    if (ownRegistry && ownRegistry.role === 'Contractor') companyVisible = recordCompany === ownCompany || recordSubkon === ownCompany || recordParent === ownCompany;
+    else companyVisible = recordCompany === ownCompany || recordSubkon === ownCompany;
   }
-  return recordCompany === ownCompany || recordSubkon === ownCompany;
+  if (!companyVisible) return false;
+  // HSE has cross-department visibility within its authorized company scope.
+  // All other staff are restricted to their own department's operational records.
+  return isDepartmentHSE_(user) || isSameDepartment_(record, user);
 }
 
 function requiresRoleVerification_(user) {
@@ -3706,6 +3726,7 @@ function applyRecordScope_(entity, record, user, creating) {
     if (creating) {
       adminRecord.companyCode = 'CGG';
       adminRecord.parentCompanyCode = '';
+      if (['inspections', 'hazards'].indexOf(entity) >= 0) adminRecord.department = String(user.department || adminRecord.department || '').trim();
       delete adminRecord.contractorCode;
       delete adminRecord.subcontractorCode;
       delete adminRecord.subkonCode;
@@ -3742,6 +3763,7 @@ function applyRecordScope_(entity, record, user, creating) {
       const subkon = findCompanyRegistry_(targetSubkon);
       if (!subkon || subkon.role !== 'Subkon' || subkon.status !== 'ACTIVE' || subkon.parentCompanyCode !== ownCompany) throw httpError_(403, 'Data hanya dapat ditugaskan ke Subkon aktif yang terdaftar di bawah perusahaan ini.');
     }
+    if (creating && ['inspections', 'hazards'].indexOf(entity) >= 0) next.department = String(user.department || next.department || '').trim();
     next.companyCode = ownCompany;
     next.contractorCode = parentCompany || ownCompany;
     next.parentCompanyCode = parentCompany;
