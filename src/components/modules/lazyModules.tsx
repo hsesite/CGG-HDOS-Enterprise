@@ -15,3 +15,4 @@ export const AIModule = lazy(() => import('./AIModule').then(module => ({ defaul
 export const SyncModule = lazy(() => import('./SyncModule').then(module => ({ default: module.SyncModule })));
 export const SettingsModule = lazy(() => import('./SettingsModule').then(module => ({ default: module.SettingsModule })));
 export const RoleVerificationPanel = lazy(() => import('./RoleVerificationPanel').then(module => ({ default: module.RoleVerificationPanel })));
+\nexport const HSEStatisticsModule = lazy(() => import('./HSEStatisticsModule').then(module => ({ default: module.HSEStatisticsModule })));\n
