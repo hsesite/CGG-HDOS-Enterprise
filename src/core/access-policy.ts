@@ -40,17 +40,17 @@ export function canAccessModule(user: ApiUser | null | undefined, module: HDOSMo
 
   const roles = user.roles || [];
   if (['KTT', 'SPT', 'SPV'].some((role) => roles.includes(role))) {
-    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync', 'hse-statistics'].includes(module);
+    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync'].includes(module);
   }
-  if (roles.includes('Company Admin')) return true;
+  if (roles.includes('Company Admin')) return ['dashboard', 'hse-statistics', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync', 'settings'].includes(module);
   if (['PJO', 'SPV HSE', 'Foreman Safety'].some((role) => roles.includes(role))) {
-    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync', 'hse-statistics'].includes(module);
+    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync'].includes(module);
   }
   if (roles.includes('Contractor')) {
-    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'hse-statistics'].includes(module);
+    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map'].includes(module);
   }
   if (roles.includes('Subkon')) {
-    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map', 'hse-statistics'].includes(module);
+    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map'].includes(module);
   }
   if (roles.includes('Employee')) {
     return ['dashboard', 'repository', 'inspection', 'hazard', 'pica'].includes(module);
