@@ -458,6 +458,14 @@ export const hseApi = {
     return request('GET', `/api/contractor/fleet/${encodeURIComponent(fleetId)}/sia`);
   },
 
+  async listHSEStatistics(): Promise<Array<Record<string, unknown>>> {
+    return request<Array<Record<string, unknown>>>('GET', '/api/hse/statistics');
+  },
+
+  async saveHSEStatistics(input: { companyCode: string; workDate: string; data: Record<string, unknown> }): Promise<Record<string, unknown>> {
+    return request<Record<string, unknown>>('POST', '/api/hse/statistics', input);
+  },
+
   async listContractorComplianceReports(): Promise<ContractorComplianceReport[]> {
     return request<ContractorComplianceReport[]>('GET', '/api/contractor/reports');
   },
