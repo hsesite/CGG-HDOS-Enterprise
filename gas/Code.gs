@@ -3753,7 +3753,7 @@ function applyRecordScope_(entity, record, user, creating) {
     }
   }
   if (requiresRoleVerification_(user) && user.roleVerified !== true && ['inspections', 'hazards'].indexOf(entity) === -1) throw httpError_(403, 'Jabatan belum diverifikasi. Akses sementara hanya untuk laporan Inspeksi dan Hazard.');
-  if (!isCompanyAdmin_(user) && roles.indexOf('Employee') >= 0 && ['inspections', 'hazards'].indexOf(entity) === -1) throw httpError_(403, 'Akun umum hanya dapat membuat laporan Inspeksi dan Hazard.');
+  if (!isCompanyAdmin_(user) && roles.indexOf('Employee') >= 0 && ['inspections', 'hazards', 'picas'].indexOf(entity) === -1) throw httpError_(403, 'Akun umum hanya dapat membuat laporan Inspeksi, Hazard, dan PICA otomatis terkait laporan.');
   if (['Company Admin', 'Contractor', 'Subkon', 'Employee', 'Crew', 'Foreman', 'Supervisor', 'Superintendent', 'KTT', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety', 'Safety Officer', 'Paramedis', 'Contractor PIC'].indexOf(role) === -1) throw httpError_(403, 'Akses penulisan data ditolak.');
   const next = Object.assign({}, record);
   if (creating) {
