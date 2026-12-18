@@ -1254,13 +1254,13 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       )}
 
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+        <div className="hdos-category-scroll flex items-center gap-2 flex-nowrap overflow-x-auto pb-1 sm:pb-0">
           {categories.map((cat) => (
             <button
               type="button"
               key={cat}
               onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`shrink-0 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap leading-snug transition-colors cursor-pointer ${
                 activeCategory === cat
                   ? 'bg-white text-black font-semibold shadow-sm'
                   : 'bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white'
