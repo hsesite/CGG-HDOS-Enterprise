@@ -15,6 +15,12 @@ function isLocalRecordVisible(
   if (!user) return false;
   const roles = user.roles || [];
   if (roles.includes('Admin CGG')) return true;
+  const isHSEWide = user.roleVerified === true && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
+  if (!isHSEWide) {
+    const userDepartment = String(user.department || '').trim().toLowerCase();
+    const recordDepartment = String(record.picDepartment || record.department || '').trim().toLowerCase();
+    if (!userDepartment || !recordDepartment || userDepartment !== recordDepartment) return false;
+  }
   const own = getUserCompanyCode(user);
   if (!own) return false;
   const company = String(record.companyCode || record.contractorCode || record.ownerCompanyCode || '').trim().toUpperCase();
@@ -1473,9 +1479,14 @@ export class HDOSCentralStore {
     const sessionUser = AuthState.getUser();
     const role = hdosAuth.getCurrentRole();
     const email = String(sessionUser?.email || '').trim().toLowerCase();
+    const roles = sessionUser?.roles || [];
     const isAssignedPIC = Boolean(current.assignedToEmail && current.assignedToEmail.toLowerCase() === email);
-    const isAdminCGG = (sessionUser?.roles || []).includes('Admin CGG');
-    const isHSEValidator = sessionUser?.roleVerified === true && (sessionUser.roles || []).includes('SPV HSE');
+    const isAdminCGG = roles.includes('Admin CGG');
+    const isHSEValidator = sessionUser?.roleVerified === true && roles.some(candidateRole => ['Foreman Safety', 'SPV HSE'].includes(candidateRole));
+    const roleRank: Record<string, number> = { Foreman: 1, Supervisor: 2, Superintendent: 3, SPV: 4, SPT: 5, KTT: 6, 'Project Manager': 6 };
+    const userDepartment = String(sessionUser?.department || '').trim().toLowerCase();
+    const sameDepartment = Boolean(userDepartment && userDepartment === String(current.picDepartment || '').trim().toLowerCase());
+    const isDepartmentForemanUp = sessionUser?.roleVerified === true && sameDepartment && roles.some(candidateRole => (roleRank[candidateRole] || 0) >= 1);
     const canReturnToPIC = sessionUser?.roleVerified === true && (sessionUser.roles || []).some((candidateRole) => ['Foreman Safety', 'SPV HSE'].includes(candidateRole));
     const currentStages = current.approvalStages || { foreman: false, spvHse: false };
     if (updates.approvalStages) {
@@ -1520,7 +1531,7 @@ export class HDOSCentralStore {
     }
 
     if (updates.status === 'WAITING_HSE') {
-      if (!isAssignedPIC) throw new Error('Hanya PIC yang ditugaskan dapat mengajukan penutupan PICA.');
+      if (!isAssignedPIC && !isDepartmentForemanUp) throw new Error('Pengajuan penyelesaian hanya dapat dilakukan PIC atau Foreman ke atas dari departemen PICA.');
       if (!String(updates.correctiveAction || current.correctiveAction || '').trim()) throw new Error('Tindakan perbaikan wajib diisi.');
       if (current.source === 'HAZARD' && !String(updates.closureMethod || current.closureMethod || '').trim()) throw new Error('Metode penutupan temuan Hazard wajib diisi sebelum diajukan ke HSE.');
       if (!String(updates.evidencePhotoUrl || current.evidencePhotoUrl || '').trim() || !String(updates.evidencePhotoFileId || current.evidencePhotoFileId || '').trim()) throw new Error('Foto bukti penyelesaian wajib diunggah ke Google Drive.');
@@ -1529,9 +1540,8 @@ export class HDOSCentralStore {
       updated.closeRequestedAt = updated.submittedAt;
       updated.rejectionReason = '';
     } else if (updates.status === 'CLOSED') {
-      if (!isAdminCGG && !isHSEValidator) throw new Error('Penutupan PICA hanya dapat dilakukan SPV HSE terverifikasi atau Admin CGG.');
-      if (!isAdminCGG && current.status !== 'WAITING_HSE') throw new Error('PICA belum diajukan PIC untuk validasi HSE.');
-      if (!isAdminCGG && (currentStages.foreman !== true || currentStages.spvHse !== true)) throw new Error('Penutupan PICA memerlukan persetujuan Foreman Safety dan SPV HSE.');
+      if (!isAdminCGG && !isHSEValidator) throw new Error('Penutupan PICA hanya dapat dilakukan HSE terverifikasi atau Admin CGG.');
+      if (!isAdminCGG && current.status !== 'WAITING_HSE') throw new Error('PICA belum diajukan untuk validasi HSE.');
       if (isAdminCGG) {
         if (!String(updates.correctiveAction || current.correctiveAction || '').trim()) throw new Error('Admin wajib mengisi tindakan perbaikan sebelum menutup PICA.');
         if (current.source === 'HAZARD' && !String(updates.closureMethod || current.closureMethod || '').trim()) throw new Error('Admin wajib mengisi metode penutupan Hazard.');
@@ -1548,8 +1558,8 @@ export class HDOSCentralStore {
         if (!canReturnToPIC) throw new Error('Pengembalian PICA hanya dapat dilakukan Foreman Safety atau SPV HSE yang telah diverifikasi.');
         if (currentStages.foreman === true || currentStages.spvHse === true) throw new Error('PICA tidak dapat dikembalikan setelah proses persetujuan dimulai.');
         if (!String(updates.rejectionReason || '').trim()) throw new Error('Alasan pengembalian wajib diisi.');
-      } else if (!isAssignedPIC || !['OPEN', 'PROGRESS'].includes(current.status)) {
-        throw new Error('Perubahan status hanya dapat dilakukan PIC yang ditugaskan.');
+      } else if ((!isAssignedPIC && !isDepartmentForemanUp) || !['OPEN', 'PROGRESS'].includes(current.status)) {
+        throw new Error('Perubahan status hanya dapat dilakukan PIC atau Foreman ke atas dari departemen PICA.');
       }
       updated.status = 'PROGRESS';
     } else if (updates.status && updates.status !== current.status) {
