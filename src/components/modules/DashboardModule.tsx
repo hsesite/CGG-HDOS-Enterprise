@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -12,6 +12,11 @@ import {
   ArrowRight,
   Plus,
   TrendingUp,
+  LocateFixed,
+  RefreshCw,
+  Wind,
+  Droplets,
+  ThermometerSun,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -105,6 +110,88 @@ export const DashboardModule: React.FC = () => {
   ).length;
 
   const [timeRange, setTimeRange] = useState<'7D' | '14D' | '30D'>('30D');
+
+  const [deviceClock, setDeviceClock] = useState(() => new Date());
+  const [fieldPosition, setFieldPosition] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
+  const [fieldWeather, setFieldWeather] = useState<{ temperature: number; humidity: number; feelsLike: number; wind: number; rain: number; weatherCode: number; observedAt: string } | null>(null);
+  const [fieldConditionStatus, setFieldConditionStatus] = useState<'idle' | 'locating' | 'loading' | 'ready' | 'error'>('idle');
+  const [fieldConditionError, setFieldConditionError] = useState('');
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setDeviceClock(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const loadFieldConditions = () => {
+    if (!('geolocation' in navigator)) {
+      setFieldConditionStatus('error');
+      setFieldConditionError('Browser ini tidak mendukung GPS.');
+      return;
+    }
+    if (!window.isSecureContext) {
+      setFieldConditionStatus('error');
+      setFieldConditionError('GPS memerlukan koneksi HTTPS.');
+      return;
+    }
+    setFieldConditionStatus('locating');
+    setFieldConditionError('');
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      const coords = {
+        lat: position.coords.latitude,
+        lon: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+      };
+      setFieldPosition(coords);
+      setFieldConditionStatus('loading');
+      try {
+        const params = new URLSearchParams({
+          latitude: String(coords.lat),
+          longitude: String(coords.lon),
+          current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code',
+          timezone: 'auto',
+        });
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(`Layanan cuaca merespons ${response.status}`);
+        const payload = await response.json();
+        const current = payload?.current;
+        if (!current || typeof current.temperature_2m !== 'number') throw new Error('Data cuaca saat ini belum tersedia.');
+        setFieldWeather({
+          temperature: current.temperature_2m,
+          humidity: current.relative_humidity_2m,
+          feelsLike: current.apparent_temperature,
+          wind: current.wind_speed_10m,
+          rain: current.precipitation,
+          weatherCode: current.weather_code,
+          observedAt: String(current.time || new Date().toISOString()),
+        });
+        setFieldConditionStatus('ready');
+      } catch (error) {
+        setFieldConditionStatus('error');
+        setFieldConditionError(error instanceof Error ? error.message : 'Gagal mengambil data cuaca.');
+      }
+    }, (error) => {
+      setFieldConditionStatus('error');
+      const message = error.code === error.PERMISSION_DENIED
+        ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk HDOS di browser.'
+        : error.code === error.POSITION_UNAVAILABLE
+          ? 'GPS belum mendapatkan posisi. Coba di area terbuka.'
+          : 'GPS terlalu lama merespons. Silakan coba lagi.';
+      setFieldConditionError(message);
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 300000 });
+  };
+
+  const weatherDescription = (code: number) => {
+    if (code === 0) return 'Cerah';
+    if ([1, 2].includes(code)) return 'Cerah berawan';
+    if (code === 3) return 'Berawan';
+    if ([45, 48].includes(code)) return 'Berkabut';
+    if ([51, 53, 55, 56, 57].includes(code)) return 'Gerimis';
+    if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'Hujan';
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 'Salju';
+    if ([95, 96, 99].includes(code)) return 'Badai petir';
+    return 'Kondisi tidak diketahui';
+  };
+
 
   // Route dashboard shortcuts to the mobile tab shell in field mode.
   // Desktop continues using the window manager.
@@ -521,34 +608,71 @@ export const DashboardModule: React.FC = () => {
 
         {/* Right 1 Col: Weather & Live Feed Widgets */}
         <div className={`${store.isMobileMode ? 'space-y-4' : 'space-y-6'} min-w-0`}>
-          {/* Weather & Heat Stress Indicator */}
-          <div className={`hdos-dashboard-weather apple-glass-card ${store.isMobileMode ? 'p-3.5' : 'p-5'} rounded-2xl`}>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                Stasiun Cuaca — Belum Dikonfigurasi
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-medium">
-                {store.weather.pitStatus ?? 'Belum ada data'}
-              </span>
+          {/* Live device time, GPS and weather from current coordinates */}
+          <section className={`hdos-field-conditions apple-glass-card ${store.isMobileMode ? 'p-3.5' : 'p-5'} rounded-2xl`}>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <Clock className="w-4 h-4 text-emerald-300" />
+                  Kondisi Lapangan
+                </div>
+                <div className="mt-1 text-2xl font-semibold tracking-tight text-white tabular-nums">
+                  {deviceClock.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </div>
+                <div className="text-[11px] text-neutral-400">
+                  {deviceClock.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+                </div>
+              </div>
+              <div className="hdos-live-indicator"><span /> Waktu perangkat</div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-3">
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                <div className="text-[11px] text-neutral-400">Temperatur Ambien</div>
-                <div className="text-xl font-bold text-white font-mono tabular-nums">{store.weather.temp == null ? '—' : `${store.weather.temp}°C`}</div>
-                <div className="text-[10px] text-neutral-400">Kelembapan: {store.weather.humidity == null ? '—' : `${store.weather.humidity}%`}</div>
+            <div className="hdos-location-strip">
+              <div className="min-w-0 flex items-center gap-2">
+                <LocateFixed className="w-4 h-4 text-emerald-300 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-white">Lokasi GPS</div>
+                  <div className="text-[10px] text-neutral-400 truncate">
+                    {fieldPosition ? `${fieldPosition.lat.toFixed(5)}, ${fieldPosition.lon.toFixed(5)} · akurasi ±${Math.round(fieldPosition.accuracy)} m` : 'Belum diambil dari perangkat'}
+                  </div>
+                </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25">
-                <div className="text-[11px] text-amber-300 font-medium">Indeks Panas (WBGT)</div>
-                <div className="text-xl font-bold text-amber-400 font-mono tabular-nums">{store.weather.wbgt ?? '—'}</div>
-                <div className="text-[10px] text-amber-300/80">Kategori: {store.weather.heatStressLevel ?? 'Belum diisi'}</div>
+              <button type="button" onClick={loadFieldConditions} disabled={fieldConditionStatus === 'locating' || fieldConditionStatus === 'loading'} className="hdos-location-button">
+                <RefreshCw className={`w-3.5 h-3.5 ${fieldConditionStatus === 'locating' || fieldConditionStatus === 'loading' ? 'animate-spin' : ''}`} />
+                {fieldConditionStatus === 'locating' ? 'Mencari GPS' : fieldConditionStatus === 'loading' ? 'Memuat' : 'Ambil lokasi'}
+              </button>
+            </div>
+
+            {fieldConditionStatus === 'error' && (
+              <p role="status" className="mt-2 text-[10px] leading-relaxed text-amber-300">{fieldConditionError}</p>
+            )}
+
+            <div className="hdos-weather-grid mt-3">
+              <div className="hdos-weather-main">
+                <div className="flex items-center gap-2 text-[11px] text-neutral-300">
+                  <ThermometerSun className="w-4 h-4 text-amber-300" />
+                  Cuaca saat ini
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <strong className="text-3xl font-semibold tracking-tight tabular-nums">{fieldWeather ? `${Math.round(fieldWeather.temperature)}°` : '—'}</strong>
+                  <span className="text-xs text-neutral-300">{fieldWeather ? weatherDescription(fieldWeather.weatherCode) : 'Menunggu GPS'}</span>
+                </div>
+                <div className="mt-1 text-[10px] text-neutral-400">
+                  {fieldWeather ? `Terasa ${Math.round(fieldWeather.feelsLike)}°C · diperbarui ${new Date(fieldWeather.observedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Tekan Ambil lokasi untuk memuat cuaca di titik Anda.'}
+                </div>
+              </div>
+              <div className="hdos-weather-metrics">
+                <div><Droplets className="w-3.5 h-3.5 text-sky-300" /><span>Kelembapan</span><strong>{fieldWeather ? `${Math.round(fieldWeather.humidity)}%` : '—'}</strong></div>
+                <div><Wind className="w-3.5 h-3.5 text-teal-300" /><span>Angin</span><strong>{fieldWeather ? `${Math.round(fieldWeather.wind)} km/j` : '—'}</strong></div>
+                <div><CloudLightning className="w-3.5 h-3.5 text-indigo-300" /><span>Hujan</span><strong>{fieldWeather ? `${fieldWeather.rain} mm` : '—'}</strong></div>
               </div>
             </div>
-            {!store.isMobileMode && <p className="text-[11px] text-neutral-400 leading-relaxed">
-              Data cuaca belum terhubung. Terapkan prosedur pengendalian heat stress yang berlaku dan masukkan hasil pengukuran aktual.
-            </p>}
-          </div>
+            <div className="mt-3 flex items-start justify-between gap-3 border-t border-white/10 pt-2.5">
+              <p className="text-[10px] leading-relaxed text-neutral-400">
+                Cuaca memakai koordinat GPS dan layanan Open-Meteo. WBGT tetap harus diukur dengan alat WBGT di lapangan; suhu udara bukan pengganti pengukuran WBGT.
+              </p>
+              {store.weather.wbgt != null && <span className="shrink-0 text-[10px] text-amber-300">WBGT alat: {store.weather.wbgt}</span>}
+            </div>
+          </section>
 
           {/* Section 9: Live Feed Widget */}
           <div className="apple-glass-card p-5 rounded-2xl">
