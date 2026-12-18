@@ -28,6 +28,7 @@ import { getCurrentUser } from '../../core/auth-utils';
 import { canAccessModule, type HDOSModule } from '../../core/access-policy';
 import { hdosSync } from '../../core/sync';
 import { hdosEvents } from '../../core/events';
+import { ModuleFrame } from '../layout/ModuleFrame';
 import { hseApi } from '../../core/api';
 import {
   DashboardModule,
@@ -170,17 +171,17 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           {/* Dynamic Module Content inside Mobile */}
           <div className="hdos-mobile-content min-w-0 w-full relative">
           <Suspense fallback={<div className="flex min-h-40 flex-col items-center justify-center gap-3 text-sm text-neutral-400" role="status" aria-live="polite"><img src={cggLogo} alt="Logo CGG" className="h-12 w-12 rounded-xl bg-transparent object-cover animate-pulse" /><span>Memuat modul operasional...</span></div>}>
-          {activeTab === 'dashboard' && canAccessModule(currentUser, 'dashboard') && <DashboardModule />}
-          {activeTab === 'inspection' && canAccessModule(currentUser, 'inspection') && <InspectionModule />}
-          {activeTab === 'map' && canAccessModule(currentUser, 'map') && <MapModule />}
-          {activeTab === 'repository' && canAccessModule(currentUser, 'repository') && <RepositoryModule />}
-          {activeTab === 'pica' && canAccessModule(currentUser, 'pica') && <PICAModule />}
-          {activeTab === 'hazard' && canAccessModule(currentUser, 'hazard') && <HazardModule />}
-          {activeTab === 'ai' && canAccessModule(currentUser, 'ai') && <AIModule />}
-          {activeTab === 'incident' && canAccessModule(currentUser, 'incident') && <IncidentModule />}
-          {activeTab === 'contractor' && canAccessModule(currentUser, 'contractor') && <ContractorModule />}
-          {activeTab === 'sync' && canAccessModule(currentUser, 'sync') && <SyncModule />}
-          {activeTab === 'settings' && canAccessModule(currentUser, 'settings') && <><SettingsModule /><RoleVerificationPanel /></>}
+          {activeTab === 'dashboard' && canAccessModule(currentUser, 'dashboard') && <ModuleFrame module="dashboard"><DashboardModule /></ModuleFrame>}
+          {activeTab === 'inspection' && canAccessModule(currentUser, 'inspection') && <ModuleFrame module="inspection"><InspectionModule /></ModuleFrame>}
+          {activeTab === 'map' && canAccessModule(currentUser, 'map') && <ModuleFrame module="map"><MapModule /></ModuleFrame>}
+          {activeTab === 'repository' && canAccessModule(currentUser, 'repository') && <ModuleFrame module="repository"><RepositoryModule /></ModuleFrame>}
+          {activeTab === 'pica' && canAccessModule(currentUser, 'pica') && <ModuleFrame module="pica"><PICAModule /></ModuleFrame>}
+          {activeTab === 'hazard' && canAccessModule(currentUser, 'hazard') && <ModuleFrame module="hazard"><HazardModule /></ModuleFrame>}
+          {activeTab === 'ai' && canAccessModule(currentUser, 'ai') && <ModuleFrame module="ai"><AIModule /></ModuleFrame>}
+          {activeTab === 'incident' && canAccessModule(currentUser, 'incident') && <ModuleFrame module="incident"><IncidentModule /></ModuleFrame>}
+          {activeTab === 'contractor' && canAccessModule(currentUser, 'contractor') && <ModuleFrame module="contractor"><ContractorModule /></ModuleFrame>}
+          {activeTab === 'sync' && canAccessModule(currentUser, 'sync') && <ModuleFrame module="sync"><SyncModule /></ModuleFrame>}
+          {activeTab === 'settings' && canAccessModule(currentUser, 'settings') && <ModuleFrame module="settings"><SettingsModule /><RoleVerificationPanel /></ModuleFrame>}
           </Suspense>
           </div>
         </div>
