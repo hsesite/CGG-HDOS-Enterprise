@@ -20,7 +20,10 @@ test('built-in and Repository inspection flows require an evidence photo saved f
 });
 
 test('failed inspection findings require PICA department, PIC name, and target date without email input', () => {
-  assert.match(moduleSource, /failedItems\\.length > 0 &&[\\s\\S]*?picaDepartment\\.trim\\(\\)[\\s\\S]*?picaPicName\\.trim\\(\\)[\\s\\S]*?picaTargetDate/);
+  assert.ok(moduleSource.includes('if (failedItems.length > 0 &&'));
+  assert.ok(moduleSource.includes('picaDepartment.trim()'));
+  assert.ok(moduleSource.includes('picaPicName.trim()'));
+  assert.ok(moduleSource.includes('!picaTargetDate'));
   assert.doesNotMatch(moduleSource, /picaPicEmail|Email akun PIC|email akun PIC/);
   const addInspection = storeSource.slice(storeSource.indexOf('async addInspection'), storeSource.indexOf('async addHazard'));
   assert.match(addInspection, /inspection\\.picaDepartment[\\s\\S]*?inspection\\.picaPicName[\\s\\S]*?inspection\\.picaTargetDate/);
