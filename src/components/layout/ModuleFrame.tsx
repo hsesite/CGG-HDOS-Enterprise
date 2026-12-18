@@ -25,13 +25,13 @@ export const ModuleFrame: React.FC<{ module: HDOSModule; children: React.ReactNo
   return (
     <section className="hdos-module-frame min-w-0 w-full space-y-4" data-hdos-module={module}>
       <header className="hdos-module-heading relative overflow-hidden rounded-2xl border border-white/10 px-4 py-4 sm:px-5 sm:py-5">
-        <div className="pointer-events-none absolute -right-8 -top-12 h-36 w-36 rounded-full bg-emerald-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-8 -top-12 h-36 w-36 rounded-full bg-[#b3262d]/10 blur-3xl" />
         <div className="relative flex min-w-0 items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-300">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#b3262d]/20 bg-[#b3262d]/10 text-[#a51f2b]">
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-emerald-300/80">CGG HDOS · Modul Operasional</div>
+            <div className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-[#a51f2b]">CGG HDOS · Modul Operasional</div>
             <h2 className="text-base font-bold tracking-tight text-white sm:text-lg">{meta.title}</h2>
             <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-neutral-400 sm:text-xs">{meta.description}</p>
           </div>
