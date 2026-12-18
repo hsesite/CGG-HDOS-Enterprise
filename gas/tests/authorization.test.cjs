@@ -3888,3 +3888,32 @@ test('Admin CGG can directly close an OPEN PICA without PIC, approval, or eviden
   assert.match(picaStoreSource, /const syncPayload = updates\.status === 'CLOSED'[\s\S]*?completionDate: current\.completionDate \|\| ''/);
   assert.match(picaUiSource, /Admin CGG has unrestricted PICA close authority/);
 });
+
+test('HSE statistics database is persisted in its dedicated Spreadsheet tab and protected for company administrators', () => {
+  assert.match(source, /hse_statistics:\s*\['id', 'code', 'workDate', 'companyCode', 'parentCompanyCode', 'createdAt', 'updatedAt', 'payload'\]/);
+  assert.match(source, /'hse_statistics'/);
+  const setupStart = source.indexOf('function setupDataSheets_(');
+  const setupEnd = source.indexOf('function ', setupStart + 12);
+  const setupBlock = source.slice(setupStart, setupEnd);
+  assert.match(setupBlock, /'hse_statistics'/);
+  const routeStart = source.indexOf("if (path === '/api/hse/statistics' && method === 'GET')");
+  const routeEnd = source.indexOf('// CONTRACTOR MONTHLY COMPLIANCE REPORTS', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.match(route, /GET'[\s\S]*?isAdminCGG_\(user\) && !isCompanyAdmin_\(user\)/);
+  assert.match(route, /POST'[\s\S]*?isAdminCGG_\(user\) && !isCompanyAdmin_\(user\)/);
+  assert.match(route, /!isAdminCGG_\(user\) && companyCode !== String\(user\.companyCode/);
+});
+
+test('only Admin CGG and Company Admin can access HSE statistics in the client access policy', () => {
+  const policy = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'access-policy.ts'), 'utf8');
+  assert.match(policy, /if \(isCggAdmin\(user\)\) return true;[\s\S]*?if \(module === 'hse-statistics'\) return Boolean\(user\.roles\?\.includes\('Company Admin'\)\)/);
+  assert.match(policy, /module === 'hse-statistics'[\s\S]*?Company Admin/);
+});
+
+test('dashboard consumes the authorized HSE statistics API and presents the company rollup', () => {
+  const dashboard = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'DashboardModule.tsx'), 'utf8');
+  assert.match(dashboard, /const canSeeHSERegister = isOwnerAdmin \|\| isCompanyAdmin/);
+  assert.match(dashboard, /hseApi\.listHSEStatistics\(\)/);
+  assert.match(dashboard, /Ringkasan Data Operasional & Statistik HSE/);
+  assert.match(dashboard, /isOwnerAdmin && Object\.keys\(hseSummary\.companies\)/);
+});
