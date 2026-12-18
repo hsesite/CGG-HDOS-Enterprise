@@ -15,7 +15,7 @@ function isLocalRecordVisible(
   if (!user) return false;
   const roles = user.roles || [];
   if (roles.includes('Admin CGG')) return true;
-  const isHSEWide = user.roleVerified === true && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role));
+  const isHSEWide = String(user.department || '').trim().toLowerCase() === 'hse' || (user.roleVerified === true && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role)));
   if (!isHSEWide && (record.picDepartment !== undefined || record.department !== undefined)) {
     const userDepartment = String(user.department || '').trim().toLowerCase();
     const recordDepartment = String(record.picDepartment || record.department || '').trim().toLowerCase();
