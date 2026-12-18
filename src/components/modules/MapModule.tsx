@@ -75,14 +75,14 @@ export const MapModule: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+          <div className="hdos-gis-kpi-grid grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3"><div className="text-xs text-neutral-400">Area Terdaftar</div><div className="mt-1 text-2xl font-bold text-white">{store.locations.length}</div></div>
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3"><div className="text-xs text-neutral-400">Koordinat Valid</div><div className="mt-1 text-2xl font-bold text-cyan-300">{mappedLocations.length}</div></div>
             <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3"><div className="text-xs text-neutral-400">Perlu Perhatian</div><div className="mt-1 text-2xl font-bold text-amber-300">{warningCount}</div></div>
             <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-3"><div className="text-xs text-neutral-400">Status Alert</div><div className="mt-1 text-2xl font-bold text-red-300">{alertCount}</div></div>
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#08111a]">
+          <section className="hdos-gis-plot overflow-hidden rounded-2xl border border-white/10 bg-[#08111a]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-white"><Crosshair className="h-4 w-4 text-cyan-300"/>Plot Koordinat Area Tambang</div>
               <div className="flex flex-wrap gap-3 text-[10px] text-neutral-300">
