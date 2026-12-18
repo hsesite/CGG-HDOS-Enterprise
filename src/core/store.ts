@@ -257,28 +257,32 @@ export class HDOSCentralStore {
       this.contractors = this.contractors.filter(contractor =>
         canSeeAllContractors || String(contractor.code || '').trim().toUpperCase() === ownCompanyCode
       );
-      // Independent reference masters are fetched concurrently to reduce
-      // login/startup latency on the mine site's variable network.
-      const [locationsResult, companiesResult] = await Promise.allSettled([
+      // Reference masters must never hold the first screen hostage on a
+      // variable mine-site connection. Use the tenant-filtered IndexedDB cache
+      // immediately, then refresh both masters in the background.
+      void Promise.allSettled([
         hseApi.listLocations(),
         hseApi.listCompanies(),
-      ]);
-      if (!isCurrentInitialization()) return;
-
-      if (locationsResult.status === 'fulfilled') {
-        this.locations = locationsResult.value;
-        await Promise.all(locationsResult.value.map(location => hdosDB.put('maps', location)));
-      } else {
-        console.warn('[HDOS Store] Master area pusat tidak tersedia; memakai cache lokal.', locationsResult.reason);
-      }
-
-      if (!isCurrentInitialization()) return;
-      if (companiesResult.status === 'fulfilled') {
-        await this.setContractorsFromCompanyMaster(companiesResult.value, isCurrentInitialization);
+      ]).then(async ([locationsResult, companiesResult]) => {
         if (!isCurrentInitialization()) return;
-      } else {
-        console.warn('[HDOS Store] Master kontraktor pusat tidak tersedia; memakai cache lokal.', companiesResult.reason);
-      }
+
+        if (locationsResult.status === 'fulfilled') {
+          this.locations = locationsResult.value;
+          await Promise.all(locationsResult.value.map(location => hdosDB.put('maps', location)));
+          if (!isCurrentInitialization()) return;
+          this.notify();
+        } else {
+          console.warn('[HDOS Store] Master area pusat tidak tersedia; memakai cache lokal.', locationsResult.reason);
+        }
+
+        if (companiesResult.status === 'fulfilled') {
+          await this.setContractorsFromCompanyMaster(companiesResult.value, isCurrentInitialization);
+        } else {
+          console.warn('[HDOS Store] Master kontraktor pusat tidak tersedia; memakai cache lokal.', companiesResult.reason);
+        }
+      }).catch(error => {
+        console.warn('[HDOS Store] Pembaruan master data latar belakang gagal; cache lokal tetap digunakan.', error);
+      });
     }
     const allowedCompanyCodes = this.getAllowedCompanyCodes();
     this.inspections = this.inspections.filter(record => isLocalRecordVisible(record as unknown as Record<string, unknown>, currentUser, allowedCompanyCodes));
