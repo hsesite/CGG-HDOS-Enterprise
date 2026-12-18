@@ -1,6 +1,6 @@
 const CACHE_PREFIX = 'cgg-hdos-shell-';
 // Bump this value when changing the shell/cache strategy; activate removes older HDOS caches.
-const CACHE_NAME = CACHE_PREFIX + 'v9';
+const CACHE_NAME = CACHE_PREFIX + 'v10';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -57,8 +57,7 @@ self.addEventListener('install', event => {
 
     const manifestUrl = new URL('manifest.webmanifest', scopeUrl).href;
     const iconUrls = [
-      new URL('icons/cgg-icon.svg?v=9', scopeUrl).href,
-      new URL('logo-cgg.jpeg?v=9', scopeUrl).href
+      new URL('logo-cgg.jpeg?v=10', scopeUrl).href
     ];
     await Promise.all([manifestUrl, ...iconUrls].map(async url => {
       try {
