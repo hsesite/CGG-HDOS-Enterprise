@@ -19,7 +19,7 @@ declare global {
 }
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
-const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Hauling', 'Warehouse', 'HRGA', 'QAQC', 'Survey'] as const;
+const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Warehouse', 'HRGA', 'QAQC', 'Survey'] as const;
 const DIVISIONS: Record<string, string[]> = {
   HSE: ['Safety', 'Enviro', 'Paramedic', 'Compliance'],
   QAQC: ['Stockpile', 'QC'],
