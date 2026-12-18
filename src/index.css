@@ -1496,3 +1496,58 @@
   margin: 0 !important;
   padding-top: 0 !important;
 }
+
+
+/* GIS MOBILE: one concise module header (provided by ModuleFrame), balanced
+   two-column KPI tiles, and the same ivory glass surface as other modules. */
+.hdos-field-theme .hdos-mobile-content .hdos-gis-kpi-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-kpi-grid > div {
+  min-height: 74px !important;
+  padding: 11px 12px !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(247,240,230,.78)) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  box-shadow: 0 5px 14px rgba(75,55,39,.075), inset 0 1px 0 #fff !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-kpi-grid > div > div:first-child {
+  color: #62564c !important;
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-kpi-grid > div > div:last-child {
+  margin-top: 4px !important;
+  color: #302d2a !important;
+  font-size: 21px !important;
+  line-height: 1.1 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot {
+  background: linear-gradient(145deg, rgba(255,255,255,.94), rgba(244,236,224,.88)) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  border-radius: 17px !important;
+  box-shadow: 0 8px 22px rgba(75,55,39,.08), inset 0 1px 0 #fff !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot > div:first-child {
+  border-color: rgba(104,83,65,.16) !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot > div:first-child,
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot > div:first-child * {
+  color: #403830 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot svg rect:first-of-type {
+  fill: #f5eee4 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot svg text {
+  fill: #62564c !important;
+  color: #62564c !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot svg path,
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot svg rect {
+  stroke: rgba(104,83,65,.26);
+}
+.hdos-field-theme .hdos-mobile-content .hdos-gis-plot > div:last-child > p {
+  color: #62564c !important;
+}
