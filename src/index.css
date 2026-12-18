@@ -1401,3 +1401,40 @@
   color: #a51f2b !important;
   stroke: #a51f2b !important;
 }
+
+
+/* MOBILE MODULE HEADER: prevent oversized/vertically displaced hero panels.
+   The module title must sit at the top with only compact breathing room. */
+.hdos-field-theme .hdos-mobile-content .hdos-module-frame {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  align-self: start !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 0 12px !important;
+  padding: 14px !important;
+  align-content: start !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading > .relative {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading > .relative > div {
+  align-self: flex-start !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading .absolute {
+  pointer-events: none !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-body {
+  margin-top: 0 !important;
+}
