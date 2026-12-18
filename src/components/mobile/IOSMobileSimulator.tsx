@@ -73,6 +73,19 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
     return () => { offQueue(); offConnection(); };
   }, []);
 
+
+  // Dashboard KPI shortcuts and quick actions use the same tab navigation
+  // as the mobile bottom bar instead of opening hidden desktop windows.
+  useEffect(() => {
+    const unsubscribe = hdosEvents.on<{ tab?: HDOSModule }>('mobile:navigate', (payload) => {
+      const tab = payload?.tab;
+      if (!tab || !canAccessModule(getCurrentUser(), tab)) return;
+      setActiveTab(tab as typeof activeTab);
+      setMoreOpen(false);
+    });
+    return unsubscribe;
+  }, []);
+
   // Match desktop authorization and reset stale mobile tabs after role changes.
   useEffect(() => {
     if (!canAccessModule(currentUser, activeTab)) {
