@@ -1611,8 +1611,10 @@ function handleRoute_(
       }
     }
     if (entity === 'picas' && ['INSPECTION', 'HAZARD'].indexOf(String(scopedCreatePayload.source || '').toUpperCase()) >= 0) {
-      const assignmentError = validateOperationalPicaAssignee_(scopedCreatePayload);
+      const resolvedPicaPayload = resolveOperationalPicaAssignment_(scopedCreatePayload);
+      const assignmentError = validateOperationalPicaAssignee_(resolvedPicaPayload);
       if (assignmentError) return assignmentError;
+      return success_(createRecord_(entity, resolvedPicaPayload, user));
     }
     return success_(createRecord_(entity, scopedCreatePayload, user));
   }
@@ -3209,6 +3211,41 @@ function enforcePicaApprovalStageRules_(existingRecord, requestedPayload, user) 
 function isPicaApprovalSequenceValid_(stages, stageKey) {
   if (stageKey === 'spvHse') return stages.foreman === true;
     return stageKey === 'foreman';
+}
+
+function resolveOperationalPicaAssignment_(payload) {
+  const resolved = Object.assign({}, payload || {});
+  const source = String(resolved.source || '').trim().toUpperCase();
+  const sourceCode = String(resolved.sourceRefCode || '').trim();
+  if (source !== 'INSPECTION' && source !== 'HAZARD') return resolved;
+
+  const candidates = source === 'INSPECTION' ? ['inspections'] : ['hazards'];
+  for (var index = 0; index < candidates.length; index++) {
+    try {
+      const sourceRecords = readAll_(candidates[index]);
+      const sourceRecord = sourceRecords.find(function(record) {
+        return String(record.code || '').trim() === sourceCode;
+      });
+      if (!sourceRecord) continue;
+      if (!String(resolved.picDepartment || '').trim()) {
+        resolved.picDepartment = String(sourceRecord.picaDepartment || sourceRecord.picDepartment || sourceRecord.department || '').trim();
+      }
+      if (!String(resolved.picName || '').trim()) {
+        resolved.picName = String(sourceRecord.picaPicName || sourceRecord.picName || sourceRecord.pic || '').trim();
+      }
+      if (!String(resolved.targetDate || '').trim() && sourceRecord.picaTargetDate) {
+        resolved.targetDate = String(sourceRecord.picaTargetDate).trim();
+      }
+      if (!String(resolved.companyCode || '').trim()) resolved.companyCode = String(sourceRecord.companyCode || '').trim();
+      if (!String(resolved.parentCompanyCode || '').trim()) resolved.parentCompanyCode = String(sourceRecord.parentCompanyCode || '').trim();
+      if (!String(resolved.contractorCode || '').trim()) resolved.contractorCode = String(sourceRecord.contractorCode || '').trim();
+      if (!String(resolved.subcontractorCode || '').trim()) resolved.subcontractorCode = String(sourceRecord.subcontractorCode || '').trim();
+      break;
+    } catch (error) {
+      // Preserve strict validation below if the source register cannot be read.
+    }
+  }
+  return resolved;
 }
 
 function validateOperationalPicaAssignee_(payload) {
