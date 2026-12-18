@@ -155,14 +155,14 @@ export const DashboardModule: React.FC = () => {
   }, [timeRange, dashboardInspections, dashboardHazards, dashboardPicas, store.incidents]);
 
   return (
-    <div className={`${store.isMobileMode ? 'space-y-4' : 'space-y-6'} w-full min-w-0 max-w-7xl mx-auto`}>
+    <div className={`hdos-dashboard ${store.isMobileMode ? 'space-y-3' : 'space-y-6'} w-full min-w-0 max-w-7xl mx-auto`}>
 
-      <header className={`apple-glass-card rounded-2xl border border-[#00E676]/20 ${store.isMobileMode ? 'p-4' : 'p-5'} space-y-1 min-w-0`}><h2 className="text-lg font-bold text-white">{dashboardTitle}</h2><p className="text-xs text-neutral-400">{dashboardDescription}</p><p className="text-[10px] text-neutral-500">Cakupan data mengikuti otorisasi perusahaan pada server.</p><p className="text-[10px] text-neutral-500">Snapshot database pusat terakhir: {cloudRefreshLabel}{cloudRefreshWarning}</p></header>
+      <header className={`hdos-dashboard-header apple-glass-card rounded-2xl border border-[#00E676]/20 ${store.isMobileMode ? 'p-3.5' : 'p-5'} space-y-1 min-w-0`}><h2 className="text-lg font-bold text-white">{dashboardTitle}</h2><p className="text-xs text-neutral-400">{dashboardDescription}</p><p className="text-[10px] text-neutral-500 hidden sm:block">Cakupan data mengikuti otorisasi perusahaan pada server.</p><p className="text-[10px] text-neutral-500 hdos-dashboard-sync-meta">{cloudRefreshLabel}{cloudRefreshWarning}</p></header>
 
       {/* Executive KPI Grid */}
       <div className={`grid ${store.isMobileMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'} min-w-0`}>
         {/* KPI 1: Safe Man Hours */}
-        <div className={`apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden group min-w-0`}>
+        <div className={`hdos-dashboard-kpi apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden group min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
             <span className="font-medium">Jam Kerja Selamat (LTI-Free)</span>
             <ShieldCheck className="w-4 h-4 text-[#00E676]" />
@@ -177,7 +177,7 @@ export const DashboardModule: React.FC = () => {
         </div>
 
         {/* KPI 2: Active Inspections */}
-        <div className={`apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden min-w-0`}>
+        <div className={`hdos-dashboard-kpi apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
             <span className="font-medium">Inspeksi Lapangan Selesai</span>
             <ClipboardList className="w-4 h-4 text-[#42A5F5]" />
@@ -197,7 +197,7 @@ export const DashboardModule: React.FC = () => {
         </div>
 
         {/* KPI 3: Open Hazards */}
-        <div className="apple-glass-card p-4 rounded-2xl relative overflow-hidden">
+        <div className={`hdos-dashboard-kpi apple-glass-card ${store.isMobileMode ? 'p-3' : 'p-4'} rounded-2xl relative overflow-hidden min-w-0`}>
           <div className="flex items-center justify-between text-neutral-400 text-xs mb-2">
             <span className="font-medium">Hazard Aktif (Belum Tutup)</span>
             <AlertTriangle className="w-4 h-4 text-[#FF5252]" />
@@ -462,7 +462,7 @@ export const DashboardModule: React.FC = () => {
           </div>
 
           {/* Quick Action Matrix */}
-          <div className="apple-glass-card p-5 rounded-2xl">
+          <div className={`hdos-dashboard-quick-actions apple-glass-card p-5 rounded-2xl ${store.isMobileMode ? 'hidden' : ''}`}>
             <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
               <Activity className="w-4 h-4 text-[#42A5F5]" />
               Aksi Cepat Operasional HSE Lapangan
@@ -510,7 +510,7 @@ export const DashboardModule: React.FC = () => {
         {/* Right 1 Col: Weather & Live Feed Widgets */}
         <div className={`${store.isMobileMode ? 'space-y-4' : 'space-y-6'} min-w-0`}>
           {/* Weather & Heat Stress Indicator */}
-          <div className="apple-glass-card p-5 rounded-2xl">
+          <div className={`hdos-dashboard-weather apple-glass-card ${store.isMobileMode ? 'p-3.5' : 'p-5'} rounded-2xl`}>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-neutral-400" />
@@ -533,9 +533,9 @@ export const DashboardModule: React.FC = () => {
                 <div className="text-[10px] text-amber-300/80">Kategori: {store.weather.heatStressLevel ?? 'Belum diisi'}</div>
               </div>
             </div>
-            <p className="text-[11px] text-neutral-400 leading-relaxed">
+            {!store.isMobileMode && <p className="text-[11px] text-neutral-400 leading-relaxed">
               Data cuaca belum terhubung. Terapkan prosedur pengendalian heat stress yang berlaku dan masukkan hasil pengukuran aktual.
-            </p>
+            </p>}
           </div>
 
           {/* Section 9: Live Feed Widget */}
