@@ -144,9 +144,16 @@ export const hdosBackup = {
             return item.ownerUserId === owner.userId && item.ownerCompanyCode === owner.companyCode;
           }).map(value => {
             const item = value as Record<string, unknown>;
-            return item.status === 'SYNCING'
-              ? { ...item, status: 'PENDING', syncStartedAt: undefined, error: 'Dipulihkan dari backup; menunggu sinkronisasi ulang.' }
-              : value;
+            // A portable backup is a snapshot, not an instruction to replay
+            // cloud mutations. Every exported queue item is quarantined so
+            // restoring an old archive cannot silently duplicate CREATE/UPDATE/DELETE.
+            return {
+              ...item,
+              status: 'CONFLICT',
+              retryCount: Math.max(Number(item.retryCount) || 0, 99),
+              syncStartedAt: undefined,
+              error: 'Antrean dari backup ditahan. Periksa status database utama sebelum pemulihan manual; item tidak dikirim otomatis.',
+            };
           })
         : storeName === 'photos'
           ? all.filter(value => {
@@ -250,7 +257,19 @@ export const hdosBackup = {
           skipped++;
           continue;
         }
-        const item = candidate as Record<string, unknown> & { id: string };
+        const decodedItem = candidate as Record<string, unknown> & { id: string };
+        // Never replay writes merely because they were present in a portable
+        // backup. This also protects older archives that encoded PENDING queue
+        // entries before the quarantine rule was introduced.
+        const item = storeName === 'queue'
+          ? {
+              ...decodedItem,
+              status: 'CONFLICT',
+              retryCount: Math.max(Number(decodedItem.retryCount) || 0, 99),
+              syncStartedAt: undefined,
+              error: 'Antrean dari backup ditahan. Cocokkan dengan database utama sebelum pemulihan manual; tidak dikirim otomatis.',
+            } as Record<string, unknown> & { id: string }
+          : decodedItem;
         if (storeName === 'photos') {
           const isSia = item.kind === 'contractor-sia';
           const allowedMimeTypes = isSia
