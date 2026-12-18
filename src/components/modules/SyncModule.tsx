@@ -191,6 +191,30 @@ export const SyncModule: React.FC = () => {
     }
   };
 
+  const handleArchiveRejectedPicaCloses = async () => {
+    setSyncing(true);
+    try {
+      const count = await hdosSync.archiveRejectedPicaCloseConflicts();
+      setQueue(hdosSync.getQueue());
+      setLogs(hdosSync.getSyncLogs());
+      if (count === 0) {
+        setLogs(current => [{
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+          message: 'Tidak ditemukan konflik penutupan PICA lama yang cocok untuk diarsipkan.',
+          type: 'info' as const,
+        }, ...current].slice(0, 100));
+      }
+    } catch (error) {
+      setLogs(current => [{
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        message: error instanceof Error ? 'Arsip konflik PICA gagal: ' + error.message : 'Arsip konflik PICA gagal.',
+        type: 'warning' as const,
+      }, ...current].slice(0, 100));
+    } finally {
+      setSyncing(hdosSync.getIsSyncing());
+    }
+  };
+
   const handleResolveConflict = async (queueItemId: string) => {
     const rawDraft = conflictDrafts[queueItemId];
     if (!rawDraft) return;
@@ -338,6 +362,20 @@ export const SyncModule: React.FC = () => {
             <Download className={`w-3.5 h-3.5 ${refreshingCloud ? 'animate-pulse' : ''}`} />
             <span>{refreshingCloud ? 'Mengambil Data...' : 'Ambil Data Pusat'}</span>
           </button>
+          {currentUser?.roles.includes('Admin CGG') && queue.some(item =>
+            item.status === 'CONFLICT' && item.entity === 'pica' && item.action === 'UPDATE' &&
+            String((item.payload as Record<string, unknown> | undefined)?.status || '').toUpperCase() === 'CLOSED' &&
+            String(item.error || '').includes('PICA belum diajukan PIC untuk validasi HSE')
+          ) && (
+            <button
+              onClick={handleArchiveRejectedPicaCloses}
+              disabled={syncing}
+              className="px-3 py-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-40"
+              title="Arsipkan permintaan penutupan PICA lama yang ditolak server tanpa mengubah status PICA pusat."
+            >
+              <span>Arsipkan Konflik PICA Lama</span>
+            </button>
+          )}
           {currentUser?.roles.includes('Admin CGG') && queue.some(item => item.status === 'CONFLICT') && (
             <button
               onClick={handleAdminRecoverConflicts}
