@@ -1657,7 +1657,7 @@ function handleRoute_(
     try { assertTenantOwnershipUnchanged_(existingRecord, requestedPayload, user); } catch (ownershipError) { return error_(ownershipError.status || 403, ownershipError.message); }
     if (entity === 'picas') {
       const roles = user.roles || [];
-      const canMonitorPicas = isAdminCGG_(user) || isDepartmentHSE_(user) || isDepartmentForemanOrAbove_(existingRecord, user) || isSameDepartment_(existingRecord, user);
+      const canMonitorPicas = isAdminCGG_(user) || isDepartmentHSE_(user) || isDepartmentForemanOrAbove_(existingRecord, user);
       if (!canMonitorPicas && String(existingRecord.assignedToEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
         return error_(403, 'PICA ini tidak ditugaskan kepada akun Anda.');
       }
