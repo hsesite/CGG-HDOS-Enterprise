@@ -67,7 +67,6 @@ export function canAccessModule(user: ApiUser | null | undefined, module: HDOSMo
     case 'incident': return ['KTT', 'Project Manager', 'Paramedis', 'Safety Officer'].some((role) => roles.includes(role));
     case 'repository': return ['KTT', 'Project Manager'].some((role) => roles.includes(role));
     case 'contractor': return ['KTT', 'Project Manager', 'Contractor PIC'].some((role) => roles.includes(role));
-    case 'hse-statistics': return false;
     case 'map': return true;
     case 'ai': return true;
     case 'sync': return true;
