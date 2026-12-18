@@ -1514,6 +1514,13 @@ test('operational DELETE is tenant-authorized, locked, and idempotent after a lo
 });
 
 
+test('Admin can explicitly archive only server-rejected legacy PICA close queue items', () => {
+  assert.match(syncEngineSource, /async archiveRejectedPicaCloseConflicts\(\)/);
+  assert.match(syncEngineSource, /error\.includes\('PICA belum diajukan PIC untuk validasi HSE'\)/);
+  assert.match(syncEngineSource, /status: 'RESOLVED' as const/);
+  assert.match(syncEngineSource, /permintaan CLOSED lama tidak dikirim ulang/);
+  assert.match(syncEngineSource, /storeName: 'queue' as const/);
+});
 test('rejected legacy PICA close requests are archived and never replayed', () => {
   assert.match(syncEngineSource, /function resolveRejectedLegacyPicaClosures/);
   assert.match(syncEngineSource, /PICA belum diajukan PIC untuk validasi HSE/);
