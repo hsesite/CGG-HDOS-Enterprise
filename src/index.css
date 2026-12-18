@@ -681,3 +681,106 @@
   .hdos-iphone-tabbar { padding-left: 2px; padding-right: 2px; }
   .hdos-iphone-tabbar span { font-size: 9px !important; }
 }
+
+
+/* Premium Pearl Glass field theme: bright, readable outdoors while retaining glass depth. */
+.hdos-field-theme {
+  color-scheme: light;
+  color: #26332f;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(255,255,255,.96), transparent 42%),
+    radial-gradient(ellipse at 100% 18%, rgba(199,220,211,.52), transparent 38%),
+    linear-gradient(155deg, #f4f1e9 0%, #e9eee9 52%, #e4e9e4 100%) !important;
+}
+.hdos-field-theme .hdos-iphone-status {
+  color: #25352f !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.58), transparent) !important;
+}
+.hdos-field-theme .hdos-dynamic-island {
+  background: linear-gradient(145deg, rgba(255,255,255,.88), rgba(226,235,228,.82)) !important;
+  border: 1px solid rgba(75,105,91,.2) !important;
+  box-shadow: 0 5px 18px rgba(45,65,53,.12), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+.hdos-field-theme .hdos-iphone-viewport {
+  background: transparent;
+}
+.hdos-field-theme .hdos-mobile-content {
+  color: #26332f;
+}
+.hdos-field-theme .hdos-mobile-content .apple-glass,
+.hdos-field-theme .hdos-mobile-content .apple-glass-card,
+.hdos-field-theme .hdos-mobile-content .hdos-field-conditions {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.88), rgba(250,249,244,.68) 55%, rgba(222,232,224,.64)) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+  backdrop-filter: blur(18px) saturate(135%) !important;
+  box-shadow: 0 8px 24px rgba(58,75,63,.10), inset 0 1px 0 rgba(255,255,255,.96), inset 0 -1px 0 rgba(91,119,101,.08) !important;
+  color: #26332f !important;
+}
+.hdos-field-theme .hdos-mobile-content .text-neutral-100,
+.hdos-field-theme .hdos-mobile-content .text-neutral-200,
+.hdos-field-theme .hdos-mobile-content .text-neutral-300,
+.hdos-field-theme .hdos-mobile-content .text-neutral-400,
+.hdos-field-theme .hdos-mobile-content .text-slate-100,
+.hdos-field-theme .hdos-mobile-content .text-slate-200,
+.hdos-field-theme .hdos-mobile-content .text-slate-300,
+.hdos-field-theme .hdos-mobile-content .text-gray-100,
+.hdos-field-theme .hdos-mobile-content .text-gray-200 {
+  color: #34443d !important;
+}
+.hdos-field-theme .hdos-mobile-content .text-neutral-500,
+.hdos-field-theme .hdos-mobile-content .text-slate-400,
+.hdos-field-theme .hdos-mobile-content .text-gray-400 {
+  color: #68776f !important;
+}
+.hdos-field-theme .hdos-mobile-content [class*="bg-white/"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-black/"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#0"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#1"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#2"] {
+  background-color: rgba(255,255,255,.58) !important;
+}
+.hdos-field-theme .hdos-mobile-content [class*="border-white/"],
+.hdos-field-theme .hdos-mobile-content [class*="border-neutral-"] {
+  border-color: rgba(91,115,99,.2) !important;
+}
+.hdos-field-theme .hdos-mobile-content input,
+.hdos-field-theme .hdos-mobile-content select,
+.hdos-field-theme .hdos-mobile-content textarea {
+  color: #26332f !important;
+  background: rgba(255,255,255,.82) !important;
+  border-color: rgba(91,115,99,.3) !important;
+}
+.hdos-field-theme .hdos-mobile-content input::placeholder,
+.hdos-field-theme .hdos-mobile-content textarea::placeholder {
+  color: #78867e !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar {
+  color: #5d6d64 !important;
+  background: rgba(245,246,240,.88) !important;
+  border-top: 1px solid rgba(89,111,96,.2) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  box-shadow: 0 -8px 28px rgba(55,72,59,.10) !important;
+}
+.hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] {
+  color: #087b4b !important;
+  background: rgba(0,145,83,.10) !important;
+}
+.hdos-field-theme .hdos-home-indicator { background: rgba(47,64,54,.42) !important; }
+.hdos-field-theme .hdos-mobile-content button:not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-green"]) {
+  -webkit-tap-highlight-color: rgba(0,120,75,.12);
+}
+.hdos-field-theme .hdos-mobile-content .hdos-dashboard .hdos-dashboard-kpi {
+  background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(232,239,232,.78)) !important;
+  border: 1px solid rgba(255,255,255,.95) !important;
+  box-shadow: 0 7px 20px rgba(54,74,59,.10), inset 0 1px 0 #fff !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-dashboard .hdos-dashboard-weather {
+  background: linear-gradient(145deg, rgba(255,255,255,.9), rgba(229,237,230,.82)) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+}
+@media (max-width: 767px) {
+  .hdos-field-theme .hdos-iphone-shell { background: #eeeFE8 !important; }
+}
