@@ -1197,3 +1197,80 @@
 .hdos-field-theme .hdos-iphone-tabbar [class*="text-emerald-"] {
   color: #a51f2b !important;
 }
+
+
+/* FIELD CONDITIONS — explicit high-contrast rules for every role/tenant. */
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions * {
+  text-shadow: none !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions {
+  color: #302d2a !important;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.78), transparent 52%),
+    linear-gradient(145deg, rgba(255,255,255,.82), rgba(248,239,226,.68) 54%, rgba(230,216,198,.62)) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  box-shadow: 0 14px 34px rgba(75,55,39,.12), inset 0 1px 0 rgba(255,255,255,.98), inset 0 -1px 0 rgba(255,255,255,.4) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
+  backdrop-filter: blur(24px) saturate(155%) !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .text-white,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-neutral-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-slate-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-gray-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-emerald-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-green-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-teal-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-sky-"],
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="text-indigo-"] {
+  color: #40372f !important;
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-live-indicator {
+  color: #8f1924 !important;
+  background: rgba(165,31,43,.10) !important;
+  border: 1px solid rgba(165,31,43,.28) !important;
+  font-weight: 700 !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-live-indicator span {
+  background: #a51f2b !important;
+  box-shadow: 0 0 8px rgba(165,31,43,.32) !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-location-strip,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-weather-main,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-weather-metrics > div {
+  color: #40372f !important;
+  background: linear-gradient(140deg, rgba(255,255,255,.76), rgba(242,232,218,.58)) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  box-shadow: 0 6px 18px rgba(75,55,39,.07), inset 0 1px 0 rgba(255,255,255,.94) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(145%) !important;
+  backdrop-filter: blur(16px) saturate(145%) !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-weather-metrics span,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-weather-metrics strong,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-weather-main strong,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-weather-main span,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions p,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions label,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions small {
+  color: #40372f !important;
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-location-button {
+  color: #8f1924 !important;
+  background: linear-gradient(135deg, rgba(165,31,43,.15), rgba(165,31,43,.07)) !important;
+  border: 1px solid rgba(165,31,43,.34) !important;
+  box-shadow: 0 4px 12px rgba(165,31,43,.08), inset 0 1px 0 rgba(255,255,255,.9) !important;
+  font-weight: 700 !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .hdos-location-button:disabled {
+  color: #655d55 !important;
+  opacity: 1 !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions [class*="border-white/"] {
+  border-color: rgba(104,83,65,.24) !important;
+}
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .text-amber-300,
+.hdos-field-theme .hdos-dashboard .hdos-field-conditions .text-amber-400 {
+  color: #95520b !important;
+}
