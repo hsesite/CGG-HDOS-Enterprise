@@ -138,7 +138,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
     setNotice('');
     if (!googleCredential) {
       setError('Sesi verifikasi Google tidak ditemukan. Silakan mulai kembali dengan tombol Google.');
-      setGoogleProfile({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '' });
+      setGoogleProfile({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '', section: '' });
       return;
     }
     setPending(true);
@@ -158,7 +158,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }): ReactEl
       {
         const user = result.user || await hseApi.loginWithGoogle(googleCredential);
         setGoogleCredential('');
-        setGoogleProfile({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '' });
+        setGoogleProfile({ displayName: '', companyCode: '', requestedLevel: '', position: '', department: '', section: '' });
         await completeLogin(user);
         return;
       }
