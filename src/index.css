@@ -1551,3 +1551,122 @@
 .hdos-field-theme .hdos-mobile-content .hdos-gis-plot > div:last-child > p {
   color: #62564c !important;
 }
+
+
+/* DESKTOP BURGUNDY GLASS WORKSPACE
+   Desktop receives a richer wine/burgundy palette while the mobile field
+   workspace keeps its existing ivory theme. Semantic warning/safety colors
+   inside operational data remain unchanged. */
+.hdos-desktop-shell {
+  --hdos-wine-950: #190b12;
+  --hdos-wine-900: #2a101b;
+  --hdos-wine-800: #431827;
+  --hdos-wine-700: #642238;
+  --hdos-wine-600: #873047;
+  --hdos-wine-accent: #c36a83;
+  --hdos-wine-gold: #d8b779;
+  background:
+    radial-gradient(ellipse at 14% 12%, rgba(130,42,69,.30), transparent 36%),
+    radial-gradient(ellipse at 86% 82%, rgba(91,28,54,.28), transparent 40%),
+    linear-gradient(145deg, #170a11 0%, #211019 44%, #100910 100%) !important;
+  color: #f8edf1 !important;
+}
+.hdos-desktop-shell .hdos-desktop-wallpaper {
+  background:
+    radial-gradient(ellipse at 16% 18%, rgba(164,58,88,.34), transparent 38%),
+    radial-gradient(ellipse at 84% 20%, rgba(116,48,76,.26), transparent 36%),
+    radial-gradient(ellipse at 50% 100%, rgba(190,112,130,.13), transparent 42%),
+    linear-gradient(145deg, #1b0b13 0%, #2b111d 48%, #100910 100%) !important;
+}
+.hdos-desktop-shell .hdos-desktop-wallpaper::before {
+  opacity: .12 !important;
+  background-image: linear-gradient(rgba(255,235,241,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,235,241,.055) 1px, transparent 1px) !important;
+}
+.hdos-desktop-shell .hdos-desktop-wallpaper::after {
+  border-color: rgba(239,184,198,.10) !important;
+  box-shadow: 0 0 0 42px rgba(239,184,198,.025), 0 0 0 84px rgba(239,184,198,.016), inset 0 0 100px rgba(166,65,95,.10) !important;
+}
+.hdos-desktop-shell .hdos-window {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(255,230,238,.12), transparent 44%),
+    linear-gradient(145deg, rgba(70,31,48,.91), rgba(35,17,28,.94) 58%, rgba(25,13,21,.96)) !important;
+  border: 1px solid rgba(232,174,192,.25) !important;
+  box-shadow:
+    0 32px 90px rgba(0,0,0,.52),
+    0 8px 28px rgba(0,0,0,.28),
+    inset 0 1px 0 rgba(255,242,246,.20),
+    inset 0 -1px 0 rgba(255,255,255,.035) !important;
+  -webkit-backdrop-filter: blur(38px) saturate(155%) !important;
+  backdrop-filter: blur(38px) saturate(155%) !important;
+}
+.hdos-desktop-shell .hdos-window-content {
+  scrollbar-color: rgba(194,106,131,.55) rgba(35,17,28,.35);
+}
+.hdos-desktop-shell .apple-glass,
+.hdos-desktop-shell .apple-glass-card {
+  background:
+    radial-gradient(ellipse 110% 55% at 10% -8%, rgba(255,244,247,.18), transparent 68%),
+    linear-gradient(140deg, rgba(255,231,238,.12), rgba(137,55,82,.16) 48%, rgba(27,13,22,.38)) !important;
+  border: 1px solid rgba(239,190,204,.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,245,248,.20),
+    inset 0 -1px 0 rgba(255,255,255,.035),
+    0 14px 34px rgba(0,0,0,.22) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
+  backdrop-filter: blur(24px) saturate(155%) !important;
+}
+.hdos-desktop-shell .apple-glass-card:hover {
+  background:
+    radial-gradient(ellipse 110% 55% at 10% -8%, rgba(255,244,247,.23), transparent 68%),
+    linear-gradient(140deg, rgba(255,231,238,.17), rgba(157,62,92,.21) 48%, rgba(33,15,26,.42)) !important;
+  border-color: rgba(239,190,204,.36) !important;
+  box-shadow: inset 0 1px 0 rgba(255,245,248,.26), 0 18px 42px rgba(0,0,0,.28), 0 0 24px rgba(156,57,88,.10) !important;
+}
+.hdos-desktop-shell .apple-glass-dock,
+.hdos-desktop-shell .apple-menubar {
+  background:
+    linear-gradient(135deg, rgba(111,47,71,.78), rgba(49,23,37,.88) 56%, rgba(27,14,23,.92)) !important;
+  border: 1px solid rgba(239,190,204,.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255,245,248,.20), 0 18px 46px rgba(0,0,0,.36) !important;
+  -webkit-backdrop-filter: blur(34px) saturate(165%) !important;
+  backdrop-filter: blur(34px) saturate(165%) !important;
+}
+.hdos-desktop-shell .hdos-module-heading {
+  background:
+    radial-gradient(ellipse 95% 90% at 0% 0%, rgba(255,225,235,.18), transparent 62%),
+    linear-gradient(135deg, rgba(132,54,82,.42), rgba(73,31,49,.34) 55%, rgba(35,17,28,.48)) !important;
+  border-color: rgba(238,186,202,.26) !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,245,248,.22) !important;
+}
+.hdos-desktop-shell .hdos-module-heading h2,
+.hdos-desktop-shell .hdos-module-body h1,
+.hdos-desktop-shell .hdos-module-body h2,
+.hdos-desktop-shell .hdos-module-body h3 {
+  color: #fff3f6 !important;
+}
+.hdos-desktop-shell .hdos-module-heading p,
+.hdos-desktop-shell .hdos-module-body {
+  color: #ead9df;
+}
+.hdos-desktop-shell .hdos-module-heading [class*="text-[#a51f2b]"] {
+  color: #efb6c7 !important;
+}
+.hdos-desktop-shell button:not([class*="bg-red-"]):not([class*="bg-amber-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]) {
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
+}
+.hdos-desktop-shell button:not(:disabled):hover {
+  border-color: rgba(229,166,187,.42);
+}
+.hdos-desktop-shell button:not(:disabled):active {
+  transform: translateY(1px) scale(.985);
+}
+.hdos-desktop-shell :focus-visible {
+  outline-color: #e2a2b7 !important;
+  outline-offset: 2px;
+}
+.hdos-desktop-shell ::-webkit-scrollbar-thumb {
+  background: rgba(194,106,131,.48);
+}
+.hdos-desktop-shell ::-webkit-scrollbar-thumb:hover {
+  background: rgba(220,145,165,.68);
+}
