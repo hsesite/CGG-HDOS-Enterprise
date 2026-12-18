@@ -989,3 +989,113 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Field form is rendered through a React portal under document.body, so it
+   needs its own ivory theme root instead of relying on .hdos-field-theme. */
+.hdos-field-form {
+  color-scheme: light;
+  color: #302d2a !important;
+  background: rgba(238,230,217,.94) !important;
+  padding: max(0px, env(safe-area-inset-top)) max(0px, env(safe-area-inset-right)) max(0px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left)) !important;
+}
+.hdos-field-form > div {
+  color: #302d2a !important;
+  background: linear-gradient(145deg,#fbf7ef 0%,#eee5d8 58%,#e8dfd2 100%) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  box-shadow: 0 24px 70px rgba(61,46,34,.22), inset 0 1px 0 #fff !important;
+}
+.hdos-field-form > div > div:first-child {
+  background: rgba(255,252,246,.88) !important;
+  border-bottom: 1px solid rgba(104,83,65,.2) !important;
+}
+.hdos-field-form h2,
+.hdos-field-form h3,
+.hdos-field-form p,
+.hdos-field-form label,
+.hdos-field-form span,
+.hdos-field-form small,
+.hdos-field-form strong {
+  color: #302d2a;
+  text-shadow: none !important;
+}
+.hdos-field-form [class*="text-white"],
+.hdos-field-form [class*="text-neutral-"],
+.hdos-field-form [class*="text-slate-"],
+.hdos-field-form [class*="text-gray-"] {
+  color: #51463d !important;
+}
+.hdos-field-form [class*="text-[#42A5F5]"] { color: #176b91 !important; }
+.hdos-field-form [class*="text-emerald-"] { color: #176b45 !important; }
+.hdos-field-form [class*="text-red-"] { color: #a51f2b !important; }
+.hdos-field-form [class*="text-amber-"] { color: #95520b !important; }
+.hdos-field-form .apple-glass-card,
+.hdos-field-form [class*="bg-white/"],
+.hdos-field-form [class*="bg-black/"],
+.hdos-field-form [class*="bg-[#111"],
+.hdos-field-form [class*="bg-[#171"] {
+  color: #302d2a !important;
+  background: linear-gradient(140deg,rgba(255,255,255,.94),rgba(247,239,228,.86)) !important;
+  border-color: rgba(117,91,68,.2) !important;
+  box-shadow: 0 7px 20px rgba(76,57,43,.08), inset 0 1px 0 rgba(255,255,255,.96) !important;
+}
+.hdos-field-form input,
+.hdos-field-form textarea,
+.hdos-field-form select,
+.hdos-field-form option {
+  color: #302d2a !important;
+  background: rgba(255,255,255,.94) !important;
+  border: 1px solid rgba(117,91,68,.32) !important;
+  caret-color: #a51f2b;
+}
+.hdos-field-form input::placeholder,
+.hdos-field-form textarea::placeholder { color: #756b61 !important; opacity: 1 !important; }
+.hdos-field-form button {
+  min-height: 40px;
+  transition: transform 170ms cubic-bezier(.2,.75,.25,1), box-shadow 190ms ease, filter 170ms ease !important;
+  -webkit-tap-highlight-color: rgba(165,31,43,.12);
+}
+.hdos-field-form button:active { transform: scale(.97) translateY(1px); filter: brightness(.97); }
+.hdos-field-form button:focus-visible,
+.hdos-field-form input:focus-visible,
+.hdos-field-form select:focus-visible,
+.hdos-field-form textarea:focus-visible {
+  outline: 2px solid rgba(165,31,43,.78) !important;
+  outline-offset: 2px;
+}
+.hdos-field-form button[class*="bg-red-"] { color: #fff !important; }
+.hdos-field-form button[class*="bg-emerald-"] { color: #123c2b !important; }
+.hdos-field-form button[class*="bg-neutral-600"] { color: #fff !important; background: #655d55 !important; }
+.hdos-field-form button[class*="bg-black/"] {
+  color: #51463d !important;
+  background: rgba(117,91,68,.08) !important;
+  border-color: rgba(117,91,68,.22) !important;
+}
+.hdos-field-form [class*="border-white/"] { border-color: rgba(117,91,68,.2) !important; }
+.hdos-field-form .text-xs,
+.hdos-field-form .text-\\[10px\\],
+.hdos-field-form .text-\\[11px\\] { line-height: 1.5; }
+.hdos-field-form form { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.hdos-field-form form > .apple-glass-card { padding: clamp(12px, 3vw, 20px) !important; }
+.hdos-field-theme .hdos-dashboard .recharts-cartesian-axis-tick-value,
+.hdos-field-theme .hdos-dashboard .recharts-legend-item-text {
+  fill: #51463d !important;
+  color: #51463d !important;
+  font-weight: 600 !important;
+}
+.hdos-field-theme .hdos-dashboard .recharts-cartesian-axis-line,
+.hdos-field-theme .hdos-dashboard .recharts-cartesian-axis-tick-line {
+  stroke: #8a7969 !important;
+}
+.hdos-field-theme .hdos-dashboard .recharts-cartesian-grid line { stroke: rgba(104,83,65,.2) !important; }
+.hdos-field-theme .hdos-dashboard .recharts-tooltip-wrapper .recharts-default-tooltip {
+  color: #302d2a !important;
+  background: #fffaf2 !important;
+  border: 1px solid rgba(104,83,65,.28) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 24px rgba(76,57,43,.16) !important;
+}
+@media (max-width: 767px) {
+  .hdos-field-form > div { border-radius: 0 !important; max-height: 100dvh !important; }
+  .hdos-field-form form { padding: 12px !important; }
+}
