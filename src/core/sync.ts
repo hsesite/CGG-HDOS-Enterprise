@@ -17,32 +17,29 @@ const SYNC_LEASE_TIMEOUT_MS = 10 * 60 * 1000;
 // automatically after reconnect. Preserve them for review, but never resend them.
 const LEGACY_HAZARD_PICA_QUEUE_CUTOFF = Date.parse('2026-12-17T00:00:00.000Z');
 
-async function recoverLegacyClosedPicaUpdates(items: SyncQueueItem[]): Promise<number> {
-  let recovered = 0;
+async function resolveRejectedLegacyPicaClosures(items: SyncQueueItem[]): Promise<number> {
+  let resolved = 0;
   for (const item of items) {
     if (item.entity !== 'pica' || item.action !== 'UPDATE' || item.status !== 'CONFLICT') continue;
-    if (!String(item.error || '').includes('Antrean Hazard/PICA lama ditahan pada pembaruan 17 Desember 2026')) continue;
+    if (!String(item.error || '').includes('PICA belum diajukan PIC untuk validasi HSE.')) continue;
     if (!item.payload || typeof item.payload !== 'object' || Array.isArray(item.payload)) continue;
     const payload = item.payload as Record<string, unknown>;
+    if (String(payload.status || '').trim().toUpperCase() !== 'CLOSED') continue;
     const payloadId = String(payload.id || '').trim();
-    const sourceRefCode = String(payload.sourceRefCode || '').trim();
-    const companyCode = String(payload.companyCode || '').trim().toUpperCase();
-    if (String(payload.status || '').trim().toUpperCase() !== 'CLOSED' ||
-        !payloadId || payloadId !== getRecordId(item) ||
-        !sourceRefCode || !companyCode ||
-        String(payload.source || '').trim().toUpperCase() !== 'HAZARD') continue;
-    const recoveredItem: SyncQueueItem = {
+    if (!payloadId || payloadId !== getRecordId(item)) continue;
+    const resolvedItem: SyncQueueItem = {
       ...item,
-      status: 'PENDING',
-      retryCount: 0,
+      status: 'RESOLVED',
+      retryCount: Math.max(item.retryCount || 0, MAX_RETRIES),
       syncStartedAt: undefined,
-      error: 'Pemulihan terbatas: penutupan PICA Hazard lama dikirim ulang secara idempoten. Jika versi server berubah, item akan menjadi konflik untuk pemeriksaan.',
+      resolution: 'REJECTED_STALE_CLOSE',
+      error: 'Diarsipkan: server menolak penutupan karena PIC belum mengajukan PICA ke HSE. Payload dipertahankan untuk audit; status server tidak diubah.',
     };
-    await hdosDB.put('queue', recoveredItem);
-    Object.assign(item, recoveredItem);
-    recovered++;
+    await hdosDB.put('queue', resolvedItem);
+    Object.assign(item, resolvedItem);
+    resolved++;
   }
-  return recovered;
+  return resolved;
 }
 
 async function quarantineLegacyHazardPicaQueueItems(items: SyncQueueItem[]): Promise<number> {
@@ -320,7 +317,7 @@ export class HDOSSyncEngine {
     if (abandonStaleInitialization()) return;
     const legacyReportQueueCount = await quarantineLegacyHazardPicaQueueItems(storedQueue);
     if (abandonStaleInitialization()) return;
-    const recoveredClosedPicaCount = await recoverLegacyClosedPicaUpdates(storedQueue);
+    const resolvedRejectedPicaCloseCount = await resolveRejectedLegacyPicaClosures(storedQueue);
     if (abandonStaleInitialization()) return;
     this.queue = owner ? storedQueue.filter(item => item.ownerUserId === owner.userId && item.ownerCompanyCode === owner.companyCode).sort(compareQueueItemsByTime) : [];
 
@@ -386,8 +383,8 @@ export class HDOSSyncEngine {
     if (legacyReportQueueCount > 0) {
       this.syncLogs.unshift({ time: formatTime(), message: `${legacyReportQueueCount} antrean Hazard/PICA lama ditahan agar tidak terkirim ulang otomatis. Data tetap tersimpan untuk pemeriksaan.`, type: 'warning' });
     }
-    if (recoveredClosedPicaCount > 0) {
-      this.syncLogs.unshift({ time: formatTime(), message: `${recoveredClosedPicaCount} antrean penutupan PICA lama dipulihkan untuk sinkronisasi aman.`, type: 'warning' });
+    if (resolvedRejectedPicaCloseCount > 0) {
+      this.syncLogs.unshift({ time: formatTime(), message: `${resolvedRejectedPicaCloseCount}"} permintaan penutupan PICA lama yang ditolak server dipindahkan ke arsip; tidak dikirim ulang dan tidak mengubah status server.`, type: 'info' });
     }
     if (quarantinedCount > 0) {
       this.syncLogs.unshift({ time: formatTime(), message: `${quarantinedCount} item lama ditahan karena tidak memiliki identitas akun pemilik.`, type: 'warning' });
