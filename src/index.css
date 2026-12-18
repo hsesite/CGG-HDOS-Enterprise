@@ -1824,3 +1824,41 @@
   color: #d9c1cb !important;
   opacity: 1 !important;
 }
+
+
+/* FINAL DESKTOP READABILITY FIX
+   The dashboard chart tooltip uses a light surface; previous generic Recharts
+   rules forced its text to pale pink, creating low contrast. */
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper,
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper * {
+  color: #24121b !important;
+  fill: #24121b !important;
+}
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #fffaf2 !important;
+  color: #24121b !important;
+  border: 1px solid #8d6b78 !important;
+}
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper .recharts-tooltip-label,
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper .recharts-tooltip-item,
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper .recharts-tooltip-item-name,
+.hdos-desktop-shell .hdos-dashboard .recharts-tooltip-wrapper .recharts-tooltip-item-value {
+  color: #24121b !important;
+  fill: #24121b !important;
+  font-weight: 700 !important;
+}
+.hdos-desktop-shell .hdos-dashboard :is(.text-neutral-400,.text-neutral-500,.text-neutral-300,.text-slate-400,.text-gray-400) {
+  color: #f3e5eb !important;
+  opacity: 1 !important;
+}
+.hdos-desktop-shell .hdos-dashboard :is(p,span,label,small) {
+  text-shadow: 0 1px 1px rgba(0,0,0,.28);
+}
+.hdos-desktop-shell .hdos-pica-module :is(.text-neutral-400,.text-neutral-500,.text-neutral-300) {
+  color: #f5e9ee !important;
+  opacity: 1 !important;
+}
+.hdos-desktop-shell .hdos-pica-module .text-\\[10px\\],
+.hdos-desktop-shell .hdos-pica-module .text-\\[11px\\] {
+  font-size: 12px !important;
+}
