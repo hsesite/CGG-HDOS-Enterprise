@@ -379,7 +379,10 @@ export const DashboardModule: React.FC = () => {
                 />
                 <Tooltip
                   cursor={{ fill: 'rgba(165,31,43,0.08)' }}
-                  contentStyle={{ background: '#fffaf2', border: '1px solid rgba(104,83,65,0.28)', borderRadius: 12, color: '#302d2a', fontSize: 12, boxShadow: '0 8px 24px rgba(76,57,43,0.16)' }}
+                  contentStyle={{ background: '#fffaf2', border: '1px solid rgba(104,83,65,0.38)', borderRadius: 12, color: '#302d2a', fontSize: 12, boxShadow: '0 8px 24px rgba(76,57,43,0.20)', padding: '10px 12px' }}
+                  labelStyle={{ color: '#241a16', fontWeight: 800, marginBottom: 6 }}
+                  itemStyle={{ color: '#302d2a', fontWeight: 700, paddingTop: 3 }}
+                  wrapperStyle={{ zIndex: 50, outline: 'none' }}
                   formatter={(value, name) => [Number(value ?? 0).toLocaleString('id-ID'), String(name)]}
                   labelFormatter={(label) => `Perusahaan: ${label}`}
                 />
