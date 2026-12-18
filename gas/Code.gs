@@ -994,12 +994,12 @@ function handleRoute_(
   // HSE OPERATIONAL STATISTICS — TENANT SCOPED
   // ----------------------------------------------------------
   if (path === '/api/hse/statistics' && method === 'GET') {
-    if (!isAdminCGG_(user) && !isCompanyScopedRole_(user) && !isOversightRole_(user)) return error_(403, 'Akses statistik HSE ditolak.');
+    if (!isAdminCGG_(user) && !isCompanyAdmin_(user)) return error_(403, 'Modul Statistik HSE hanya dapat diakses Admin CGG dan Admin Perusahaan.');
     const rows = readAll_('hse_statistics').filter(function(item) { return isRecordVisibleToUser_(item, user); });
     return success_(rows);
   }
   if (path === '/api/hse/statistics' && method === 'POST') {
-    if (!isAdminCGG_(user) && !canSubmitContractorComplianceReport_(user)) return error_(403, 'Hanya Admin CGG atau Admin/PIC perusahaan yang dapat menginput statistik.');
+    if (!isAdminCGG_(user) && !isCompanyAdmin_(user)) return error_(403, 'Hanya Admin CGG dan Admin Perusahaan yang dapat mengelola statistik HSE.');
     const input = isObject_(params.payload) ? params.payload : {};
     const companyCode = String(input.companyCode || user.companyCode || '').trim().toUpperCase();
     const workDate = String(input.workDate || '').trim();
