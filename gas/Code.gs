@@ -3692,7 +3692,12 @@ function isRecordVisibleToUser_(record, user) {
   // department metadata. Repository/reference records keep their existing scope.
   if (record.picDepartment === undefined && record.department === undefined) return true;
   // HSE has cross-department visibility within its authorized company scope.
-  return isHSEDepartmentUser_(user) || isSameDepartment_(record, user);
+  const roles = user.roles || [];
+  const hseWide = String(user.department || '').trim().toLowerCase() === 'hse' ||
+    (user.roleVerified === true && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; }));
+  const userDepartment = String(user.department || '').trim().toLowerCase();
+  const recordDepartment = String(record.picDepartment || record.department || '').trim().toLowerCase();
+  return hseWide || Boolean(userDepartment && recordDepartment && userDepartment === recordDepartment);
 }
 
 function requiresRoleVerification_(user) {
