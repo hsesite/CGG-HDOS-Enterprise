@@ -447,7 +447,7 @@ function migrateLegacyEntityRows_(
 
   const migrated =
     rows.map(
-      function(row) {
+      function(row, rowIndex) {
         let payload = {};
 
         try {
@@ -459,8 +459,17 @@ function migrateLegacyEntityRows_(
                 ] || '{}'
               )
             );
+          if (!isObject_(payload)) {
+            throw new Error('Payload legacy bukan objek JSON.');
+          }
         } catch (error) {
-          payload = {};
+          // Never clear the source sheet after silently dropping an unreadable
+          // legacy payload. Abort migration and preserve every original row.
+          throw new Error(
+            'Migrasi sheet ' + sheet.getName() + ' dibatalkan pada baris ' +
+            (rowIndex + 2) + ': payload legacy tidak valid. Data sumber dipertahankan. Detail: ' +
+            String(error && error.message || error)
+          );
         }
 
         const record =
