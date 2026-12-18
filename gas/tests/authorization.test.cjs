@@ -1076,16 +1076,13 @@ test('operational photo upload verifies the configured Drive folder tenant marke
 test('operational photo upload requires an active registered tenant', () => {
   assert.ok(source.includes("const registeredCompany = findCompanyRegistry_(companyCode);\n      if (!registeredCompany || registeredCompany.status !== 'ACTIVE') return error_(403, 'Perusahaan akun belum terdaftar aktif pada master perusahaan.');"));
 });
-test('PICA register limits non-HSE users to assigned records and enforces PIC/HSE lifecycle', () => {
-  assert.ok(source.includes("String(record.assignedToEmail || '').trim().toLowerCase() === String(user.email || '').trim().toLowerCase()"));
-  assert.ok(source.includes("const isHSEValidator = roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; }) && user.roleVerified === true"));
-  assert.ok(source.includes("Hanya PIC yang ditugaskan dapat mengajukan penutupan PICA."));
-  assert.ok(source.includes("Penutupan akhir PICA hanya dapat dilakukan SPV HSE yang telah diverifikasi."));
-  assert.ok(source.includes("PICA belum diajukan PIC untuk validasi HSE."));
-  assert.ok(source.includes("'WAITING_HSE'"));
-  assert.ok(source.includes("PICA ini tidak ditugaskan kepada akun Anda."));
-  assert.ok(source.includes("user.roleVerified === true && roles.some(function(role) { return ['Foreman Safety', 'SPV HSE'].indexOf(role) >= 0; })"));
-  assert.ok(source.includes("PICA hasil Hazard/Inspeksi wajib memiliki departemen dan nama PIC."));
+test('PICA register is visible by department and permits department foreman-or-above submission', () => {
+  assert.ok(source.includes('function isSameDepartment_(record, user)'));
+  assert.ok(source.includes('function isDepartmentForemanOrAbove_(record, user)'));
+  assert.ok(source.includes('const isDepartmentLead = isDepartmentForemanOrAbove_(existingRecord, user)'));
+  assert.ok(source.includes('Pengajuan penyelesaian hanya dapat dilakukan PIC atau Foreman ke atas dari departemen PICA.'));
+  assert.ok(source.includes('HSE terverifikasi atau Admin CGG'));
+  assert.ok(source.includes('PICA hasil Hazard/Inspeksi wajib memiliki departemen dan nama PIC.'));
 });
 test('missing records fail closed in tenant visibility checks', () => {
   const context = {
@@ -2538,6 +2535,8 @@ test('PICA approval updates enforce verified role, one stage at a time, and stri
 test('PICA closure rules reject unauthorized, incomplete, and invalid status transitions', () => {
   const context = {
     isAdminCGG_: user => Boolean(user && user.roles && user.roles.includes('Admin CGG')),
+    isDepartmentHSE_: user => Boolean(user && user.roleVerified === true && (user.roles || []).some(role => ['Foreman Safety', 'SPV HSE'].includes(role))),
+    isDepartmentForemanOrAbove_: (record, user) => Boolean(user && user.roleVerified === true && String(record.picDepartment || '').toLowerCase() === String(user.department || '').toLowerCase() && (user.roles || []).some(role => ['Foreman', 'Supervisor', 'Superintendent', 'SPV', 'SPT', 'KTT', 'Project Manager'].includes(role))),
     error_: (status, message) => ({ status, message }),
     Utilities: { formatDate: () => '2026-11-09' },
     Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
@@ -2662,8 +2661,9 @@ test('PICA approval actor identity is immutable and two different accounts are r
 });
 
 
-test('PICA two-stage approval is required before final HSE closure', () => {
-  assert.ok(source.includes("const approvalStages = existingRecord.approvalStages || {};\n    if (!isAdmin && (approvalStages.foreman !== true || approvalStages.spvHse !== true))"));
+test('PICA final closure requires HSE or Admin, not duplicate approval stages', () => {
+  assert.ok(source.includes('const isFinalPicaCloser = isAdmin || isHSEValidator;'));
+  assert.doesNotMatch(source, /if \(!isAdmin && \(approvalStages\.foreman !== true \|\| approvalStages\.spvHse !== true\)\)/);
   assert.ok(source.includes("PICA tidak dapat dikembalikan setelah proses persetujuan dimulai."));
   assert.ok(source.includes("Persetujuan PICA hanya dapat dilakukan setelah PIC mengajukan penyelesaian."));
   assert.ok(source.includes("const requiredRole = stageKey === 'foreman' ? 'Foreman Safety' : 'SPV HSE';"));
