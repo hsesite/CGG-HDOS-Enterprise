@@ -32,7 +32,9 @@ async function resolveRejectedLegacyPicaClosures(items: SyncQueueItem[]): Promis
       status: 'RESOLVED',
       retryCount: Math.max(item.retryCount || 0, MAX_RETRIES),
       syncStartedAt: undefined,
-      resolution: 'REJECTED_STALE_CLOSE',
+      resolvedAt: new Date().toISOString(),
+      resolvedBy: 'HDOS Sync Engine',
+      note: 'REJECTED_STALE_CLOSE: server rejected the legacy close because PIC had not submitted to HSE.',
       error: 'Diarsipkan: server menolak penutupan karena PIC belum mengajukan PICA ke HSE. Payload dipertahankan untuk audit; status server tidak diubah.',
     };
     await hdosDB.put('queue', resolvedItem);
