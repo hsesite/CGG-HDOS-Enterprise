@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Compass, MapPin, Settings2, Crosshair } from 'lucide-react';
 import { useHDOSStore } from '../../core/store';
+import { SatelliteMap } from './SatelliteMap';
 
 export const MapModule: React.FC = () => {
   const store = useHDOSStore();
@@ -82,6 +83,17 @@ export const MapModule: React.FC = () => {
             <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-3"><div className="text-xs text-neutral-400">Status Alert</div><div className="mt-1 text-2xl font-bold text-red-300">{alertCount}</div></div>
           </div>
 
+          {import.meta.env.VITE_MAPTILER_KEY ? (
+            <section className="space-y-2">
+              <div className="text-sm font-semibold text-white">Peta GIS Operasional</div>
+              <SatelliteMap locations={mappedLocations.map(location => ({
+                id: location.id, name: location.name, lat: location.lat, lng: location.lng,
+                description: location.description, zoneType: location.zoneType, utm: location.utm,
+                safetyStatus: locationRiskById.get(location.id)?.safetyStatus || 'SAFE',
+                activeHazards: locationRiskById.get(location.id)?.activeHazards || 0,
+              }))} />
+            </section>
+          ) : (
           <section className="hdos-gis-plot overflow-hidden rounded-2xl border border-white/10 bg-[#08111a]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-white"><Crosshair className="h-4 w-4 text-cyan-300"/>Plot Koordinat Area Tambang</div>
@@ -124,6 +136,7 @@ export const MapModule: React.FC = () => {
               </div>
             )}
           </section>
+          )}
 
           <section className="space-y-3">
             <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Daftar Master Area</h3><span className="text-xs text-neutral-500">{store.locations.length} area</span></div>
