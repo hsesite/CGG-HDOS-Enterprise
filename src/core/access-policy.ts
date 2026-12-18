@@ -40,17 +40,17 @@ export function canAccessModule(user: ApiUser | null | undefined, module: HDOSMo
 
   const roles = user.roles || [];
   if (['KTT', 'SPT', 'SPV'].some((role) => roles.includes(role))) {
-    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync'].includes(module);
+    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync', 'hse-statistics'].includes(module);
   }
   if (roles.includes('Company Admin')) return true;
   if (['PJO', 'SPV HSE', 'Foreman Safety'].some((role) => roles.includes(role))) {
-    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync'].includes(module);
+    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'ai', 'sync', 'hse-statistics'].includes(module);
   }
   if (roles.includes('Contractor')) {
-    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map'].includes(module);
+    return ['dashboard', 'repository', 'contractor', 'inspection', 'hazard', 'pica', 'incident', 'map', 'hse-statistics'].includes(module);
   }
   if (roles.includes('Subkon')) {
-    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map'].includes(module);
+    return ['dashboard', 'repository', 'inspection', 'hazard', 'pica', 'incident', 'map', 'hse-statistics'].includes(module);
   }
   if (roles.includes('Employee')) {
     return ['dashboard', 'repository', 'inspection', 'hazard', 'pica'].includes(module);
@@ -65,6 +65,7 @@ export function canAccessModule(user: ApiUser | null | undefined, module: HDOSMo
     case 'incident': return ['KTT', 'Project Manager', 'Paramedis', 'Safety Officer'].some((role) => roles.includes(role));
     case 'repository': return ['KTT', 'Project Manager'].some((role) => roles.includes(role));
     case 'contractor': return ['KTT', 'Project Manager', 'Contractor PIC'].some((role) => roles.includes(role));
+    case 'hse-statistics': return false;
     case 'map': return true;
     case 'ai': return true;
     case 'sync': return true;
