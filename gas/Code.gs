@@ -51,7 +51,7 @@ const CONFIG = {
   ],
 
   SESSION_TTL:
-    21600 // 6 jam
+    2592000 // 30 hari; sesi diperpanjang saat pengguna aktif
 };
 
 
@@ -3313,7 +3313,7 @@ function createSessionResponse_(user) {
     expiresAt: Date.now() + (CONFIG.SESSION_TTL * 1000)
   });
   PropertiesService.getScriptProperties().setProperty('session:' + token, JSON.stringify(sessionRecord));
-  CacheService.getScriptCache().put('session:' + token, JSON.stringify(sessionRecord), CONFIG.SESSION_TTL);
+  CacheService.getScriptCache().put('session:' + token, JSON.stringify(sessionRecord), Math.min(CONFIG.SESSION_TTL, 21600));
   return success_({ token: token, user: publicUser_(sessionUser) });
 }
 
@@ -3923,6 +3923,14 @@ function requireAuth_(token) {
     properties.deleteProperty('session:' + token);
     CacheService.getScriptCache().remove('session:' + token);
     throw httpError_(401, 'Perusahaan akun tidak aktif atau relasi Contractor induk tidak valid.');
+  }
+  // Sliding persistent session: renew only when fewer than 23 days remain.
+  // This also upgrades valid legacy six-hour sessions on their next authenticated request.
+  if (Number(session.expiresAt) - now < 23 * 24 * 60 * 60 * 1000) {
+    session.expiresAt = now + (CONFIG.SESSION_TTL * 1000);
+    properties.setProperty('session:' + token, JSON.stringify(session));
+    // Apps Script CacheService has a 6-hour maximum TTL; the script property remains authoritative.
+    CacheService.getScriptCache().put('session:' + token, JSON.stringify(session), Math.min(CONFIG.SESSION_TTL, 21600));
   }
   // Always trust current role/status from the users sheet, not stale client session data.
   return { id: current.id, email: current.email, displayName: current.displayName, roles: current.roles, status: current.status, companyCode: current.companyCode || '', parentCompanyCode: current.parentCompanyCode || '', position: current.position || '', department: current.department || '', section: current.section || '', roleVerified: current.roleVerified === true };
