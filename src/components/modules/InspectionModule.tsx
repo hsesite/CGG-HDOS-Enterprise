@@ -61,7 +61,6 @@ export const InspectionModule: React.FC = () => {
   const [repositoryAnswers, setRepositoryAnswers] = useState<Record<string, { result: 'PASS' | 'FAIL' | 'NA'; notes: string }>>({});
   const [picaDepartment, setPicaDepartment] = useState('');
   const [picaPicName, setPicaPicName] = useState('');
-  const [picaPicEmail, setPicaPicEmail] = useState('');
   const [picaTargetDate, setPicaTargetDate] = useState(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
 
 
@@ -117,8 +116,8 @@ export const InspectionModule: React.FC = () => {
 
     const failedItems = items.filter((item) => item.result === 'FAIL');
     const missingFindingNotes = items.some((item) => item.result === 'FAIL' && !item.notes?.trim());
-    if (failedItems.length > 0 && (!(picaDepartment.trim() || selectedRepositoryForm.department?.trim()) || !picaPicName.trim() || !picaPicEmail.trim() || !picaTargetDate)) {
-      window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, email PIC, dan target penyelesaian.');
+    if (failedItems.length > 0 && (!(picaDepartment.trim() || selectedRepositoryForm.department?.trim()) || !picaPicName.trim() || !picaTargetDate)) {
+      window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, dan target penyelesaian.');
       return;
     }
     if (missingFindingNotes) {
@@ -167,7 +166,6 @@ export const InspectionModule: React.FC = () => {
         notes: generalNotes,
         picaDepartment: picaDepartment.trim() || String(selectedRepositoryForm.department || '').trim(),
         picaPicName: picaPicName.trim(),
-        picaPicEmail: picaPicEmail.trim().toLowerCase(),
         picaTargetDate,
         ...(gpsCoordinates ? { gpsCoordinates } : {}),
       });
@@ -260,7 +258,7 @@ export const InspectionModule: React.FC = () => {
       return;
     }
     if (failedItems.length > 0 &&
-        (!picaDepartment.trim() || !picaPicName.trim() || !picaPicEmail.trim() || !picaTargetDate)) {
+        (!picaDepartment.trim() || !picaPicName.trim() || !picaTargetDate)) {
       window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, email akun PIC, dan target penyelesaian.');
       return;
     }
@@ -310,7 +308,6 @@ export const InspectionModule: React.FC = () => {
         ...(failedItems.length > 0 ? {
           picaDepartment: picaDepartment.trim(),
           picaPicName: picaPicName.trim(),
-          picaPicEmail: picaPicEmail.trim().toLowerCase(),
           picaTargetDate,
         } : {}),
         ...(gpsCoordinates ? { gpsCoordinates } : {}),
@@ -421,9 +418,6 @@ export const InspectionModule: React.FC = () => {
                   </label>
                   <label className="text-neutral-400">Nama PIC
                     <input required value={picaPicName} onChange={(event) => setPicaPicName(event.target.value)} placeholder="Nama penanggung jawab" className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
-                  </label>
-                  <label className="text-neutral-400">Email akun PIC
-                    <input required type="email" value={picaPicEmail} onChange={(event) => setPicaPicEmail(event.target.value)} placeholder="email PIC yang terdaftar di HDOS" className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
                   </label>
                   <label className="text-neutral-400">Target penyelesaian
                     <input required type="date" value={picaTargetDate} onChange={(event) => setPicaTargetDate(event.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
@@ -584,9 +578,6 @@ export const InspectionModule: React.FC = () => {
                   </label>
                   <label className="text-neutral-300">Nama PIC *
                     <input required value={picaPicName} onChange={event => setPicaPicName(event.target.value)} placeholder="Nama penanggung jawab" className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white"/>
-                  </label>
-                  <label className="text-neutral-300">Email akun PIC aktif *
-                    <input required type="email" value={picaPicEmail} onChange={event => setPicaPicEmail(event.target.value)} placeholder="pic@perusahaan.co.id" className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white"/>
                   </label>
                   <label className="text-neutral-300">Target penyelesaian *
                     <input required type="date" value={picaTargetDate} onChange={event => setPicaTargetDate(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white"/>
