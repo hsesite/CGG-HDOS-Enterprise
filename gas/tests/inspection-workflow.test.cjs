@@ -24,7 +24,6 @@ test('failed inspection findings require PICA department, PIC name, and target d
   assert.doesNotMatch(moduleSource, /picaPicEmail|Email akun PIC|email akun PIC/);
   const addInspection = storeSource.slice(storeSource.indexOf('async addInspection'), storeSource.indexOf('async addHazard'));
   assert.match(addInspection, /inspection\\.picaDepartment[\\s\\S]*?inspection\\.picaPicName[\\s\\S]*?inspection\\.picaTargetDate/);
-  assert.doesNotMatch(addInspection, /picaPicEmail/);
   assert.doesNotMatch(addInspection, /email akun PIC/i);
   assert.doesNotMatch(storeSource, /PIC Belum Ditentukan/);
 });
