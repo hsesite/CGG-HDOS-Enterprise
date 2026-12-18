@@ -5771,3 +5771,179 @@ function authorizeRepositoryDriveAccess() {
   Logger.log('Otorisasi Drive berhasil. Folder Repository: ' + folder.getId());
   return folder.getId();
 }
+
+/**
+ * Safe, idempotent repair for legacy operational reports whose PICA CREATE
+ * did not reach the central spreadsheet. Run previewMissingOperationalPicas()
+ * first. Applying requires an explicit Script Property confirmation.
+ */
+function previewMissingOperationalPicas() {
+  return reconcileMissingOperationalPicas_(false);
+}
+
+function applyMissingOperationalPicas() {
+  const confirmation = PropertiesService.getScriptProperties().getProperty('CONFIRM_PICA_RECONCILIATION');
+  if (confirmation !== 'CREATE_MISSING_OPERATIONAL_PICAS') {
+    throw new Error('Buat backup terlebih dahulu, lalu set Script Property CONFIRM_PICA_RECONCILIATION=CREATE_MISSING_OPERATIONAL_PICAS untuk mengizinkan pemulihan.');
+  }
+  const result = reconcileMissingOperationalPicas_(true);
+  PropertiesService.getScriptProperties().deleteProperty('CONFIRM_PICA_RECONCILIATION');
+  return result;
+}
+
+function reconcileMissingOperationalPicas_(applyChanges) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const inspectionSheet = getSheet_('inspections');
+    const hazardSheet = getSheet_('hazards');
+    const picaSheet = getSheet_('picas');
+    const inspections = readAll_('inspections');
+    const hazards = readAll_('hazards');
+    const picas = readAll_('picas');
+    const existingIds = {};
+    picas.forEach(function(pica) { if (pica.id) existingIds[String(pica.id)] = true; });
+    const existingKeys = {};
+    picas.forEach(function(pica) {
+      const key = operationalPicaNaturalKey_(pica.source, pica.sourceRefCode, pica.findingDescription, pica.picDepartment, pica.picName);
+      if (key) existingKeys[key] = true;
+    });
+
+    const plan = [];
+    const skipped = [];
+    const inspectionUpdates = [];
+    const hazardUpdates = [];
+
+    inspections.forEach(function(inspection) {
+      const items = Array.isArray(inspection.items) ? inspection.items : [];
+      let changed = false;
+      items.forEach(function(item, index) {
+        if (String(item.result || '').toUpperCase() !== 'FAIL') return;
+        const description = 'Temuan: ' + String(item.question || 'Temuan inspeksi') +
+          (item.notes ? ' — ' + String(item.notes) : '');
+        const department = String(inspection.picaDepartment || inspection.department || '').trim();
+        const picName = String(inspection.picaPicName || '').trim();
+        const targetDate = String(inspection.picaTargetDate || '').trim();
+        const key = operationalPicaNaturalKey_('INSPECTION', inspection.code, description, department, picName);
+        const linked = String(item.picaId || '').trim();
+        const matched = (linked && existingIds[linked]) || (key && existingKeys[key]);
+        if (matched) return;
+        if (!department || !picName || !targetDate) {
+          skipped.push({ source: 'INSPECTION', sourceRefCode: inspection.code, item: index + 1, reason: 'Departemen, nama PIC, atau target tanggal tidak tersedia.' });
+          return;
+        }
+        const pica = buildReconciledOperationalPica_(inspection, 'INSPECTION', description, department, picName, targetDate, picaSheet);
+        plan.push(pica);
+        existingIds[pica.id] = true;
+        existingKeys[key] = true;
+        item.picaId = pica.id;
+        changed = true;
+      });
+      if (changed) {
+        const updated = Object.assign({}, inspection, { items: items, status: 'PICA_TRIGGERED', updatedAt: new Date().toISOString() });
+        inspectionUpdates.push({ id: inspection.id, item: updated });
+      }
+    });
+
+    hazards.forEach(function(hazard) {
+      const description = 'Temuan Hazard ' + String(hazard.riskMatrix && hazard.riskMatrix.level || hazard.riskLevel || 'UNRATED') +
+        ': ' + String(hazard.title || hazard.code || 'Laporan Hazard');
+      const department = String(hazard.picaDepartment || hazard.department || 'HSE').trim();
+      const picName = String(hazard.picaPicName || hazard.reporter || '').trim();
+      const linked = String(hazard.picaId || '').trim();
+      const key = operationalPicaNaturalKey_('HAZARD', hazard.code, description, department, picName);
+      const matched = (linked && existingIds[linked]) || (key && existingKeys[key]);
+      if (matched) return;
+      if (!department || !picName) {
+        skipped.push({ source: 'HAZARD', sourceRefCode: hazard.code, reason: 'Departemen atau nama pelapor/PIC tidak tersedia.' });
+        return;
+      }
+      const level = String(hazard.riskMatrix && hazard.riskMatrix.level || hazard.riskLevel || 'MEDIUM').toUpperCase();
+      const days = level === 'CRITICAL' ? 1 : level === 'HIGH' ? 7 : level === 'LOW' ? 30 : 14;
+      const target = new Date(hazard.createdAt || Date.now());
+      target.setDate(target.getDate() + days);
+      const pica = buildReconciledOperationalPica_(hazard, 'HAZARD', description, department, picName, target.toISOString().slice(0, 10), picaSheet);
+      plan.push(pica);
+      existingIds[pica.id] = true;
+      existingKeys[key] = true;
+      hazardUpdates.push({ id: hazard.id, item: Object.assign({}, hazard, { picaId: pica.id, status: 'PICA_ISSUED', updatedAt: new Date().toISOString() }) });
+    });
+
+    const summary = {
+      mode: applyChanges ? 'APPLY' : 'PREVIEW',
+      missingPicas: plan.length,
+      inspectionUpdates: inspectionUpdates.length,
+      hazardUpdates: hazardUpdates.length,
+      skipped: skipped,
+      planned: plan.map(function(p) { return { code: p.code, source: p.source, sourceRefCode: p.sourceRefCode, findingDescription: p.findingDescription, picDepartment: p.picDepartment, picName: p.picName }; })
+    };
+    if (!applyChanges) {
+      Logger.log(JSON.stringify(summary, null, 2));
+      return summary;
+    }
+
+    const picaHeaders = picaSheet.getRange(1, 1, 1, picaSheet.getLastColumn()).getValues()[0].map(function(v) { return String(v || '').trim(); });
+    plan.forEach(function(pica) {
+      // Recheck natural key under the same Script Lock before appending.
+      const latest = readAll_('picas');
+      const key = operationalPicaNaturalKey_(pica.source, pica.sourceRefCode, pica.findingDescription, pica.picDepartment, pica.picName);
+      const alreadyThere = latest.some(function(row) {
+        return row.id === pica.id || operationalPicaNaturalKey_(row.source, row.sourceRefCode, row.findingDescription, row.picDepartment, row.picName) === key;
+      });
+      if (!alreadyThere) picaSheet.appendRow(buildEntityRow_('picas', pica, picaHeaders));
+    });
+    const inspectionHeaders = inspectionSheet.getRange(1, 1, 1, inspectionSheet.getLastColumn()).getValues()[0].map(function(v) { return String(v || '').trim(); });
+    inspectionUpdates.forEach(function(update) {
+      const rowNumber = findRecordRow_(inspectionSheet, update.id);
+      if (rowNumber) inspectionSheet.getRange(rowNumber, 1, 1, inspectionHeaders.length).setValues([buildEntityRow_('inspections', update.item, inspectionHeaders)]);
+    });
+    const hazardHeaders = hazardSheet.getRange(1, 1, 1, hazardSheet.getLastColumn()).getValues()[0].map(function(v) { return String(v || '').trim(); });
+    hazardUpdates.forEach(function(update) {
+      const rowNumber = findRecordRow_(hazardSheet, update.id);
+      if (rowNumber) hazardSheet.getRange(rowNumber, 1, 1, hazardHeaders.length).setValues([buildEntityRow_('hazards', update.item, hazardHeaders)]);
+    });
+    SpreadsheetApp.flush();
+    summary.applied = true;
+    Logger.log(JSON.stringify(summary, null, 2));
+    return summary;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function operationalPicaNaturalKey_(source, sourceRefCode, findingDescription, department, picName) {
+  const parts = [source, sourceRefCode, findingDescription, department, picName].map(function(value) {
+    return String(value || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+  });
+  if (!parts[0] || !parts[1] || !parts[2]) return '';
+  return parts.join('|');
+}
+
+function buildReconciledOperationalPica_(sourceRecord, source, description, department, picName, targetDate, picaSheet) {
+  const now = new Date().toISOString();
+  const companyCode = String(sourceRecord.companyCode || sourceRecord.contractorCode || 'CGG').trim().toUpperCase();
+  return {
+    id: Utilities.getUuid(),
+    code: buildEntityCode_('picas', picaSheet),
+    source: source,
+    sourceRefCode: String(sourceRecord.code || ''),
+    findingDescription: description,
+    correctiveAction: source === 'HAZARD'
+      ? (String(sourceRecord.actionTaken || '').trim() || 'Laksanakan tindakan pengendalian sesuai hasil penilaian risiko dan pastikan kondisi aman.')
+      : 'Penuhi standar pemeriksaan dan verifikasi ulang sebelum pekerjaan dilanjutkan.',
+    closureMethod: '',
+    preventiveAction: 'Evaluasi akar penyebab, verifikasi efektivitas pengendalian, dan cegah terulangnya kondisi serupa.',
+    picDepartment: department,
+    picName: picName,
+    targetDate: targetDate,
+    status: 'OPEN',
+    daysAging: 0,
+    approvalStages: { foreman: false, spvHse: false },
+    companyCode: companyCode,
+    contractorCode: sourceRecord.contractorCode || '',
+    parentCompanyCode: sourceRecord.parentCompanyCode || '',
+    subcontractorCode: sourceRecord.subcontractorCode || '',
+    createdAt: now,
+    updatedAt: now
+  };
+}
