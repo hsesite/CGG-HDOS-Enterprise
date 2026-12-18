@@ -5,6 +5,7 @@ import { useHDOSStore } from './core/store';
 import { MenuBar } from './components/layout/MenuBar';
 import { Dock } from './components/layout/Dock';
 import { WindowWrapper } from './components/layout/WindowWrapper';
+import { ModuleFrame } from './components/layout/ModuleFrame';
 import { MissionControl } from './components/layout/MissionControl';
 import { IOSMobileSimulator } from './components/mobile/IOSMobileSimulator';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -316,57 +317,57 @@ export default function App() {
       <main className="relative h-[calc(100vh-2.5rem)] w-full overflow-hidden">
         {/* Dashboard Window */}
         <WindowWrapper id="dashboard" title="HDOS Executive Dashboard & Operations Center" icon={LayoutDashboard}>
-          <DashboardModule />
+          <ModuleFrame module="dashboard"><DashboardModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Inspection Runtime Window */}
         <WindowWrapper id="inspection" title="Inspection Runtime & Digital Forms (Blueprint §12)" icon={ClipboardCheck}>
-          <InspectionModule />
+          <ModuleFrame module="inspection"><InspectionModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Hazard Module Window */}
         <WindowWrapper id="hazard" title="Hazard Management & 5x5 Mining Risk Matrix" icon={AlertTriangle}>
-          <HazardModule />
+          <ModuleFrame module="hazard"><HazardModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* PICA Module Window */}
         <WindowWrapper id="pica" title="PICA & Aging Corrective Action Tracking" icon={CheckSquare}>
-          <PICAModule />
+          <ModuleFrame module="pica"><PICAModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Incident Module Window */}
         <WindowWrapper id="incident" title="Mining Incident Investigation & 5-Why Engine" icon={ShieldAlert}>
-          <IncidentModule />
+          <ModuleFrame module="incident"><IncidentModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Repository Window */}
         <WindowWrapper id="repository" title="SMKP Master Document Control (Single Source of Truth)" icon={FolderGit2}>
-          <RepositoryModule />
+          <ModuleFrame module="repository"><RepositoryModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Contractor Passport Window */}
         <WindowWrapper id="contractor" title="Contractor Passport & Compliance Registry" icon={HardHat}>
-          <ContractorModule />
+          <ModuleFrame module="contractor"><ContractorModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Mining GIS Map Window */}
         <WindowWrapper id="map" title="Mining GIS & Offline Area Map" icon={Compass}>
-          <MapModule />
+          <ModuleFrame module="map"><MapModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* AI Vision & Assistant Window */}
         <WindowWrapper id="ai" title="HDOS AI Vision & SMKP Assistant" icon={Cpu}>
-          <AIModule />
+          <ModuleFrame module="ai"><AIModule /></ModuleFrame>
         </WindowWrapper>
 
         {/* Offline Queue & Sync Window */}
         <WindowWrapper id="sync" title="Offline Queue & Google Sheets Sync Engine" icon={RefreshCw}>
-          <SyncModule />
+          <ModuleFrame module="sync"><SyncModule /></ModuleFrame>
         </WindowWrapper>
 
         <WindowWrapper id="settings" title="Pengaturan Sistem & Master Data" icon={Settings}>
-          <SettingsModule />
-          <RoleVerificationPanel />
+          <ModuleFrame module="settings"><SettingsModule />
+          <RoleVerificationPanel /></ModuleFrame>
         </WindowWrapper>
       </main>
 
