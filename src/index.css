@@ -520,3 +520,124 @@
   -webkit-backdrop-filter: blur(26px) saturate(175%) !important;
   backdrop-filter: blur(26px) saturate(175%) !important;
 }
+
+
+/* Refined premium glass: softer surfaces, luminous edges and calmer motion */
+.hdos-dashboard .apple-glass-card {
+  border-radius: 1.45rem;
+  background:
+    radial-gradient(120% 100% at 0% 0%, rgba(255,255,255,.105), transparent 48%),
+    linear-gradient(145deg, rgba(255,255,255,.085), rgba(255,255,255,.025) 54%, rgba(8,13,22,.42));
+  border: 1px solid rgba(255,255,255,.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 -1px 0 rgba(255,255,255,.025),
+    0 12px 34px rgba(0,0,0,.22),
+    0 2px 8px rgba(0,0,0,.12);
+  transition: transform .32s cubic-bezier(.2,.75,.25,1), border-color .32s ease, box-shadow .32s ease, background .32s ease;
+}
+.hdos-dashboard .apple-glass-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255,255,255,.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.2),
+    0 18px 42px rgba(0,0,0,.28),
+    0 0 26px rgba(80,190,170,.055);
+}
+.hdos-dashboard .hdos-dashboard-kpi,
+.hdos-dashboard .hdos-dashboard-header,
+.hdos-dashboard .hdos-field-conditions {
+  border-radius: 1.45rem !important;
+}
+.hdos-dashboard .hdos-dashboard-kpi {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.hdos-dashboard .hdos-dashboard-kpi::before,
+.hdos-dashboard .hdos-field-conditions::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(118deg, rgba(255,255,255,.075), transparent 32%, transparent 72%, rgba(80,190,170,.035));
+  opacity: .8;
+}
+.hdos-dashboard .hdos-field-conditions {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgba(16,185,129,.12), transparent 48%),
+    linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.035) 48%, rgba(8,13,22,.55));
+  border: 1px solid rgba(255,255,255,.17);
+  -webkit-backdrop-filter: blur(30px) saturate(175%);
+  backdrop-filter: blur(30px) saturate(175%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 16px 38px rgba(0,0,0,.25);
+}
+.hdos-live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .35rem .6rem;
+  border-radius: 999px;
+  background: rgba(16,185,129,.09);
+  border: 1px solid rgba(16,185,129,.2);
+  color: rgba(167,243,208,.92);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.hdos-live-indicator span {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52,211,153,.75);
+  animation: hdos-live-pulse 2.2s ease-in-out infinite;
+}
+@keyframes hdos-live-pulse {
+  0%,100% { opacity: .65; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.hdos-location-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+  padding: .7rem .75rem;
+  border-radius: 1rem;
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.09);
+}
+.hdos-location-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: 2.15rem; padding: .45rem .7rem;
+  border-radius: .8rem;
+  background: linear-gradient(135deg, rgba(16,185,129,.2), rgba(16,185,129,.08));
+  border: 1px solid rgba(52,211,153,.28);
+  color: #a7f3d0; font-size: 10px; font-weight: 600; white-space: nowrap;
+  transition: transform .2s ease, background .2s ease;
+}
+.hdos-location-button:active { transform: scale(.97); }
+.hdos-location-button:disabled { opacity: .65; cursor: wait; }
+.hdos-weather-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); gap: .65rem; }
+.hdos-weather-main {
+  min-width: 0; padding: .85rem; border-radius: 1.1rem;
+  background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(255,255,255,.025));
+  border: 1px solid rgba(255,255,255,.1);
+}
+.hdos-weather-metrics { display: grid; gap: .45rem; }
+.hdos-weather-metrics > div {
+  min-width: 0; display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; gap: .35rem;
+  padding: .55rem .6rem; border-radius: .85rem;
+  background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.075);
+  font-size: 10px; color: rgba(212,212,216,.78);
+}
+.hdos-weather-metrics strong { color: white; font-size: 11px; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) {
+  .hdos-weather-grid { grid-template-columns: 1fr; }
+  .hdos-weather-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .hdos-weather-metrics > div { grid-template-columns: 14px minmax(0,1fr); }
+  .hdos-weather-metrics strong { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hdos-live-indicator span { animation: none; }
+  .hdos-dashboard .apple-glass-card,
+  .hdos-location-button { transition: none; }
+}
