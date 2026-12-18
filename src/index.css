@@ -1099,3 +1099,101 @@
   .hdos-field-form > div { border-radius: 0 !important; max-height: 100dvh !important; }
   .hdos-field-form form { padding: 12px !important; }
 }
+
+
+/* CGG FIELD GLASS — stronger layered glass and zero green typography. */
+.hdos-field-theme .hdos-mobile-content [class*="text-green-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-emerald-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-teal-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-lime-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-cyan-"] {
+  color: #a51f2b !important;
+}
+.hdos-field-theme .hdos-mobile-content svg text,
+.hdos-field-theme .hdos-mobile-content .recharts-text,
+.hdos-field-theme .hdos-mobile-content .recharts-cartesian-axis-tick-value,
+.hdos-field-theme .hdos-mobile-content .recharts-legend-item-text {
+  fill: #463a32 !important;
+  color: #463a32 !important;
+  opacity: 1 !important;
+  font-weight: 650 !important;
+}
+.hdos-field-theme .hdos-mobile-content .recharts-cartesian-grid line {
+  stroke: rgba(91,69,51,.28) !important;
+  stroke-dasharray: 3 4 !important;
+}
+.hdos-field-theme .hdos-mobile-content .recharts-cartesian-axis-line,
+.hdos-field-theme .hdos-mobile-content .recharts-cartesian-axis-tick-line {
+  stroke: #806d5d !important;
+  opacity: .85 !important;
+}
+/* Every content panel gets its own translucent glass layer and soft edge. */
+.hdos-field-theme .hdos-mobile-content section,
+.hdos-field-theme .hdos-mobile-content article,
+.hdos-field-theme .hdos-mobile-content [class*="apple-glass-card"],
+.hdos-field-theme .hdos-mobile-content [class*="rounded-"][class*="border"]:not(button):not(input):not(select):not(textarea),
+.hdos-field-form section,
+.hdos-field-form article,
+.hdos-field-form form > div,
+.hdos-field-form form > section,
+.hdos-field-form [class*="rounded-"][class*="border"]:not(button):not(input):not(select):not(textarea) {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.48) 34%, rgba(239,228,213,.48) 100%) !important;
+  border: 1px solid rgba(255,255,255,.88) !important;
+  box-shadow:
+    0 10px 26px rgba(75,55,39,.095),
+    0 2px 6px rgba(75,55,39,.045),
+    inset 0 1px 0 rgba(255,255,255,.96),
+    inset 0 -1px 0 rgba(255,255,255,.28) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+  backdrop-filter: blur(18px) saturate(145%) !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-heading,
+.hdos-field-theme .hdos-mobile-content .hdos-dashboard-kpi,
+.hdos-field-form > div > div,
+.hdos-field-form .apple-glass-card {
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.84), rgba(250,244,235,.60) 52%, rgba(231,216,198,.56)) !important;
+  border-color: rgba(255,255,255,.94) !important;
+  box-shadow: 0 12px 28px rgba(75,55,39,.11), inset 0 1px 0 rgba(255,255,255,.98), inset 0 -1px 0 rgba(255,255,255,.34) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
+  backdrop-filter: blur(22px) saturate(155%) !important;
+}
+.hdos-field-form [class*="text-green-"],
+.hdos-field-form [class*="text-emerald-"],
+.hdos-field-form [class*="text-teal-"],
+.hdos-field-form [class*="text-lime-"] {
+  color: #a51f2b !important;
+}
+.hdos-field-form [class*="bg-emerald-"],
+.hdos-field-form [class*="bg-green-"] {
+  background: rgba(165,31,43,.12) !important;
+  border-color: rgba(165,31,43,.30) !important;
+  color: #8f1924 !important;
+}
+.hdos-field-form [class*="bg-emerald-"] *,
+.hdos-field-form [class*="bg-green-"] * {
+  color: #8f1924 !important;
+}
+/* The More menu and status island also use the field glass palette. */
+.hdos-field-theme .hdos-field-more-menu {
+  color: #302d2a !important;
+  background: rgba(250,246,238,.82) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  box-shadow: 0 14px 34px rgba(65,48,34,.16), inset 0 1px 0 #fff !important;
+  -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
+  backdrop-filter: blur(24px) saturate(155%) !important;
+}
+.hdos-field-theme .hdos-dynamic-island {
+  color: #302d2a !important;
+  background: rgba(250,246,238,.84) !important;
+  border: 1px solid rgba(255,255,255,.96) !important;
+  box-shadow: 0 7px 22px rgba(65,48,34,.14), inset 0 1px 0 #fff !important;
+  -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
+  backdrop-filter: blur(22px) saturate(155%) !important;
+}
+.hdos-field-theme .hdos-dynamic-island [class*="text-emerald-"],
+.hdos-field-theme .hdos-iphone-status [class*="text-emerald-"],
+.hdos-field-theme .hdos-iphone-tabbar [class*="text-emerald-"] {
+  color: #a51f2b !important;
+}
