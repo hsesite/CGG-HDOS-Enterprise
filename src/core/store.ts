@@ -395,7 +395,7 @@ export class HDOSCentralStore {
     }[entity];
     const pendingIds = new Set(
       (queueMatchesOwner ? hdosSync.getQueue() : [])
-        .filter((item) => item.entity === queueEntity && item.status !== 'SYNCED')
+        .filter((item) => item.entity === queueEntity && (item.status === 'PENDING' || item.status === 'SYNCING'))
         .flatMap((item) => {
           const payload = item.payload;
           if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
@@ -422,7 +422,9 @@ export class HDOSCentralStore {
       const remoteIds = new Set(remote.map((record) => record.id));
       const merged = new Map<string, T>(remote.map((record) => [record.id, record]));
 
-      // An unsynced local create/update must win over an older server snapshot.
+      // Only actively retryable local writes (PENDING/SYNCING) may win over a server snapshot.
+      // CONFLICT/RESOLVED items are quarantined history, not authoritative records; retaining
+      // them here resurrects records that an administrator has removed from the central sheet.
       for (const local of visibleLocal) {
         if (pendingIds.has(local.id)) merged.set(local.id, local);
       }
