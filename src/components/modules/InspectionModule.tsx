@@ -259,7 +259,7 @@ export const InspectionModule: React.FC = () => {
     }
     if (failedItems.length > 0 &&
         (!picaDepartment.trim() || !picaPicName.trim() || !picaTargetDate)) {
-      window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, email akun PIC, dan target penyelesaian.');
+      window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, dan target penyelesaian.');
       return;
     }
 
