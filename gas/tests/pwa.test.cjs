@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..', '..');
 const manifest = fs.readFileSync(path.join(root, 'public', 'manifest.webmanifest'), 'utf8');
-const installIcon = fs.readFileSync(path.join(root, 'public', 'icons', 'cgg-icon.svg'), 'utf8');
+const installIconPath = path.join(root, 'public', 'logo-cgg.jpeg');
 const worker = fs.readFileSync(path.join(root, 'public', 'sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const main = fs.readFileSync(path.join(root, 'src', 'main.tsx'), 'utf8');
@@ -20,18 +20,16 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
   assert.equal(parsed.display, 'standalone');
   assert.equal(parsed.start_url, './');
   assert.equal(parsed.scope, './');
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes.includes('192x192') && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes.includes('512x512') && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
-  assert.ok(fs.existsSync(path.join(root, 'public', 'logo-cgg.jpeg')));
-  assert.ok(installIcon.includes('width="512" height="512" viewBox="0 0 512 512"'));
-  assert.ok(installIcon.includes('<path'));
+  assert.ok(parsed.icons.some(icon => icon.src === './logo-cgg.jpeg?v=10' && icon.sizes.includes('192x192') && icon.type === 'image/jpeg' && icon.purpose === 'any'));
+  assert.ok(parsed.icons.some(icon => icon.src === './logo-cgg.jpeg?v=10' && icon.sizes.includes('512x512') && icon.type === 'image/jpeg' && icon.purpose === 'maskable'));
+  assert.ok(fs.existsSync(installIconPath));
 });
 
 test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
-  assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=9"/);
+  assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=10"/);
   assert.match(html, /apple-mobile-web-app-capable/);
   assert.match(html, /rel="apple-touch-icon"/);
-  assert.ok(html.includes("rel=\"icon\" type=\"image/svg+xml\" href=\"./icons/cgg-icon.svg?v=9\""));
+  assert.ok(html.includes("rel=\"icon\" type=\"image/jpeg\" href=\"./logo-cgg.jpeg?v=10\""));
   assert.match(html, /theme-color/);
 });
 
@@ -59,8 +57,7 @@ test('service worker precaches app shell and built entry assets for offline reop
   assert.match(worker, /assetPaths\.add\(assetEntry\.file\)/);
   assert.match(worker, /cache\.put\(assetUrl\.href, assetResponse\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
-  assert.ok(worker.includes("new URL('icons/cgg-icon.svg?v=9', scopeUrl)"));
-  assert.ok(worker.includes("new URL('logo-cgg.jpeg?v=9', scopeUrl)"));
+  assert.ok(worker.includes("new URL('logo-cgg.jpeg?v=10', scopeUrl)"));
 });
 
 test('Vite exposes the complete build graph for lazy-module offline precaching', () => {
