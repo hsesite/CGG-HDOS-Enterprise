@@ -854,3 +854,138 @@
   border-color: rgba(255,255,255,.96) !important;
   box-shadow: 0 8px 24px rgba(76,57,43,.10), inset 0 1px 0 rgba(255,255,255,.98) !important;
 }
+
+
+/* Ivory field theme: global legibility guard for every module and nested widget. */
+.hdos-field-theme .hdos-mobile-content {
+  color: #302d2a !important;
+  --hdos-ink: #302d2a;
+  --hdos-muted: #655d55;
+  --hdos-line: rgba(104,83,65,.22);
+  --hdos-brand: #a51f2b;
+}
+.hdos-field-theme .hdos-mobile-content,
+.hdos-field-theme .hdos-mobile-content * {
+  text-shadow: none;
+}
+.hdos-field-theme .hdos-mobile-content [class*="text-white"],
+.hdos-field-theme .hdos-mobile-content [class*="text-neutral-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-slate-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-gray-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-zinc-"] {
+  color: #302d2a !important;
+}
+/* Keep semantic status colors and high-contrast red action surfaces meaningful. */
+.hdos-field-theme .hdos-mobile-content [class*="text-red-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-rose-"] { color: #a51f2b !important; }
+.hdos-field-theme .hdos-mobile-content [class*="text-amber-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-orange-"] { color: #95520b !important; }
+.hdos-field-theme .hdos-mobile-content [class*="text-green-"],
+.hdos-field-theme .hdos-mobile-content [class*="text-emerald-"] { color: #176b45 !important; }
+.hdos-field-theme .hdos-mobile-content [class*="bg-red-"] ,
+.hdos-field-theme .hdos-mobile-content [class*="bg-rose-"] {
+  color: #fff !important;
+}
+.hdos-field-theme .hdos-mobile-content [class*="bg-red-"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-rose-"] * { color: #fff !important; }
+/* Replace leftover dark module surfaces with layered ivory glass, not flat white. */
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#0"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#1"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#2"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-neutral-9"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-slate-9"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-zinc-9"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-black"] {
+  background: linear-gradient(140deg, rgba(255,255,255,.91), rgba(247,239,228,.82)) !important;
+  border-color: rgba(255,255,255,.94) !important;
+  color: #302d2a !important;
+}
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#0"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#1"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-[#2"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-neutral-9"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-slate-9"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-zinc-9"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-black"] * {
+  color: #302d2a !important;
+}
+.hdos-field-theme .hdos-mobile-content input,
+.hdos-field-theme .hdos-mobile-content textarea,
+.hdos-field-theme .hdos-mobile-content select,
+.hdos-field-theme .hdos-mobile-content option {
+  color: #302d2a !important;
+  background-color: rgba(255,255,255,.88) !important;
+  border-color: rgba(117,91,68,.3) !important;
+}
+.hdos-field-theme .hdos-mobile-content table th {
+  color: #453b33 !important;
+  background: rgba(225,211,193,.72) !important;
+}
+.hdos-field-theme .hdos-mobile-content table td {
+  color: #302d2a !important;
+  border-color: rgba(117,91,68,.17) !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-body,
+.hdos-field-theme .hdos-mobile-content .hdos-module-body p,
+.hdos-field-theme .hdos-mobile-content .hdos-module-body label,
+.hdos-field-theme .hdos-mobile-content .hdos-module-body span,
+.hdos-field-theme .hdos-mobile-content .hdos-module-body small {
+  text-decoration-color: rgba(48,45,42,.35);
+}
+/* Realistic tactile feedback: gentle lift, press depth, and restrained motion. */
+.hdos-field-theme .hdos-mobile-content button,
+.hdos-field-theme .hdos-mobile-content [role="button"],
+.hdos-field-theme .hdos-iphone-tabbar button,
+.hdos-field-theme .hdos-dynamic-island,
+.hdos-field-theme .hdos-mobile-content .apple-glass-card {
+  transition:
+    transform 180ms cubic-bezier(.2,.75,.25,1),
+    box-shadow 220ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    filter 180ms ease,
+    opacity 180ms ease !important;
+  -webkit-tap-highlight-color: rgba(165,31,43,.12);
+}
+.hdos-field-theme .hdos-mobile-content button:active,
+.hdos-field-theme .hdos-mobile-content [role="button"]:active,
+.hdos-field-theme .hdos-iphone-tabbar button:active {
+  transform: scale(.965) translateY(1px);
+  filter: saturate(1.08) brightness(.97);
+}
+.hdos-field-theme .hdos-mobile-content button:not(:disabled):hover,
+.hdos-field-theme .hdos-mobile-content [role="button"]:hover {
+  box-shadow: 0 7px 18px rgba(76,57,43,.12);
+}
+.hdos-field-theme .hdos-mobile-content .apple-glass-card:active {
+  transform: scale(.992);
+  box-shadow: 0 3px 10px rgba(76,57,43,.10), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+.hdos-field-theme .hdos-mobile-content button:focus-visible,
+.hdos-field-theme .hdos-mobile-content input:focus-visible,
+.hdos-field-theme .hdos-mobile-content select:focus-visible,
+.hdos-field-theme .hdos-mobile-content textarea:focus-visible {
+  outline: 2px solid rgba(165,31,43,.72) !important;
+  outline-offset: 2px;
+}
+.hdos-field-theme .hdos-mobile-content button:disabled {
+  opacity: .55;
+  filter: grayscale(.18);
+  cursor: not-allowed;
+}
+@keyframes hdos-field-content-enter {
+  from { opacity: .72; transform: translateY(7px); filter: saturate(.92); }
+  to { opacity: 1; transform: translateY(0); filter: saturate(1); }
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-frame {
+  animation: hdos-field-content-enter 240ms cubic-bezier(.2,.75,.25,1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hdos-field-theme *,
+  .hdos-field-theme *::before,
+  .hdos-field-theme *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
