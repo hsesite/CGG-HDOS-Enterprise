@@ -2393,17 +2393,17 @@ test('GAS readiness validates required sheet headers without exposing configurat
 });
 
 
-test('browser authentication token and cached user profile are scoped to the current tab session', () => {
+test('browser authentication token and cached user profile persist across installed-PWA restarts', () => {
   const apiSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'api.ts'), 'utf8');
   const authStateSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'auth-state.ts'), 'utf8');
-  assert.match(apiSource, /window\.sessionStorage\.getItem\(\s*TOKEN_KEY\s*\)/);
-  assert.match(apiSource, /window\.sessionStorage\.setItem\(\s*TOKEN_KEY/);
-  assert.match(apiSource, /window\.sessionStorage\.removeItem\(\s*TOKEN_KEY/);
-  assert.doesNotMatch(apiSource, /window\.localStorage\.(?:getItem|setItem|removeItem)\(\s*TOKEN_KEY/);
-  assert.match(authStateSource, /sessionStorage\.setItem\('hdos_current_user'/);
-  assert.match(authStateSource, /sessionStorage\.getItem\('hdos_current_user'/);
-  assert.match(authStateSource, /sessionStorage\.removeItem\('hdos_current_user'/);
-  assert.doesNotMatch(authStateSource, /localStorage\.(?:getItem|setItem|removeItem)\('hdos_current_user'/);
+  assert.match(apiSource, /window\.localStorage\.getItem\(TOKEN_KEY\)/);
+  assert.match(apiSource, /window\.localStorage\.setItem\(TOKEN_KEY, token\)/);
+  assert.match(apiSource, /window\.localStorage\.removeItem\(TOKEN_KEY\)/);
+  assert.match(apiSource, /window\.sessionStorage\.getItem\(TOKEN_KEY\)/); // legacy migration
+  assert.match(authStateSource, /localStorage\.setItem\('hdos_current_user'/);
+  assert.match(authStateSource, /localStorage\.getItem\('hdos_current_user'/);
+  assert.match(authStateSource, /localStorage\.removeItem\('hdos_current_user'/);
+  assert.match(authStateSource, /sessionStorage\.removeItem\('hdos_current_user'/); // legacy cleanup
 });
 
 
