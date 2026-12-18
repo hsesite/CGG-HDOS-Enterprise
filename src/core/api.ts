@@ -211,9 +211,17 @@ function getToken(): string | null {
     return null;
   }
 
-  return window.sessionStorage.getItem(
-    TOKEN_KEY
-  );
+  // Keep the authenticated session across browser tabs and installed-PWA restarts.
+  // Migrate an existing sessionStorage token once so current users are not forced to sign in.
+  const persistentToken = window.localStorage.getItem(TOKEN_KEY);
+  if (persistentToken) return persistentToken;
+  const legacyToken = window.sessionStorage.getItem(TOKEN_KEY);
+  if (legacyToken) {
+    window.localStorage.setItem(TOKEN_KEY, legacyToken);
+    window.sessionStorage.removeItem(TOKEN_KEY);
+    return legacyToken;
+  }
+  return null;
 }
 
 function setToken(
@@ -224,14 +232,11 @@ function setToken(
   }
 
   if (token) {
-    window.sessionStorage.setItem(
-      TOKEN_KEY,
-      token
-    );
+    window.localStorage.setItem(TOKEN_KEY, token);
+    window.sessionStorage.removeItem(TOKEN_KEY);
   } else {
-    window.sessionStorage.removeItem(
-      TOKEN_KEY
-    );
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.sessionStorage.removeItem(TOKEN_KEY);
   }
 }
 
