@@ -15,13 +15,16 @@ import {
   ChevronDown,
   Sun,
   AlertTriangle,
+  LogOut,
 } from 'lucide-react';
 import { useHDOSStore } from '../../core/store';
 import { hdosAuth, USER_PROFILES } from '../../core/auth';
 import { UserRole } from '../../core/types';
 import { hdosSync } from '../../core/sync';
 
-export const MenuBar: React.FC = () => {
+interface MenuBarProps { onLogout: () => void; }
+
+export const MenuBar: React.FC<MenuBarProps> = ({ onLogout }) => {
   const store = useHDOSStore();
   const [timeStr, setTimeStr] = useState('');
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
@@ -205,6 +208,18 @@ export const MenuBar: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Logout — available in desktop mode */}
+        <button
+          type="button"
+          onClick={onLogout}
+          title="Keluar dari akun HDOS"
+          aria-label="Keluar dari akun"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/25 bg-red-500/10 px-2.5 py-1 text-red-200 transition-colors hover:border-red-400/50 hover:bg-red-500/20 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline text-[11px] font-medium">Logout</span>
+        </button>
 
         {/* Time display */}
         <div className="hidden sm:flex items-center gap-1.5 text-neutral-300 text-[11px] font-mono tabular-nums pl-1">
