@@ -61,7 +61,8 @@ jobs:
         env:
           GITHUB_PAGES: 'true'
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
-          VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
+          VITE_COPERNICUS_INSTANCE_ID: ${{ secrets.VITE_COPERNICUS_INSTANCE_ID }}
+          VITE_COPERNICUS_LAYER: ${{ vars.VITE_COPERNICUS_LAYER }}
         run: bun run build
       - name: Validate PWA production artifacts
         run: node scripts/validate-pwa-build.mjs
