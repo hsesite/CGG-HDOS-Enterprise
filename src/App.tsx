@@ -311,7 +311,7 @@ export default function App() {
       {/* Background Operative Ambient Gradient */}
       <div className="hdos-desktop-wallpaper fixed inset-0 pointer-events-none z-0" />
 
-      <MenuBar />
+      <MenuBar onLogout={handleLogout} />
 
       {/* Floating Workspaces & Windows (Blueprint §7) */}
       <main className="relative h-[calc(100vh-2.5rem)] w-full overflow-hidden">
