@@ -22,7 +22,7 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Hauling', 'Warehouse', 'HRGA', 'QAQC', 'Survey'] as const;
 // Pilihan disusun dari pimpinan departemen hingga pelaksana/crew.
 const POSITIONS: Record<string, string[]> = {
-  HSE: ['Manager HSE', 'Superintendent HSE', 'Supervisor HSE', 'Foreman HSE', 'Compliance Officer', 'Compliance Staff', 'Safety Officer', 'Safety Man', 'HSE Admin', 'Safety Crew'],
+  HSE: ['Manager HSE', 'Superintendent HSE', 'Supervisor HSE', 'Foreman HSE', 'Compliance Officer', 'Compliance Staff', 'Safety Officer', 'Safety Man', 'Enviro Officer', 'Enviro Staff', 'Paramedic', 'HSE Admin', 'Safety Crew'],
   Produksi: ['Manager Produksi', 'Superintendent Produksi', 'Supervisor Produksi', 'Foreman Produksi', 'Production Engineer', 'Dispatcher Produksi', 'Operator Excavator', 'Operator Dozer', 'Operator Grader', 'Operator Compactor', 'Operator Produksi'],
   Plant: ['Plant Manager', 'Superintendent Plant', 'Supervisor Plant', 'Foreman Plant', 'Plant Engineer', 'Planner', 'Mechanic', 'Electrician', 'Welder', 'Tyreman', 'Lubricator', 'Helper Mechanic'],
   Engineering: ['Engineering Manager', 'Chief Engineer', 'Superintendent Engineering', 'Supervisor Engineering', 'Foreman Engineering', 'Mine Engineer', 'Surveyor', 'Drafter', 'Engineering Staff'],
