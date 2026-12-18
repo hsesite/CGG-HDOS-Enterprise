@@ -1438,3 +1438,61 @@
 .hdos-field-theme .hdos-mobile-content .hdos-module-body {
   margin-top: 0 !important;
 }
+
+
+/* FINAL MOBILE SPACING CALIBRATION: keep module intro compact and top-aligned.
+   Use flex-start explicitly; block layout cannot override inherited header
+   alignment rules that were leaving a large empty area above the title. */
+.hdos-field-theme .hdos-mobile-content section.hdos-module-frame {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.hdos-field-theme .hdos-mobile-content header.hdos-module-heading {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  align-content: flex-start !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 12px !important;
+  margin: 0 !important;
+  line-height: normal !important;
+}
+.hdos-field-theme .hdos-mobile-content header.hdos-module-heading > .relative {
+  position: relative !important;
+  inset: auto !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  align-self: flex-start !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+}
+.hdos-field-theme .hdos-mobile-content header.hdos-module-heading > .relative > div {
+  position: relative !important;
+  top: auto !important;
+  align-self: flex-start !important;
+  margin-top: 0 !important;
+}
+.hdos-field-theme .hdos-mobile-content header.hdos-module-heading .absolute {
+  display: none !important;
+}
+.hdos-field-theme .hdos-mobile-content .hdos-module-body {
+  margin: 0 !important;
+  padding-top: 0 !important;
+}
