@@ -20,18 +20,18 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
   assert.equal(parsed.display, 'standalone');
   assert.equal(parsed.start_url, './');
   assert.equal(parsed.scope, './');
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=8' && icon.sizes === '192x192' && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
-  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=8' && icon.sizes === '512x512' && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
+  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes === '192x192' && icon.type === 'image/svg+xml' && icon.purpose === 'any'));
+  assert.ok(parsed.icons.some(icon => icon.src === './icons/cgg-icon.svg?v=9' && icon.sizes === '512x512' && icon.type === 'image/svg+xml' && icon.purpose === 'maskable'));
   assert.ok(fs.existsSync(path.join(root, 'public', 'logo-cgg.jpeg')));
   assert.ok(installIcon.includes('width="512" height="512" viewBox="0 0 512 512"'));
-  assert.ok(installIcon.includes('data:image/jpeg;base64,'));
+  assert.ok(installIcon.includes('<path'));
 });
 
 test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
   assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=8"/);
   assert.match(html, /apple-mobile-web-app-capable/);
   assert.match(html, /rel="apple-touch-icon"/);
-  assert.ok(html.includes("rel=\"icon\" type=\"image/svg+xml\" href=\"./icons/cgg-icon.svg?v=8\""));
+  assert.ok(html.includes("rel=\"icon\" type=\"image/svg+xml\" href=\"./icons/cgg-icon.svg?v=9\""));
   assert.match(html, /theme-color/);
 });
 
