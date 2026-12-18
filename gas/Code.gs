@@ -2237,8 +2237,14 @@ function googleOnboard_(payload) {
   const section = String(input.section || '').trim();
   const requestedLevel = String(input.requestedLevel || '').trim();
   if (!credential) return error_(400, 'Kredensial Google diperlukan.');
-  if (displayName.length < 2 || !companyCode || !department || !position || !requestedLevel) return error_(400, 'Nama lengkap, perusahaan, level jabatan, departemen, dan jabatan wajib diisi.');
-  if (department.length > 80 || position.length > 100) return error_(400, 'Departemen maksimal 80 karakter dan jabatan maksimal 100 karakter.');
+  const companyWidePosition = ['KTT', 'PM', 'PJO'].indexOf(requestedLevel) >= 0;
+  if (displayName.length < 2 || !companyCode || !requestedLevel || (!companyWidePosition && (!department || !position))) {
+    return error_(400, companyWidePosition
+      ? 'Nama lengkap, perusahaan, dan level jabatan wajib diisi.'
+      : 'Nama lengkap, perusahaan, level jabatan, departemen, dan posisi/jabatan wajib diisi.');
+  }
+  if (department.length > 80 || position.length > 100) return error_(400, 'Departemen maksimal 80 karakter dan posisi/jabatan maksimal 100 karakter.');
+  // KTT, PM, dan PJO mencakup seluruh departemen; simpan tanpa departemen/posisi.
   if (!/^[A-Z0-9][A-Z0-9 .&_-]{1,39}$/.test(companyCode)) return error_(400, 'Kode/nama perusahaan tidak valid. Gunakan kode seperti CGG, SLS, atau VIP.');
   const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
   const verification = verifyGoogleIdToken_(credential, clientId);
@@ -2272,9 +2278,9 @@ function googleOnboard_(payload) {
   // Self-registration activates an Employee account immediately. The job title is profile metadata only;
   // elevated application roles are assigned separately by Admin CGG, never inferred from free-text fields.
   const id = Utilities.getUuid();
-  const userRow = [id, email, '', displayName, 'Employee', 'ACTIVE', '', '', String(tokenInfo.sub), companyCode, parentCode, position, department, section, false, requestedLevel];
+  const userRow = [id, email, '', displayName, 'Employee', 'ACTIVE', '', '', String(tokenInfo.sub), companyCode, parentCode, companyWidePosition ? '' : position, companyWidePosition ? '' : department, companyWidePosition ? '' : section, false, requestedLevel];
   if (!appendUniqueUser_(email, userRow)) return error_(409, 'Email ini sudah terdaftar. Silakan masuk atau hubungi Admin CGG.');
-  logAudit_({ id: 'SYSTEM', email: 'system@hdos.local', roles: ['SYSTEM'] }, 'GOOGLE_SELF_REGISTERED_ACTIVE_ACCOUNT', 'users', id, { targetEmail: email, role: 'Employee', requestedLevel: requestedLevel, position: position, department: department, companyCode: companyCode, parentCompanyCode: parentCode, status: 'ACTIVE', roleVerified: false });
+  logAudit_({ id: 'SYSTEM', email: 'system@hdos.local', roles: ['SYSTEM'] }, 'GOOGLE_SELF_REGISTERED_ACTIVE_ACCOUNT', 'users', id, { targetEmail: email, role: 'Employee', requestedLevel: requestedLevel, position: companyWidePosition ? '' : position, department: companyWidePosition ? '' : department, companyCode: companyCode, parentCompanyCode: parentCode, status: 'ACTIVE', roleVerified: false });
   return success_({ pending: false, message: 'Akun berhasil dibuat dan langsung aktif. Akun CGG memiliki akses internal sesuai kebijakan perusahaan; akun kontraktor/subkon tetap terbatas pada akses lihat.' });
 }
 
