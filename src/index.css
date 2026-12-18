@@ -1670,3 +1670,83 @@
 .hdos-desktop-shell ::-webkit-scrollbar-thumb:hover {
   background: rgba(220,145,165,.68);
 }
+
+
+/* DESKTOP TEXT CONTRAST PATCH
+   Limit all overrides to the desktop shell; mobile Ivory Glass is untouched.
+   Keep semantic status colors (red/amber/green) intact. */
+.hdos-desktop-shell {
+  color: #fff7fa !important;
+}
+.hdos-desktop-shell :is(p, span, label, small, li, dt, dd, th, td, caption, legend, summary) {
+  color: inherit;
+}
+.hdos-desktop-shell [class*="text-neutral-"],
+.hdos-desktop-shell [class*="text-gray-"],
+.hdos-desktop-shell [class*="text-slate-"],
+.hdos-desktop-shell [class*="text-zinc-"],
+.hdos-desktop-shell [class*="text-stone-"] {
+  color: #f1e5ea !important;
+}
+.hdos-desktop-shell [class*="text-white/"],
+.hdos-desktop-shell [class*="text-[#6"],
+.hdos-desktop-shell [class*="text-[#7"],
+.hdos-desktop-shell [class*="text-[#8"],
+.hdos-desktop-shell [class*="text-[#9"] {
+  color: #f1e5ea !important;
+}
+.hdos-desktop-shell h1,
+.hdos-desktop-shell h2,
+.hdos-desktop-shell h3,
+.hdos-desktop-shell h4,
+.hdos-desktop-shell th,
+.hdos-desktop-shell label,
+.hdos-desktop-shell legend {
+  color: #fff7fa !important;
+}
+.hdos-desktop-shell input,
+.hdos-desktop-shell select,
+.hdos-desktop-shell textarea {
+  color: #fff7fa !important;
+  caret-color: #f2c5d2;
+}
+.hdos-desktop-shell input::placeholder,
+.hdos-desktop-shell textarea::placeholder {
+  color: #cdb9c1 !important;
+  opacity: 1 !important;
+}
+.hdos-desktop-shell option {
+  color: #24121b !important;
+  background: #fff8fa !important;
+}
+.hdos-desktop-shell table tbody td,
+.hdos-desktop-shell .recharts-cartesian-axis-tick-value,
+.hdos-desktop-shell .recharts-legend-item-text,
+.hdos-desktop-shell .recharts-label,
+.hdos-desktop-shell .recharts-tooltip-label,
+.hdos-desktop-shell .recharts-tooltip-item {
+  color: #f1e5ea !important;
+  fill: #f1e5ea !important;
+}
+.hdos-desktop-shell .recharts-cartesian-grid line {
+  stroke: rgba(255,235,242,.18) !important;
+}
+.hdos-desktop-shell button [class*="text-neutral-"],
+.hdos-desktop-shell button [class*="text-gray-"],
+.hdos-desktop-shell button [class*="text-slate-"],
+.hdos-desktop-shell a [class*="text-neutral-"],
+.hdos-desktop-shell a [class*="text-gray-"],
+.hdos-desktop-shell a [class*="text-slate-"] {
+  color: #fff7fa !important;
+}
+.hdos-desktop-shell .text-red-500,
+.hdos-desktop-shell .text-red-600,
+.hdos-desktop-shell .text-red-700,
+.hdos-desktop-shell .text-amber-500,
+.hdos-desktop-shell .text-amber-600,
+.hdos-desktop-shell .text-green-500,
+.hdos-desktop-shell .text-green-600,
+.hdos-desktop-shell .text-emerald-500,
+.hdos-desktop-shell .text-emerald-600 {
+  color: inherit;
+}
