@@ -1858,7 +1858,7 @@
   color: #f5e9ee !important;
   opacity: 1 !important;
 }
-.hdos-desktop-shell .hdos-pica-module .text-\\[10px\\],
-.hdos-desktop-shell .hdos-pica-module .text-\\[11px\\] {
+.hdos-desktop-shell .hdos-pica-module [class~="text-[10px]"],
+.hdos-desktop-shell .hdos-pica-module [class~="text-[11px]"] {
   font-size: 12px !important;
 }
