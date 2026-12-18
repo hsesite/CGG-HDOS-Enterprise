@@ -98,7 +98,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
   return (
     <div className="hdos-iphone-stage fixed inset-0 z-[60] flex items-center justify-center overflow-hidden">
       {/* Device Frame */}
-      <div className="hdos-iphone-shell relative flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden bg-[#090909]">
+      <div className="hdos-iphone-shell hdos-field-theme relative flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden">
         {/* iOS Status Bar */}
         <div className="hdos-iphone-status relative min-h-14 shrink-0 pt-[max(env(safe-area-inset-top),0.65rem)] px-6 flex items-center justify-between text-white text-xs font-semibold select-none z-30">
           <span className="font-semibold text-[11px] tracking-wide">CGG HDOS</span>
