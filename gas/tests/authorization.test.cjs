@@ -47,6 +47,19 @@ test('installed PWA keeps the authenticated session after the app is closed and 
   assert.doesNotMatch(apiSource, /addEventListener\(['"]beforeunload['"][\s\S]*?logout/);
 });
 
+
+test('PWA login persists across restarts and active sessions renew for 30 days', () => {
+  assert.match(apiSource, /window\.localStorage\.getItem\(TOKEN_KEY\)/);
+  assert.match(apiSource, /window\.localStorage\.setItem\(TOKEN_KEY, token\)/);
+  assert.match(apiSource, /const legacyToken = window\.sessionStorage\.getItem\(TOKEN_KEY\)/);
+  assert.match(authStateSource, /localStorage\.setItem\('hdos_current_user'/);
+  assert.match(authStateSource, /localStorage\.getItem\('hdos_current_user'\)/);
+  assert.match(source, /SESSION_TTL:\s*2592000\s*\/\/ 30 hari/);
+  assert.match(source, /session\.expiresAt = now \+ \(CONFIG\.SESSION_TTL \* 1000\)/);
+  assert.match(source, /Math\.min\(CONFIG\.SESSION_TTL, 21600\)/);
+  assert.match(source, /23 \* 24 \* 60 \* 60 \* 1000/);
+});
+
 test('IndexedDB getById surfaces transaction setup failures instead of reporting a missing record', () => {
   const start = syncDbSource.indexOf('async getById<');
   assert.ok(start >= 0);
