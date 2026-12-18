@@ -32,6 +32,7 @@ import { useHDOSStore } from '../../core/store';
 import { hdosSync } from '../../core/sync';
 import { AuthState } from '../../core/auth-state';
 import { hdosEvents } from '../../core/events';
+import { hseApi } from '../../core/api';
 
 export const DashboardModule: React.FC = () => {
   const store = useHDOSStore();
@@ -110,6 +111,38 @@ export const DashboardModule: React.FC = () => {
     p.status !== 'CLOSED' && p.status !== 'WAITING_HSE' &&
     Boolean(p.targetDate) && String(p.targetDate).slice(0, 10) < todayKey
   ).length;
+
+  const isCompanyAdmin = roles.includes('Company Admin');
+  const canSeeHSERegister = isOwnerAdmin || isCompanyAdmin;
+  const [hseStatistics, setHseStatistics] = useState<Array<Record<string, any>>>([]);
+  const [hseStatisticsLoading, setHseStatisticsLoading] = useState(false);
+  useEffect(() => {
+    if (!canSeeHSERegister) return;
+    let active = true;
+    setHseStatisticsLoading(true);
+    hseApi.listHSEStatistics()
+      .then(rows => { if (active) setHseStatistics(rows as Array<Record<string, any>>); })
+      .catch(error => { console.warn('[HDOS Dashboard] Statistik HSE tidak dapat dimuat:', error); })
+      .finally(() => { if (active) setHseStatisticsLoading(false); });
+    return () => { active = false; };
+  }, [canSeeHSERegister, companyCode]);
+  const hseSummary = useMemo(() => hseStatistics.reduce((acc, row) => {
+    const manpower = Array.isArray(row.manpowerByDepartment) ? row.manpowerByDepartment.reduce((sum: number, item: any) => sum + Number(item.count || 0), 0) : 0;
+    const parent = String(row.parentCompanyCode || row.companyCode || '').toUpperCase();
+    acc.manpower += manpower;
+    acc.hours += manpower * (parent === 'CGG' ? 8 : parent === 'VIP' ? 10 : parent === 'SLS' ? 11 : 0);
+    acc.permits += Array.isArray(row.permitRecords) ? row.permitRecords.length : 0;
+    acc.fleet += Array.isArray(row.fleetRecords) ? row.fleetRecords.length : 0;
+    acc.violations += Array.isArray(row.violationRecords) ? row.violationRecords.length : 0;
+    const code = String(row.companyCode || 'UNKNOWN').toUpperCase();
+    if (!acc.companies[code]) acc.companies[code] = { manpower: 0, hours: 0, permits: 0, fleet: 0, violations: 0 };
+    acc.companies[code].manpower += manpower;
+    acc.companies[code].hours += manpower * (parent === 'CGG' ? 8 : parent === 'VIP' ? 10 : parent === 'SLS' ? 11 : 0);
+    acc.companies[code].permits += Array.isArray(row.permitRecords) ? row.permitRecords.length : 0;
+    acc.companies[code].fleet += Array.isArray(row.fleetRecords) ? row.fleetRecords.length : 0;
+    acc.companies[code].violations += Array.isArray(row.violationRecords) ? row.violationRecords.length : 0;
+    return acc;
+  }, { manpower: 0, hours: 0, permits: 0, fleet: 0, violations: 0, companies: {} as Record<string, {manpower:number;hours:number;permits:number;fleet:number;violations:number}> }), [hseStatistics]);
 
   const [timeRange, setTimeRange] = useState<'7D' | '14D' | '30D'>('30D');
 
@@ -259,6 +292,15 @@ export const DashboardModule: React.FC = () => {
     <div className={`hdos-dashboard ${store.isMobileMode ? 'space-y-3' : 'space-y-6'} w-full min-w-0 max-w-7xl mx-auto`}>
 
       <header className={`hdos-dashboard-header apple-glass-card rounded-2xl border border-[#00E676]/20 ${store.isMobileMode ? 'p-3.5' : 'p-5'} space-y-1 min-w-0`}><h2 className="text-lg font-bold text-white">{dashboardTitle}</h2><p className="text-xs text-neutral-400">{dashboardDescription}</p><p className="text-[10px] text-neutral-500 hidden sm:block">Cakupan data mengikuti otorisasi perusahaan pada server.</p><p className="text-[10px] text-neutral-500 hdos-dashboard-sync-meta">{cloudRefreshLabel}{cloudRefreshWarning}</p></header>
+
+      {canSeeHSERegister && <section className="apple-glass-card rounded-2xl border border-emerald-400/20 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-bold text-white">Ringkasan Data Operasional & Statistik HSE</h3><p className="text-[10px] text-neutral-400">{isOwnerAdmin ? 'Konsolidasi CGG, seluruh kontraktor, dan subkontraktor.' : 'Data perusahaan Anda sesuai kewenangan Admin Perusahaan.'}</p></div><span className="text-[10px] text-neutral-400">{hseStatisticsLoading ? 'Memuat...' : hseStatistics.length + ' laporan'}</span></div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {[['Manpower',hseSummary.manpower],['Jam kerja',hseSummary.hours.toLocaleString('id-ID')],['Permit/SIMPER',hseSummary.permits],['Unit',hseSummary.fleet],['Pelanggaran',hseSummary.violations]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="text-[10px] text-neutral-400">{label}</div><div className="mt-1 text-xl font-bold text-white tabular-nums">{value}</div></div>)}
+        </div>
+        {isOwnerAdmin && Object.keys(hseSummary.companies).length > 0 && <div className="overflow-x-auto rounded-xl border border-white/10"><table className="w-full min-w-[620px] text-xs text-left"><thead className="bg-white/[.05] text-neutral-300"><tr><th className="p-2.5">Perusahaan</th><th className="p-2.5">Manpower</th><th className="p-2.5">Jam kerja</th><th className="p-2.5">Permit</th><th className="p-2.5">Unit</th><th className="p-2.5">Pelanggaran</th></tr></thead><tbody>{Object.entries(hseSummary.companies).sort(([a],[b])=>a.localeCompare(b)).map(([code,stats])=><tr key={code} className="border-t border-white/10"><td className="p-2.5 font-semibold">{code}</td><td className="p-2.5">{stats.manpower}</td><td className="p-2.5">{stats.hours.toLocaleString('id-ID')}</td><td className="p-2.5">{stats.permits}</td><td className="p-2.5">{stats.fleet}</td><td className="p-2.5">{stats.violations}</td></tr>)}</tbody></table></div>}
+        {hseStatistics.length === 0 && !hseStatisticsLoading && <p className="text-xs text-neutral-400">Belum ada laporan statistik HSE yang tersimpan.</p>}
+      </section>}
 
       {/* Executive KPI Grid */}
       <div className={`hdos-dashboard-kpi-grid grid ${store.isMobileMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'} min-w-0`}>
