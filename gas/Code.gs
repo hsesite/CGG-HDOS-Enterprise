@@ -5806,7 +5806,7 @@ function reconcileMissingOperationalPicas_(applyChanges) {
     const existingKeys = {};
     picas.forEach(function(pica) {
       const key = operationalPicaNaturalKey_(pica.source, pica.sourceRefCode, pica.findingDescription, pica.picDepartment, pica.picName);
-      if (key) existingKeys[key] = true;
+      if (key) existingKeys[key] = pica.id;
     });
 
     const plan = [];
@@ -5826,16 +5826,19 @@ function reconcileMissingOperationalPicas_(applyChanges) {
         const targetDate = String(inspection.picaTargetDate || '').trim();
         const key = operationalPicaNaturalKey_('INSPECTION', inspection.code, description, department, picName);
         const linked = String(item.picaId || '').trim();
-        const matched = (linked && existingIds[linked]) || (key && existingKeys[key]);
-        if (matched) return;
+        const matchedId = (linked && existingIds[linked] && linked) || (key && existingKeys[key]);
+        if (matchedId) {
+          if (!linked) { item.picaId = matchedId; changed = true; }
+          return;
+        }
         if (!department || !picName || !targetDate) {
           skipped.push({ source: 'INSPECTION', sourceRefCode: inspection.code, item: index + 1, reason: 'Departemen, nama PIC, atau target tanggal tidak tersedia.' });
           return;
         }
-        const pica = buildReconciledOperationalPica_(inspection, 'INSPECTION', description, department, picName, targetDate, picaSheet);
+        const pica = buildReconciledOperationalPica_(inspection, 'INSPECTION', description, department, picName, targetDate, picaSheet, applyChanges);
         plan.push(pica);
         existingIds[pica.id] = true;
-        existingKeys[key] = true;
+        existingKeys[key] = pica.id;
         item.picaId = pica.id;
         changed = true;
       });
@@ -5852,8 +5855,11 @@ function reconcileMissingOperationalPicas_(applyChanges) {
       const picName = String(hazard.picaPicName || hazard.reporter || '').trim();
       const linked = String(hazard.picaId || '').trim();
       const key = operationalPicaNaturalKey_('HAZARD', hazard.code, description, department, picName);
-      const matched = (linked && existingIds[linked]) || (key && existingKeys[key]);
-      if (matched) return;
+      const matchedId = (linked && existingIds[linked] && linked) || (key && existingKeys[key]);
+      if (matchedId) {
+        if (!linked) hazardUpdates.push({ id: hazard.id, item: Object.assign({}, hazard, { picaId: matchedId, updatedAt: new Date().toISOString() }) });
+        return;
+      }
       if (!department || !picName) {
         skipped.push({ source: 'HAZARD', sourceRefCode: hazard.code, reason: 'Departemen atau nama pelapor/PIC tidak tersedia.' });
         return;
@@ -5862,10 +5868,10 @@ function reconcileMissingOperationalPicas_(applyChanges) {
       const days = level === 'CRITICAL' ? 1 : level === 'HIGH' ? 7 : level === 'LOW' ? 30 : 14;
       const target = new Date(hazard.createdAt || Date.now());
       target.setDate(target.getDate() + days);
-      const pica = buildReconciledOperationalPica_(hazard, 'HAZARD', description, department, picName, target.toISOString().slice(0, 10), picaSheet);
+      const pica = buildReconciledOperationalPica_(hazard, 'HAZARD', description, department, picName, target.toISOString().slice(0, 10), picaSheet, applyChanges);
       plan.push(pica);
       existingIds[pica.id] = true;
-      existingKeys[key] = true;
+      existingKeys[key] = pica.id;
       hazardUpdates.push({ id: hazard.id, item: Object.assign({}, hazard, { picaId: pica.id, status: 'PICA_ISSUED', updatedAt: new Date().toISOString() }) });
     });
 
@@ -5884,6 +5890,8 @@ function reconcileMissingOperationalPicas_(applyChanges) {
 
     const picaHeaders = picaSheet.getRange(1, 1, 1, picaSheet.getLastColumn()).getValues()[0].map(function(v) { return String(v || '').trim(); });
     plan.forEach(function(pica) {
+      // Allocate production code only during apply; preview must remain read-only.
+      pica.code = buildEntityCode_('picas', picaSheet);
       // Recheck natural key under the same Script Lock before appending.
       const latest = readAll_('picas');
       const key = operationalPicaNaturalKey_(pica.source, pica.sourceRefCode, pica.findingDescription, pica.picDepartment, pica.picName);
@@ -5919,12 +5927,12 @@ function operationalPicaNaturalKey_(source, sourceRefCode, findingDescription, d
   return parts.join('|');
 }
 
-function buildReconciledOperationalPica_(sourceRecord, source, description, department, picName, targetDate, picaSheet) {
+function buildReconciledOperationalPica_(sourceRecord, source, description, department, picName, targetDate, picaSheet, applyChanges) {
   const now = new Date().toISOString();
   const companyCode = String(sourceRecord.companyCode || sourceRecord.contractorCode || 'CGG').trim().toUpperCase();
   return {
     id: Utilities.getUuid(),
-    code: buildEntityCode_('picas', picaSheet),
+    code: applyChanges ? '' : 'PREVIEW-' + Utilities.getUuid().slice(0, 8),
     source: source,
     sourceRefCode: String(sourceRecord.code || ''),
     findingDescription: description,
