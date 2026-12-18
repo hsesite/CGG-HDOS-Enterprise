@@ -44,8 +44,10 @@ export const MissionControl: React.FC = () => {
           <h2 className="text-base font-semibold tracking-wide">Mission Control — HDOS Active Workspaces</h2>
         </div>
         <button
-          onClick={() => store.toggleMissionControl()}
-          className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+          type="button"
+          aria-label="Tutup Mission Control"
+          onClick={(event) => { event.stopPropagation(); store.toggleMissionControl(); }}
+          className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
         >
           <X className="w-5 h-5" />
         </button>
