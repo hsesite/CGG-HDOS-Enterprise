@@ -26,6 +26,7 @@ import {
 import { useHDOSStore } from '../../core/store';
 import { hdosSync } from '../../core/sync';
 import { AuthState } from '../../core/auth-state';
+import { hdosEvents } from '../../core/events';
 
 export const DashboardModule: React.FC = () => {
   const store = useHDOSStore();
@@ -104,6 +105,17 @@ export const DashboardModule: React.FC = () => {
   ).length;
 
   const [timeRange, setTimeRange] = useState<'7D' | '14D' | '30D'>('30D');
+
+  // Route dashboard shortcuts to the mobile tab shell in field mode.
+  // Desktop continues using the window manager.
+  const openDashboardModule = (id: 'inspection' | 'hazard' | 'pica' | 'ai' | 'sync' | 'map') => {
+    if (store.isMobileMode) {
+      hdosEvents.emit('mobile:navigate', { tab: id });
+      return;
+    }
+    store.openWindow(id);
+  };
+
 
   // Show contractor/subcontractor comparison to CGG oversight and each contractor.
   // A contractor sees itself plus registered child subcontractors; a subkon sees only itself.
@@ -188,7 +200,7 @@ export const DashboardModule: React.FC = () => {
           <div className="mt-2 flex items-center justify-between text-xs text-neutral-400">
             <span>Tingkat Kepatuhan: <strong className="text-white font-mono">{complianceScore === null ? '—' : `${complianceScore.toFixed(1)}%`}</strong></span>
             <button
-              onClick={() => store.openWindow('inspection')}
+              onClick={() => openDashboardModule('inspection')}
               className="text-[#42A5F5] hover:underline flex items-center gap-0.5 cursor-pointer"
             >
               Detail <ArrowRight className="w-3 h-3" />
@@ -213,7 +225,7 @@ export const DashboardModule: React.FC = () => {
           <div className="mt-2 flex items-center justify-between text-xs text-neutral-400">
             <span>Unsafe Condition / Action</span>
             <button
-              onClick={() => store.openWindow('hazard')}
+              onClick={() => openDashboardModule('hazard')}
               className="text-[#FF5252] hover:underline flex items-center gap-0.5 cursor-pointer"
             >
               Tinjau <ArrowRight className="w-3 h-3" />
@@ -234,7 +246,7 @@ export const DashboardModule: React.FC = () => {
           <div className="mt-2 flex items-center justify-between text-xs text-neutral-400">
             <span>Overdue: <strong className={overduePicas > 0 ? 'text-red-400' : 'text-emerald-400'}>{overduePicas}</strong></span>
             <button
-              onClick={() => store.openWindow('pica')}
+              onClick={() => openDashboardModule('pica')}
               className="text-[#FFC107] hover:underline flex items-center gap-0.5 cursor-pointer"
             >
               Lacak <ArrowRight className="w-3 h-3" />
@@ -415,7 +427,7 @@ export const DashboardModule: React.FC = () => {
                 <h3 className="font-semibold text-sm text-white">Status Zona Operasi Pertambangan CGG</h3>
               </div>
               <button
-                onClick={() => store.openWindow('map')}
+                onClick={() => openDashboardModule('map')}
                 className="text-xs text-[#00E676] hover:underline flex items-center gap-1 cursor-pointer font-medium"
               >
                 Buka Peta GIS Lengkap <ArrowRight className="w-3 h-3" />
@@ -426,7 +438,7 @@ export const DashboardModule: React.FC = () => {
               {(isOwnerAdmin || isOversight ? store.locations : []).map((loc) => (
                 <div
                   key={loc.id}
-                  onClick={() => store.openWindow('map')}
+                  onClick={() => openDashboardModule('map')}
                   className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-white/20 hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <div className="flex items-start justify-between">
@@ -469,7 +481,7 @@ export const DashboardModule: React.FC = () => {
             </h3>
             <div className={`grid ${store.isMobileMode ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-2.5`}>
               <button
-                onClick={() => store.openWindow('inspection')}
+                onClick={() => openDashboardModule('inspection')}
                 className="p-3 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-200 text-left transition-all cursor-pointer group"
               >
                 <Plus className="w-4 h-4 text-blue-400 mb-1 group-hover:scale-110 transition-transform" />
@@ -478,7 +490,7 @@ export const DashboardModule: React.FC = () => {
               </button>
 
               <button
-                onClick={() => store.openWindow('hazard')}
+                onClick={() => openDashboardModule('hazard')}
                 className="p-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-200 text-left transition-all cursor-pointer group"
               >
                 <AlertTriangle className="w-4 h-4 text-red-400 mb-1 group-hover:scale-110 transition-transform" />
@@ -487,7 +499,7 @@ export const DashboardModule: React.FC = () => {
               </button>
 
               <button
-                onClick={() => store.openWindow('ai')}
+                onClick={() => openDashboardModule('ai')}
                 className="p-3 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-200 text-left transition-all cursor-pointer group"
               >
                 <Flame className="w-4 h-4 text-purple-400 mb-1 group-hover:scale-110 transition-transform" />
@@ -496,7 +508,7 @@ export const DashboardModule: React.FC = () => {
               </button>
 
               <button
-                onClick={() => store.openWindow('sync')}
+                onClick={() => openDashboardModule('sync')}
                 className="p-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-left transition-all cursor-pointer group"
               >
                 <CloudLightning className="w-4 h-4 text-emerald-400 mb-1 group-hover:scale-110 transition-transform" />
