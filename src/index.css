@@ -1795,3 +1795,32 @@
 .hdos-desktop-inspection-form .text-neutral-300 {
   color: #ead9df !important;
 }
+
+
+/* PICA desktop readability: keep muted labels legible on the burgundy glass surface. */
+.hdos-desktop-shell .hdos-pica-module .text-neutral-300,
+.hdos-desktop-shell .hdos-pica-module .text-neutral-400 {
+  color: #f0dfe5 !important;
+}
+.hdos-desktop-shell .hdos-pica-module .text-neutral-500 {
+  color: #d9c1cb !important;
+}
+.hdos-desktop-shell .hdos-pica-module select {
+  color: #fff7fa !important;
+  background-color: rgba(255,244,248,.10) !important;
+  border-color: rgba(239,190,204,.38) !important;
+}
+.hdos-desktop-shell .hdos-pica-module select option {
+  color: #fff7fa !important;
+  background: #2b1420 !important;
+}
+.hdos-desktop-shell .hdos-pica-module input,
+.hdos-desktop-shell .hdos-pica-module textarea {
+  color: #fff7fa !important;
+  caret-color: #f2c5d2;
+}
+.hdos-desktop-shell .hdos-pica-module input::placeholder,
+.hdos-desktop-shell .hdos-pica-module textarea::placeholder {
+  color: #d9c1cb !important;
+  opacity: 1 !important;
+}
