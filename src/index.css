@@ -1368,3 +1368,36 @@
   box-shadow: 0 8px 20px rgba(77,55,36,.12), inset 0 2px 0 rgba(255,255,255,.98) !important;
   filter: brightness(1.015) saturate(1.08);
 }
+
+
+/* FIX: mobile More menu contrast. Its items sit outside .hdos-mobile-content,
+   so they must not inherit pale desktop text utilities. */
+.hdos-field-theme .hdos-field-more-menu,
+.hdos-field-theme .hdos-field-more-menu * {
+  color: #302d2a !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+.hdos-field-theme .hdos-field-more-menu {
+  background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(246,237,225,.94)) !important;
+  border: 1px solid rgba(255,255,255,.98) !important;
+  box-shadow: 0 18px 42px rgba(65,48,34,.22), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255,255,255,.62) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(165%) !important;
+  backdrop-filter: blur(28px) saturate(165%) !important;
+}
+.hdos-field-theme .hdos-field-more-menu button {
+  color: #302d2a !important;
+  background: rgba(255,255,255,.42) !important;
+  border: 1px solid rgba(255,255,255,.7) !important;
+  font-weight: 600 !important;
+  min-height: 44px;
+}
+.hdos-field-theme .hdos-field-more-menu button:hover,
+.hdos-field-theme .hdos-field-more-menu button:focus-visible {
+  color: #8f1924 !important;
+  background: rgba(165,31,43,.09) !important;
+}
+.hdos-field-theme .hdos-field-more-menu button svg {
+  color: #a51f2b !important;
+  stroke: #a51f2b !important;
+}
