@@ -1174,9 +1174,8 @@ export class HDOSCentralStore {
     if (failedItems.length > 0 &&
         (!String(inspection.picaDepartment || '').trim() ||
          !String(inspection.picaPicName || '').trim() ||
-         !String(inspection.picaPicEmail || '').trim() ||
          !String(inspection.picaTargetDate || '').trim())) {
-      throw new Error('Temuan Tidak Sesuai wajib memiliki departemen, nama PIC, email akun PIC, dan target penyelesaian.');
+      throw new Error('Temuan Tidak Sesuai wajib memiliki departemen, nama PIC, dan target penyelesaian.');
     }
     const createdPicas: PICA[] = [];
 
