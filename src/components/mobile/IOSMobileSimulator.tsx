@@ -18,6 +18,7 @@ import {
   Sun,
   ShieldAlert,
   HardHat,
+  Activity,
   RefreshCw,
   Settings,
   LogOut,
@@ -40,6 +41,7 @@ import {
   AIModule,
   IncidentModule,
   ContractorModule,
+  HSEStatisticsModule,
   SyncModule,
   SettingsModule,
   RoleVerificationPanel,
@@ -51,7 +53,7 @@ interface IOSMobileSimulatorProps {
 
 export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout }) => {
   const store = useHDOSStore();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'inspection' | 'map' | 'repository' | 'pica' | 'hazard' | 'ai' | 'incident' | 'contractor' | 'sync' | 'settings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'inspection' | 'map' | 'repository' | 'pica' | 'hazard' | 'ai' | 'incident' | 'contractor' | 'hse-statistics' | 'sync' | 'settings'>('dashboard');
   const [islandExpanded, setIslandExpanded] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [online, setOnline] = useState(hdosSync.getIsOnline());
@@ -180,6 +182,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           {activeTab === 'ai' && canAccessModule(currentUser, 'ai') && <ModuleFrame module="ai"><AIModule /></ModuleFrame>}
           {activeTab === 'incident' && canAccessModule(currentUser, 'incident') && <ModuleFrame module="incident"><IncidentModule /></ModuleFrame>}
           {activeTab === 'contractor' && canAccessModule(currentUser, 'contractor') && <ModuleFrame module="contractor"><ContractorModule /></ModuleFrame>}
+          {activeTab === 'hse-statistics' && canAccessModule(currentUser, 'hse-statistics') && <ModuleFrame module="hse-statistics"><HSEStatisticsModule /></ModuleFrame>}
           {activeTab === 'sync' && canAccessModule(currentUser, 'sync') && <ModuleFrame module="sync"><SyncModule /></ModuleFrame>}
           {activeTab === 'settings' && canAccessModule(currentUser, 'settings') && <ModuleFrame module="settings"><SettingsModule /><RoleVerificationPanel /></ModuleFrame>}
           </Suspense>
@@ -193,6 +196,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
               ['incident', 'Investigasi Insiden', ShieldAlert],
               ['repository', 'Repository Dokumen', FolderGit2],
               ['contractor', 'Manajemen Kontraktor', HardHat],
+              ['hse-statistics', 'Statistik HSE', Activity],
               ['ai', 'Asisten HSE', Flame],
               ['sync', 'Sinkronisasi Data', RefreshCw],
               ['settings', 'Pengaturan', Settings],
