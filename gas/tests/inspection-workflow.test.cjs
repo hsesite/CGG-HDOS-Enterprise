@@ -19,13 +19,15 @@ test('built-in and Repository inspection flows require an evidence photo saved f
   assert.match(storeSource, /!inspection\.localPhotoId && !\(inspection\.photoFileId && inspection\.photoUrl\)/);
 });
 
-test('failed inspection findings require a real PICA owner and target date before local queueing', () => {
-  assert.match(moduleSource, /failedItems\.length > 0 &&[\s\S]*?picaDepartment\.trim\(\)[\s\S]*?picaPicName\.trim\(\)[\s\S]*?picaPicEmail\.trim\(\)[\s\S]*?picaTargetDate/);
-  assert.match(storeSource, /failedItems\.length > 0 &&[\s\S]*?inspection\.picaDepartment[\s\S]*?inspection\.picaPicName[\s\S]*?inspection\.picaPicEmail[\s\S]*?inspection\.picaTargetDate/);
-  assert.match(storeSource, /assignedToEmail: String\(inspection\.picaPicEmail \|\| ''\)\.trim\(\)\.toLowerCase\(\)/);
+test('failed inspection findings require PICA department, PIC name, and target date without email input', () => {
+  assert.match(moduleSource, /failedItems\\.length > 0 &&[\\s\\S]*?picaDepartment\\.trim\\(\\)[\\s\\S]*?picaPicName\\.trim\\(\\)[\\s\\S]*?picaTargetDate/);
+  assert.doesNotMatch(moduleSource, /picaPicEmail|Email akun PIC|email akun PIC/);
+  const addInspection = storeSource.slice(storeSource.indexOf('async addInspection'), storeSource.indexOf('async addHazard'));
+  assert.match(addInspection, /inspection\\.picaDepartment[\\s\\S]*?inspection\\.picaPicName[\\s\\S]*?inspection\\.picaTargetDate/);
+  assert.doesNotMatch(addInspection, /picaPicEmail/);
+  assert.doesNotMatch(addInspection, /email akun PIC/i);
   assert.doesNotMatch(storeSource, /PIC Belum Ditentukan/);
 });
-
 test('default inspection submit is duplicate guarded and always releases its submitting state', () => {
   const start = moduleSource.indexOf('const handleSubmit = async');
   const end = moduleSource.indexOf('\n  return (', start);
