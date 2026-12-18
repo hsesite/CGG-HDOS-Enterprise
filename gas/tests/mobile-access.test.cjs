@@ -32,7 +32,7 @@ test('mobile workspace returns to an authorized default when the active role los
 });
 
 test('mobile content rendering is guarded independently from navigation visibility', () => {
-  for (const moduleName of ['dashboard', 'inspection', 'map', 'repository', 'pica', 'hazard', 'ai', 'incident', 'contractor', 'sync', 'settings']) {
+  for (const moduleName of ['dashboard', 'inspection', 'map', 'repository', 'pica', 'hazard', 'ai', 'incident', 'contractor', 'hse-statistics', 'sync', 'settings']) {
     assert.ok(
       mobileSource.includes(`activeTab === '${moduleName}' && canAccessModule(currentUser, '${moduleName}') &&`),
       `Expected ${moduleName} mobile content to require authorization at render time`
@@ -61,7 +61,7 @@ test('operational modules are lazy-loaded for desktop and mobile workspaces', ()
     path.join(__dirname, '..', '..', 'src', 'components', 'layout', 'WindowWrapper.tsx'),
     'utf8'
   );
-  assert.equal((lazyModules.match(/lazy\(\(\) => import\(/g) || []).length, 12);
+  assert.equal((lazyModules.match(/lazy\(\(\) => import\(/g) || []).length, 13);
   assert.match(appSource, /from '\.\/components\/modules\/lazyModules'/);
   assert.match(mobileSource, /from '\.\.\/modules\/lazyModules'/);
   assert.match(wrapperSource, /<Suspense fallback=/);
