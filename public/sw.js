@@ -57,8 +57,8 @@ self.addEventListener('install', event => {
 
     const manifestUrl = new URL('manifest.webmanifest', scopeUrl).href;
     const iconUrls = [
-      new URL('icons/cgg-icon.svg?v=8', scopeUrl).href,
-      new URL('logo-cgg.jpeg?v=8', scopeUrl).href
+      new URL('icons/cgg-icon.svg?v=9', scopeUrl).href,
+      new URL('logo-cgg.jpeg?v=9', scopeUrl).href
     ];
     await Promise.all([manifestUrl, ...iconUrls].map(async url => {
       try {
