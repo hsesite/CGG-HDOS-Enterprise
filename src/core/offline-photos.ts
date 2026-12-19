@@ -29,8 +29,8 @@ export async function saveOfflineOperationalPhoto(file: File): Promise<string> {
   if (typeof window === 'undefined' || !window.indexedDB) {
     throw new Error('Penyimpanan foto offline memerlukan IndexedDB pada perangkat ini. Foto belum disimpan.');
   }
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
-    throw new Error('Foto harus JPG, PNG, atau WEBP dengan ukuran maksimal 5 MB.');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
+    throw new Error('Foto harus JPG, PNG, atau WEBP dengan ukuran maksimal 10 MB.');
   }
   const owner = getPhotoOwner();
   const id = `photo-${crypto.randomUUID()}`;
@@ -56,8 +56,8 @@ export async function uploadOfflineOperationalPhoto(photo: OfflineOperationalPho
   if (photo.ownerUserId !== owner.userId || photo.ownerCompanyCode !== owner.companyCode) {
     throw new Error('Foto lokal bukan milik akun aktif. Sinkronisasi dihentikan untuk mencegah kebocoran data.');
   }
-  if (!(photo.blob instanceof Blob) || photo.blob.size <= 0 || photo.blob.size > 5 * 1024 * 1024) {
-    throw new Error('Berkas foto lokal tidak valid atau melebihi 5 MB.');
+  if (!(photo.blob instanceof Blob) || photo.blob.size <= 0 || photo.blob.size > 10 * 1024 * 1024) {
+    throw new Error('Berkas foto lokal tidak valid atau melebihi 10 MB.');
   }
   const uploaded = await hseApi.uploadOperationalPhoto({
     fileName: photo.fileName,
