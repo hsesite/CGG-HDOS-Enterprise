@@ -322,8 +322,17 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         /(keterangan|catatan|remarks?)/i,
       ];
       const anchors: number[] = [];
+      const questionHeader = positioned.find(item =>
+        /(hal.?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|uraian pemeriksaan)/i.test(item.text.trim())
+      );
       for (let column = 0; column < headerTerms.length; column++) {
-        const match = positioned.find(item => headerTerms[column].test(item.text.trim()));
+        const candidates = positioned.filter(item =>
+          headerTerms[column].test(item.text.trim()) &&
+          (!questionHeader || Math.abs(item.y - questionHeader.y) <= 36)
+        );
+        const match = candidates.sort((a,b) =>
+          Math.abs(a.y - (questionHeader?.y || a.y)) - Math.abs(b.y - (questionHeader?.y || b.y))
+        )[0];
         if (match) anchors.push(match.x);
       }
       const detectedAnchors = [...new Set(anchors)].sort((a,b)=>a-b);
