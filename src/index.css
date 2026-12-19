@@ -2001,3 +2001,37 @@
 .hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] span {
   color: #9f1f2c !important;
 }
+
+
+/* Field-device stability override: avoid repeated GPU compositing during scroll,
+   modal display, PDF rendering, and photo selection on mobile browsers. */
+@media (max-width: 767px) {
+  .hdos-field-theme *,
+  .hdos-field-theme *::before,
+  .hdos-field-theme *::after {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .hdos-field-theme .hdos-mobile-content .apple-glass,
+  .hdos-field-theme .hdos-mobile-content .apple-glass-card,
+  .hdos-field-theme .hdos-mobile-content section,
+  .hdos-field-theme .hdos-mobile-content article,
+  .hdos-field-theme .hdos-iphone-tabbar,
+  .hdos-field-theme .hdos-dynamic-island {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,.10) !important;
+  }
+  .hdos-field-theme .hdos-mobile-content .hdos-module-frame {
+    animation: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .hdos-field-theme .hdos-mobile-content button:active,
+  .hdos-field-theme .hdos-mobile-content [role="button"]:active {
+    transform: none !important;
+  }
+}
