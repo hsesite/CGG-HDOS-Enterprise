@@ -199,7 +199,7 @@ const normalizeCell = (value: unknown): string =>
   normalizeText(String(value ?? '')).replace(/\s+/g, ' ').trim();
 
 const isChecklistHeader = (cells: string[]): boolean =>
-  cells.some((cell) => /(hal.?hal yang diperiksa|hal yang diperiksa|item(?: pemeriksaan| yang diperiksa)?|uraian pemeriksaan|check.?list|inspection item|pemeriksaan|pertanyaan)/i.test(cell));
+  cells.some((cell) => /(hal.?hal yang diperiksa|hal yang diperiksa|item(?: pemeriksaan| yang diperiksa)?|uraian pemeriksaan|check.?list|inspection item)/i.test(cell));
 
 const isHeaderNoise = (value: string): boolean =>
   /^(no\.?|nomor|item|hal.?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|uraian pemeriksaan|checklist|kondisi|kondisi aktual|hasil|ok|not ok|yes|no|ya|tidak|kode bahaya|tingkat risiko|tingkat resiko|risiko|resiko|keterangan|catatan|remarks?)$/i.test(value.trim());
@@ -273,6 +273,7 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker.default;
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const tables: SourceTable[] = [];
+  let previousAnchors: number[] = [];
   try {
     for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
       const page = await pdf.getPage(pageNo);
@@ -307,7 +308,9 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         const match = positioned.find(item => headerTerms[column].test(item.text.trim()));
         if (match) anchors.push(match.x);
       }
-      const sortedAnchors = [...new Set(anchors)].sort((a,b)=>a-b);
+      const detectedAnchors = [...new Set(anchors)].sort((a,b)=>a-b);
+      if (detectedAnchors.length >= 2) previousAnchors = detectedAnchors;
+      const sortedAnchors = detectedAnchors.length >= 2 ? detectedAnchors : previousAnchors;
       const hasUsefulColumns = sortedAnchors.length >= 2;
       const ordered = visualRows.sort((a,b)=>b.y-a.y).map(row => {
         const sorted = row.cells.sort((a,b)=>a.x-b.x);
@@ -322,7 +325,11 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         }
         return cells;
       });
-      if (ordered.some(isChecklistHeader)) tables.push({name:'PDF page ' + pageNo,rows:ordered});
+      const hasHeader = ordered.some(isChecklistHeader);
+      const hasNumberedContinuation = ordered.some(row => row.some(cell => /^\\s*\\d{1,3}[.)]?\\s*$/.test(cell)));
+      if (hasHeader || (hasUsefulColumns && hasNumberedContinuation)) {
+        tables.push({name:'PDF page ' + pageNo,rows:ordered});
+      }
     }
   } finally {
     await pdf.destroy();
