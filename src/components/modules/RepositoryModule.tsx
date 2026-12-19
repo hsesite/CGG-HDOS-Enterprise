@@ -341,6 +341,7 @@ export const RepositoryModule: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
+  const [mobileActionDoc, setMobileActionDoc] = useState<DocumentItem | null>(null);
   const [modalNewDocOpen, setModalNewDocOpen] = useState(false);
   const [modalBulkUploadOpen, setModalBulkUploadOpen] = useState(false);
   const [bulkItems, setBulkItems] = useState<Array<{ id: string; file: File; title: string; category: DocumentItem['category']; number: string; preview: DocumentRegisterPreview; status: 'READY' | 'UPLOADING' | 'SUCCESS' | 'FAILED' | 'DUPLICATE'; message?: string }>>([]);
@@ -1481,6 +1482,10 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
                   role="button"
                   tabIndex={0}
                   onClick={() => {
+                    if (window.matchMedia('(max-width: 767px)').matches) {
+                      setMobileActionDoc(doc);
+                      return;
+                    }
                     setSelectedDoc(doc);
                     setReviewContentConfirmed(false);
                     setReviewReferencesConfirmed(false);
@@ -1489,6 +1494,10 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
+                      if (window.matchMedia('(max-width: 767px)').matches) {
+                        setMobileActionDoc(doc);
+                        return;
+                      }
                       setSelectedDoc(doc);
                     }
                   }}
@@ -1651,6 +1660,75 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
           )}
         </div>
       </div>
+
+      {mobileActionDoc && (
+        <div
+          className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aksi dokumen SMKP"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setMobileActionDoc(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-white/15 bg-[#171b21] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#A855F7]">Dokumen SMKP</p>
+                <h3 className="mt-1 text-sm font-bold text-white leading-snug">{mobileActionDoc.title}</h3>
+                <p className="mt-1 text-[10px] text-neutral-400">{mobileActionDoc.docNumber} · Rev {mobileActionDoc.revision}</p>
+              </div>
+              <button type="button" onClick={() => setMobileActionDoc(null)} className="shrink-0 rounded-lg p-2 text-neutral-400 hover:bg-white/10 hover:text-white" aria-label="Tutup pilihan dokumen">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const doc = mobileActionDoc;
+                setMobileActionDoc(null);
+                void handlePreviewOriginal(doc);
+              }}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-left text-sm font-semibold text-sky-100"
+            >
+              <FileText className="h-5 w-5 shrink-0" />
+              <span><span className="block">Buka File Asli</span><span className="mt-0.5 block text-[10px] font-normal text-sky-200/70">Tampilkan dokumen tanpa mencari tombol di bawah</span></span>
+            </button>
+            {isCGGAccount && (
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => {
+                  const doc = mobileActionDoc;
+                  setMobileActionDoc(null);
+                  void handleDownloadDoc(doc);
+                }}
+                className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-3 text-left text-sm font-semibold text-purple-100 disabled:opacity-50"
+              >
+                <Download className="h-5 w-5 shrink-0" />
+                <span>{downloading ? 'Menyiapkan unduhan...' : 'Unduh Dokumen'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDoc(mobileActionDoc);
+                setReviewContentConfirmed(false);
+                setReviewReferencesConfirmed(false);
+                setReviewCriticalityConfirmed(false);
+                setMobileActionDoc(null);
+              }}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-semibold text-neutral-200"
+            >
+              <ClipboardList className="h-5 w-5 shrink-0" />
+              <span>Lihat Detail Dokumen</span>
+            </button>
+            <button type="button" onClick={() => setMobileActionDoc(null)} className="min-h-11 w-full rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-neutral-400">
+              Batal
+            </button>
+          </div>
+        </div>
+      )}
 
       {previewingOriginal && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-5 bg-black/85 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Pratinjau file asli">
