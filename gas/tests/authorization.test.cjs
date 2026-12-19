@@ -2404,7 +2404,9 @@ test('GAS readiness validates required sheet headers without exposing configurat
     recentSuccessfulBackup: true,
     backupReady: true,
     missingSheetCount: 0,
-    invalidSchemaSheetCount: 0
+    missingSheets: [],
+    invalidSchemaSheetCount: 0,
+    invalidSchemaSheets: []
   });
   assert.equal(JSON.stringify(ready).includes('test-sheet-id'), false);
   assert.equal(JSON.stringify(ready).includes('test-client.apps'), false);
