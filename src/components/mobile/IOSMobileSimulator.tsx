@@ -99,7 +99,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
   // Match desktop authorization and reset stale mobile tabs after role changes.
   useEffect(() => {
     if (!canAccessModule(currentUser, activeTab)) {
-      navigateToTab('dashboard');
+      setActiveTab('dashboard');
       setMoreOpen(false);
     }
   }, [currentUser?.id, currentUser?.roleVerified, roleKey, activeTab]);
