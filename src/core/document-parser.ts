@@ -414,7 +414,7 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
         const sorted = row.items.slice().sort((a, b) => a.x - b.x);
         for (const item of sorted) {
           if (item.x > pageWidth * 0.24) continue;
-          const match = item.text.match(/^\s*(\d{1,2})[.)]?\s*(.*)$/);
+          const match = item.text.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/);
           if (!match) continue;
           const number = Number(match[1]);
           if (number < 1 || number > 100) continue;
@@ -437,9 +437,10 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
         const start = uniqueRows[index];
         const endRow = uniqueRows[index + 1]?.rowIndex ?? visualRows.length;
         const questionParts: string[] = [];
+        const seenParts = new Set<string>();
         let hazardCode: string | undefined;
 
-        if (start.inlineText) questionParts.push(start.inlineText);
+        if (start.inlineText) { questionParts.push(start.inlineText); seenParts.add(start.inlineText.toLocaleLowerCase('id-ID')); }
         for (let rowIndex = start.rowIndex; rowIndex < endRow; rowIndex += 1) {
           const row = visualRows[rowIndex];
           for (const item of row.items.slice().sort((a, b) => a.x - b.x)) {
@@ -451,12 +452,13 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
               hazardCode = value.toUpperCase();
               continue;
             }
-            const leadingNumber = value.match(/^\s*(\d{1,2})[.)]?\s*(.*)$/);
+            const leadingNumber = value.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/);
             const cleaned = leadingNumber ? leadingNumber[2].trim() : value;
             if (!cleaned || /^(?:shift|hari\s*&?\s*tanggal|inspektor|head department|project manager|ktt|nama)\b/i.test(cleaned)) continue;
             // Ignore the short signature / metadata columns on the second page.
             if (item.x < start.numberX + 8) continue;
-            if (questionParts[questionParts.length - 1] !== cleaned) questionParts.push(cleaned);
+            const partKey = cleaned.toLocaleLowerCase('id-ID');
+            if (!seenParts.has(partKey)) { questionParts.push(cleaned); seenParts.add(partKey); }
           }
         }
 
