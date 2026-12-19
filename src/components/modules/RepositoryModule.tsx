@@ -890,29 +890,29 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   };
 
   const handleDeleteDocument = async (doc: DocumentItem) => {
-    const sessionSnapshot = captureRepositorySession();
-    if (!isRepositoryAdmin) {
-      setErrorMessage('Penghapusan dokumen hanya dapat dilakukan oleh Admin CGG atau Admin Perusahaan.');
-      return;
-    }
-    const confirmed = window.confirm(
-      `Hapus dokumen ${doc.docNumber} — ${doc.title}? Formulir digital terkait juga dihapus. Riwayat pemeriksaan yang sudah selesai tetap dipertahankan.`
-    );
-    if (!confirmed) return;
-
-    resetMessages();
-    setDeleting(true);
+    // Put every operation, including session capture and confirmation, inside the
+    // guarded handler so a browser/session exception is shown in the Repository UI.
     try {
-      // The central store handles cloud acknowledgment online and durable
-      // queueing offline before removing local Repository metadata.
+      const confirmed = window.confirm(
+        `Hapus dokumen ${doc.docNumber} — ${doc.title}? Formulir digital terkait juga dihapus. Riwayat pemeriksaan yang sudah selesai tetap dipertahankan.`
+      );
+      if (!confirmed) return;
+
+      const sessionSnapshot = captureRepositorySession();
+      if (!isRepositoryAdmin) {
+        throw new Error('Penghapusan dokumen hanya dapat dilakukan oleh Admin CGG atau Admin Perusahaan.');
+      }
+
+      resetMessages();
+      setDeleting(true);
+      console.info('[RepositoryModule] Memulai penghapusan dokumen:', doc.id, doc.docNumber);
       await store.deleteDocument(doc.id);
       assertRepositorySessionCurrent(sessionSnapshot);
       setSelectedDoc(store.documents.find((item) => item.id !== doc.id) || null);
       setSuccessMessage(`Dokumen ${doc.docNumber} berhasil dihapus.`);
     } catch (error) {
-      if (isRepositorySessionCurrent(sessionSnapshot)) {
-        setErrorMessage(`Dokumen gagal dihapus: ${getErrorMessage(error)}`);
-      }
+      console.error('[RepositoryModule] Penghapusan dokumen gagal:', error);
+      setErrorMessage(`Dokumen gagal dihapus: ${getErrorMessage(error)}`);
     } finally {
       setDeleting(false);
     }
