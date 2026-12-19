@@ -324,7 +324,7 @@ export const InspectionModule: React.FC = () => {
       setSuccessMessage(
         `Inspeksi ${newInspection.code} tersimpan di perangkat. Foto bukti menunggu sinkronisasi. ${failedItems.length > 0 ? 'PICA otomatis ditugaskan kepada ' + picaPicName + '.' : 'Seluruh item memenuhi standar.'}`
       );
-      setInspectionPhoto(null);
+      setInspectionPhotos([]);
       setPicaDepartment('');
       setPicaPicName('');
      
