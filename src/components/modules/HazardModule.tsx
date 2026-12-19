@@ -20,7 +20,7 @@ import { getCurrentUser } from '../../core/auth-utils';
 import { saveOfflineOperationalPhoto, OfflineOperationalPhoto } from '../../core/offline-photos';
 import { hdosDB } from '../../core/db';
 import { hseApi } from '../../core/api';
-import { PhotoSourcePicker } from '../common/PhotoSourcePicker';
+import { PhotoSourcePicker, PhotoPreviewGrid } from '../common/PhotoSourcePicker';
 import { SearchableSelect } from '../common/SearchableSelect';
 
 export const HazardModule: React.FC = () => {
@@ -258,6 +258,7 @@ export const HazardModule: React.FC = () => {
                 <div>
                   <label className="block text-xs font-medium text-neutral-300 mb-1">Foto bukti temuan * (JPG/PNG/WEBP, total maksimal 10 MB)</label>
                   <PhotoSourcePicker onFilesSelected={(files) => setHazardPhotos(previous => { const next = [...previous, ...files]; const total = next.reduce((sum, file) => sum + file.size, 0); if (total > 10 * 1024 * 1024) { window.alert('Total seluruh foto maksimal 10 MB. Foto tambahan tidak ditambahkan.'); return previous; } return next; })} />
+                  <PhotoPreviewGrid files={hazardPhotos} onRemove={(index) => setHazardPhotos(previous => previous.filter((_, photoIndex) => photoIndex !== index))} disabled={submitting} accent="red" />
                   <p className="mt-1 text-[10px] text-neutral-500">{hazardPhotos.length ? `${hazardPhotos.length} foto dipilih · ${(hazardPhotos.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(2)} MB dari 10 MB` : 'Pilih beberapa foto dari galeri atau tambahkan foto dari kamera. Total maksimal 10 MB.'}</p>
                 </div>
                 <div>
