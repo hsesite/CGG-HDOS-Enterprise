@@ -390,7 +390,7 @@ function getDocumentRegisterSheetName_(document) {
   if (/PRODUKSI|PRODUCTION/.test(department)) return 'Produksi';
   if (/^MPE$/.test(department)) return 'MPE';
   if (/EKSPLORASI|EXPLORATION/.test(department)) return 'Eksplorasi';
-  if (/^QAQC$|QA\\/QC/.test(department)) return 'QAQC';
+  if (/^QAQC$|QA\/QC/.test(department)) return 'QAQC';
   if (/^HRGA$/.test(department)) return 'HRGA';
   if (/^SHIPPING$/.test(department)) return 'Shipping';
   if (/EXREL|EXTERNAL RELATION/.test(department)) return 'Exrel';
