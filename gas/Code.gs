@@ -722,6 +722,191 @@ function syncDocumentAuditRegister_(document, actor, eventType, reason) {
   return Object.assign({}, record, { workbookSync: workbookSync });
 }
 
+
+function legacyRegisterValue_(row, columns, key) {
+  const column = columns[key];
+  return column ? row[column - 1] : '';
+}
+
+function legacyRegisterRevision_(row, columns) {
+  const found = [];
+  ['0', '1', '2', '3', '4'].forEach(function(revision) {
+    const column = columns['revision' + revision];
+    if (!column) return;
+    const value = row[column - 1];
+    const text = String(value === undefined || value === null ? '' : value).trim().toUpperCase();
+    if (value === true || (text && text !== '-' && text !== 'FALSE' && text !== '0')) found.push(revision);
+  });
+  return found.length === 1 ? found[0] : (found.length > 1 ? 'REVIEW_MULTIPLE_REVISION_MARKERS' : '');
+}
+
+function legacyDocumentId_(sheetName, rowNumber, number, title, revision) {
+  const key = [sheetName, normalizeRegisterHeader_(number), normalizeRegisterHeader_(title), revision, rowNumber].join('|');
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, key, Utilities.Charset.UTF_8);
+  return 'DOC-LEGACY-' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '').slice(0, 24);
+}
+
+function findLegacyCanonicalDuplicate_(canonicalSheet, registerSheet, number, title, revision) {
+  const lastRow = canonicalSheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const values = canonicalSheet.getRange(2, 1, lastRow - 1, DOCUMENT_REGISTER_HEADERS_.length).getValues();
+  const wantedNumber = normalizeRegisterHeader_(number);
+  const wantedTitle = normalizeRegisterHeader_(title);
+  const wantedRevision = normalizeRegisterHeader_(revision);
+  for (let i = 0; i < values.length; i += 1) {
+    const row = values[i];
+    if (String(row[20] || '') !== registerSheet) continue;
+    if (normalizeRegisterHeader_(row[5]) !== wantedTitle) continue;
+    if (normalizeRegisterHeader_(row[6]) !== wantedNumber) continue;
+    if (normalizeRegisterHeader_(row[7]) !== wantedRevision) continue;
+    return i + 2;
+  }
+  return 0;
+}
+
+/**
+ * One-time, non-destructive import of existing workbook register rows.
+ * It reads the existing department/register tabs and appends normalized
+ * records to document_register. It never edits or deletes source rows.
+ * Rows without both a title and document number are not silently invented.
+ */
+function importLegacyWorkbookRegistersToCanonical() {
+  const ss = getSpreadsheet_();
+  ensureDocumentAuditSheets_(ss);
+  const canonical = ss.getSheetByName('document_register');
+  const actor = {
+    id: 'SYSTEM-LEGACY-IMPORT',
+    email: 'system@hdos.local',
+    displayName: 'HDOS Legacy Workbook Import'
+  };
+  const sourceTabs = [
+    'HSE', 'SOP ENG', 'SOP OPS', 'SOP PLT', 'Memo HSE',
+    'Register Standard', 'BAST-HSE', 'STD TRAINING', 'Register JSA',
+    'SNI REGISTER', 'ENV', 'Produksi', 'MPE', 'Eksplorasi',
+    'QAQC', 'MAS', 'HRGA', 'Shipping', 'Exrel'
+  ];
+  const summary = {
+    imported: 0,
+    duplicates: 0,
+    skipped: 0,
+    missingTabs: [],
+    invalidHeaders: [],
+    bySheet: {}
+  };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    sourceTabs.forEach(function(sheetName) {
+      const source = ss.getSheetByName(sheetName);
+      if (!source) {
+        summary.missingTabs.push(sheetName);
+        return;
+      }
+      const header = findDocumentWorkbookHeader_(source);
+      if (!header) {
+        summary.invalidHeaders.push(sheetName);
+        return;
+      }
+      const lastRow = source.getLastRow();
+      if (lastRow <= header.row) {
+        summary.bySheet[sheetName] = { imported: 0, duplicates: 0, skipped: 0 };
+        return;
+      }
+      const rows = source.getRange(header.row + 1, 1, lastRow - header.row, header.width).getValues();
+      const counts = { imported: 0, duplicates: 0, skipped: 0 };
+      rows.forEach(function(row, index) {
+        const sourceRowNumber = header.row + 1 + index;
+        const title = normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'title'), '');
+        const number = normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'number'), '');
+        const titleUpper = title.toUpperCase();
+        if ((!title && !number) || /^(SUB TOTAL|TOTAL|GRAND TOTAL|JUMLAH)$/.test(titleUpper)) {
+          counts.skipped += 1;
+          summary.skipped += 1;
+          return;
+        }
+        if (!title || !number) {
+          counts.skipped += 1;
+          summary.skipped += 1;
+          return;
+        }
+        const revision = legacyRegisterRevision_(row, header.columns);
+        const duplicateRow = findLegacyCanonicalDuplicate_(canonical, sheetName, number, title, revision);
+        if (duplicateRow) {
+          counts.duplicates += 1;
+          summary.duplicates += 1;
+          return;
+        }
+        const id = legacyDocumentId_(sheetName, sourceRowNumber, number, title, revision);
+        const now = new Date().toISOString();
+        const department = normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'department'), sheetName);
+        const docType = normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'type'), '');
+        const issues = [
+          'Data dimigrasikan dari register workbook lama; verifikasi terhadap dokumen sumber.',
+          'Berkas sumber belum ditautkan ke Google Drive Repository.'
+        ];
+        if (!revision || revision === 'REVIEW_MULTIPLE_REVISION_MARKERS') {
+          issues.push('Revisi belum dapat dipastikan dari penanda kolom revisi 0–4.');
+        }
+        const record = {
+          documentId: id,
+          department: department,
+          registerNo: legacyRegisterValue_(row, header.columns, 'no'),
+          documentLevel: normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'level'), ''),
+          documentType: docType,
+          title: title,
+          documentNumber: number,
+          revisionStatus: revision,
+          approvalDate: legacyRegisterValue_(row, header.columns, 'approvalDate'),
+          remarks: normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'remarks'), ''),
+          weight: auditNumber_(legacyRegisterValue_(row, header.columns, 'weight')),
+          activeWeight: auditNumber_(legacyRegisterValue_(row, header.columns, 'activeWeight')),
+          softCopy: legacyRegisterValue_(row, header.columns, 'softCopy'),
+          hardCopy: legacyRegisterValue_(row, header.columns, 'hardCopy'),
+          planDistribution: auditNumber_(legacyRegisterValue_(row, header.columns, 'plan')),
+          actualDistribution: auditNumber_(legacyRegisterValue_(row, header.columns, 'actual')),
+          distributedTo: normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'distributedTo'), ''),
+          user: normalizeAuditText_(legacyRegisterValue_(row, header.columns, 'user'), ''),
+          companyCode: 'CGG',
+          parentCompanyCode: '',
+          registerSheet: sheetName,
+          sourceFileName: '',
+          sourceMimeType: '',
+          sourceDriveFileId: '',
+          sourceSha256: '',
+          repositoryStatus: 'LEGACY_REGISTER_ONLY',
+          auditReadiness: 'INCOMPLETE',
+          validationIssues: issues.join('; ') + ' Sumber: ' + sheetName + ' baris ' + sourceRowNumber,
+          uploadedAt: now,
+          updatedAt: now,
+          createdBy: actor.id,
+          ownerUserId: ''
+        };
+        const values = [
+          record.documentId, record.department, record.registerNo, record.documentLevel,
+          record.documentType, record.title, record.documentNumber, record.revisionStatus,
+          record.approvalDate, record.remarks, record.weight, record.activeWeight,
+          record.softCopy, record.hardCopy, record.planDistribution, record.actualDistribution,
+          record.distributedTo, record.user, record.companyCode, record.parentCompanyCode,
+          record.registerSheet, record.sourceFileName, record.sourceMimeType,
+          record.sourceDriveFileId, record.sourceSha256, record.repositoryStatus,
+          record.auditReadiness, record.validationIssues, record.uploadedAt, record.updatedAt,
+          record.createdBy, record.ownerUserId
+        ];
+        canonical.appendRow(values);
+        appendDocumentRegisterHistory_(id, 'LEGACY_WORKBOOK_IMPORT', actor, record.companyCode,
+          null, record, 'Impor non-destruktif dari ' + sheetName + ' baris ' + sourceRowNumber + '.');
+        counts.imported += 1;
+        summary.imported += 1;
+      });
+      summary.bySheet[sheetName] = counts;
+    });
+    SpreadsheetApp.flush();
+    return summary;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function backfillDocumentAuditRegister() {
   const documents = readAll_('repository');
   const actor = { id: 'SYSTEM-BACKFILL', email: 'system@hdos.local', displayName: 'HDOS Audit Register Migration' };
