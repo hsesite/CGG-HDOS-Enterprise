@@ -546,7 +546,7 @@ function syncDocumentWorkbookTab_(record) {
   const effectiveRecord = Object.assign({}, record);
   if (rowNumber && header.columns.no) {
     effectiveRecord.registerNo = sheet.getRange(rowNumber, header.columns.no).getValue();
-  } else if (!effectiveRecord.registerNo && header.columns.no) {
+  } else if (!effectiveRecord.registerNoExplicit && header.columns.no) {
     const lastDataRow = sheet.getLastRow();
     const existingNos = lastDataRow > header.row
       ? sheet.getRange(header.row + 1, header.columns.no, lastDataRow - header.row, 1).getValues().map(row => Number(row[0])).filter(Number.isFinite)
@@ -646,6 +646,7 @@ function syncDocumentAuditRegister_(document, actor, eventType, reason) {
     documentId: id,
     department: department,
     registerNo: registerNo,
+    registerNoExplicit: auditNumber_(control.registerNo) !== '',
     documentLevel: normalizeAuditText_(control.documentLevel, 'BELUM DITETAPKAN'),
     documentType: docType,
     title: normalizeAuditText_(document.title, 'TANPA JUDUL'),
