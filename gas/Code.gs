@@ -1097,7 +1097,7 @@ function createRepositoryDocument_(input, bytes, fileMetadata, companyCode, pare
   // upload into a retryable failure that could create duplicate Drive files.
   try { syncDocumentAuditRegister_(document, user, 'CREATED', 'Dokumen diunggah ke Central Repository.'); }
   catch (registerError) { console.error('[HDOS Repository] Dokumen tersimpan tetapi register audit gagal diperbarui; jalankan backfillDocumentAuditRegister().', registerError); }
-  try { logAudit_(user, 'CREATE', 'repository', id, { documentNumber: document.docNumber, sourceSha256: document.sourceSha256 }); }
+  try { logAudit_(user, 'CREATE', 'repository', id); }
   catch (auditError) { console.error('[HDOS Repository] Dokumen tersimpan tetapi audit log gagal dicatat.', auditError); }
   return publicRepositoryDocument_(document);
 }
