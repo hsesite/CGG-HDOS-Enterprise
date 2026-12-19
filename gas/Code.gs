@@ -1543,7 +1543,7 @@ function handleRoute_(
       if (!rowNumber) return error_(404, 'Area tidak ditemukan.');
       const duplicate = readAll_('locations').some(function(area) { return String(area.id) !== id && String(area.name || '').trim().toLowerCase() === name.toLowerCase() && String(area.zoneType || '').toUpperCase() === zoneType; });
       if (duplicate) return error_(409, 'Area dengan nama dan kategori yang sama sudah terdaftar.');
-      const current = readRecordAtRow_(sheet, rowNumber, ENTITY_SCHEMAS.locations);
+      const current = readAll_('locations').find(function(area) { return String(area.id) === id; }) || {};
       updated = Object.assign({}, current, { name:name, zoneType:zoneType, utm:String(input.utm || '').trim(), lat:lat, lng:lng, description:String(input.description || '').trim(), updatedAt:new Date().toISOString() });
       sheet.getRange(rowNumber, 1, 1, ENTITY_SCHEMAS.locations.length).setValues([buildEntityRow_('locations', updated, ENTITY_SCHEMAS.locations)]);
       SpreadsheetApp.flush();
