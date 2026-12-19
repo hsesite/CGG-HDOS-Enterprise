@@ -243,7 +243,7 @@ const buildItemsFromTables = (tables: SourceTable[]): ExtractedChecklistItem[] =
       const continuationText = normalizeCell(row[questionCol]);
       const previous = dataRows[dataRows.length - 1];
       if (numberIndex >= 0 && !isNumbered && previous && continuationText &&
-          !/^\d{1,3}[.)]?$/.test(normalizeCell(previous[numberIndex]))) {
+          /^\d{1,3}[.)]?$/.test(normalizeCell(previous[numberIndex]))) {
         previous[questionCol] = [previous[questionCol], continuationText].filter(Boolean).join(' ');
         if (hazardIndex >= 0 && !previous[hazardIndex]) previous[hazardIndex] = row[hazardIndex] || '';
       } else {
