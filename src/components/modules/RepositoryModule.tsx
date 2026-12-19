@@ -171,7 +171,14 @@ const parseDocumentRegister = (
   category: DocumentItem['category'],
   title: string
 ): DocumentRegisterPreview => {
-  const normalized = text.replace(/\u00a0/g, ' ').replace(/\r/g, '\n');
+  const normalized = text
+    .replace(/\u00a0/g, ' ')
+    .replace(/\r/g, '\n')
+    // PDF text extraction may insert spaces around visual separators or return
+    // typographic slash/dash characters. Canonicalize them before register matching.
+    .replace(/[／⁄]/g, '/')
+    .replace(/[‐‑‒–—−]/g, '-')
+    .replace(/\s*([/._-])\s*/g, '$1');
   // Match the full register label (for example, "No Dok" or "Nomor Dokumen")
   // before capturing its value. The older expression could mistake the word
   // "Dok" in the label itself for the document number.
