@@ -35,7 +35,7 @@ export const HazardModule: React.FC = () => {
   const [actionTaken, setActionTaken] = useState('');
   const [picaDepartment, setPicaDepartment] = useState('');
   const [picaPicName, setPicaPicName] = useState('');
-  const [hazardPhoto, setHazardPhoto] = useState<File | null>(null);
+  const [hazardPhotos, setHazardPhotos] = useState<File[]>([]);
   const [severity, setSeverity] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [likelihood, setLikelihood] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [submitting, setSubmitting] = useState(false);
@@ -88,12 +88,13 @@ export const HazardModule: React.FC = () => {
       window.alert('Departemen tujuan dan nama PIC wajib diisi.');
       return;
     }
-    if (!hazardPhoto) {
+    if (hazardPhotos.length === 0) {
       window.alert('Foto bukti temuan bahaya wajib dilampirkan sebelum laporan disimpan.');
       return;
     }
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(hazardPhoto.type) || hazardPhoto.size > 5 * 1024 * 1024) {
-      window.alert('Foto harus JPG, PNG, atau WEBP dengan ukuran maksimal 5 MB.');
+    const totalPhotoBytes = hazardPhotos.reduce((sum, file) => sum + file.size, 0);
+    if (hazardPhotos.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size <= 0 || file.size > 10 * 1024 * 1024) || totalPhotoBytes > 10 * 1024 * 1024) {
+      window.alert('Foto harus JPG, PNG, atau WEBP. Total seluruh foto dalam satu laporan maksimal 10 MB.');
       return;
     }
 
@@ -101,7 +102,8 @@ export const HazardModule: React.FC = () => {
     setSubmitting(true);
     try {
       // Save the photo in IndexedDB first; cloud upload is handled by queue replay.
-      const localPhotoId = await saveOfflineOperationalPhoto(hazardPhoto);
+      const localPhotoIds: string[] = [];
+      for (const file of hazardPhotos) localPhotoIds.push(await saveOfflineOperationalPhoto(file));
       const newHaz = await createHazardAction({
         title,
         category,
@@ -114,7 +116,8 @@ export const HazardModule: React.FC = () => {
         actionTaken,
         picaDepartment: picaDepartment.trim(),
         picaPicName: picaPicName.trim(),
-        localPhotoId,
+        localPhotoId: localPhotoIds[0],
+        localPhotoIds,
         aiDetected: false,
       });
 
@@ -125,7 +128,7 @@ export const HazardModule: React.FC = () => {
       setActionTaken('');
       setPicaDepartment('');
       setPicaPicName('');
-      setHazardPhoto(null);
+      setHazardPhotos([]);
       setTimeout(() => { setSuccessMsg(''); setActiveTab('register'); }, 2000);
     } catch (error) {
       console.error('[HazardModule] Gagal mengunggah foto atau menyimpan laporan:', error);
@@ -253,9 +256,9 @@ export const HazardModule: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-neutral-300 mb-1">Foto bukti temuan * (JPG/PNG/WEBP, maks. 5 MB)</label>
-                  <PhotoSourcePicker onFileSelected={setHazardPhoto} />
-                  <p className="mt-1 text-[10px] text-neutral-500">{hazardPhoto ? `Terpilih: ${hazardPhoto.name}` : 'Pilih foto dari galeri atau ambil foto langsung. Foto tersimpan di perangkat dan menunggu sinkronisasi bila offline.'}</p>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Foto bukti temuan * (JPG/PNG/WEBP, total maksimal 10 MB)</label>
+                  <PhotoSourcePicker onFilesSelected={(files) => setHazardPhotos(previous => { const next = [...previous, ...files]; const total = next.reduce((sum, file) => sum + file.size, 0); if (total > 10 * 1024 * 1024) { window.alert('Total seluruh foto maksimal 10 MB. Foto tambahan tidak ditambahkan.'); return previous; } return next; })} />
+                  <p className="mt-1 text-[10px] text-neutral-500">{hazardPhotos.length ? `${hazardPhotos.length} foto dipilih · ${(hazardPhotos.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(2)} MB dari 10 MB` : 'Pilih beberapa foto dari galeri atau tambahkan foto dari kamera. Total maksimal 10 MB.'}</p>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-neutral-300 mb-1">
