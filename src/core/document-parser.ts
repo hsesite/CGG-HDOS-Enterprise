@@ -75,7 +75,7 @@ export async function extractDocumentText(
           )
           .filter(Boolean)
           .join('\n');
-        pages.push(`Halaman ${pageNumber}\\n${pageText}`);
+        pages.push(`Halaman ${pageNumber}\n${pageText}`);
       }
     } finally {
       await pdf.destroy();
@@ -318,7 +318,7 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         /^(no\.?|nomor)$/i,
         /(hal.?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|uraian pemeriksaan)/i,
         /(kondisi|hasil|aktual)/i,
-        /(tingkat|kode)\s*(risiko|resiko|bahaya)/i,
+        /^(tingkat|kode)$/i,
         /(keterangan|catatan|remarks?)/i,
       ];
       const anchors: number[] = [];
