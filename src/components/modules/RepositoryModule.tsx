@@ -960,8 +960,10 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const handlePreviewOriginal = async (doc: DocumentItem) => {
     const sessionSnapshot = captureRepositorySession();
+    // Prepare the complete file before mounting the fullscreen portal. Mounting
+    // the portal first caused a separate loading render followed by a content
+    // replacement, which can visibly flash on mobile browsers.
     setOriginalFileError('');
-    setPreviewingOriginal(true);
     setOriginalFileUrl('');
     setOriginalFileName('');
     setOriginalFileHtml('');
@@ -1010,10 +1012,14 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       assertRepositorySessionCurrent(sessionSnapshot);
       setOriginalFileName(fileName);
       setOriginalFileUrl(URL.createObjectURL(blob));
-      if (html) setOriginalFileHtml(html);
+      setOriginalFileHtml(html);
+      // Open once, after all preview data is ready, to avoid portal mount/unmount flashes.
+      setPreviewingOriginal(true);
     } catch (error) {
-      setPreviewingOriginal(false);
-      if (isRepositorySessionCurrent(sessionSnapshot)) setOriginalFileError(getErrorMessage(error));
+      if (isRepositorySessionCurrent(sessionSnapshot)) {
+        setOriginalFileError(getErrorMessage(error));
+        setPreviewingOriginal(true);
+      }
     }
   };
 
