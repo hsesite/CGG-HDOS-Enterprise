@@ -5069,7 +5069,9 @@ function getHealthReadiness_() {
       recentSuccessfulBackup: recentSuccessfulBackup,
       backupReady: backupReady,
       missingSheetCount: validation.missingSheets.length,
-      invalidSchemaSheetCount: validation.invalidSheets.length
+      missingSheets: validation.missingSheets,
+      invalidSchemaSheetCount: validation.invalidSheets.length,
+      invalidSchemaSheets: validation.invalidSheets
     }
   });
 }
