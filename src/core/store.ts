@@ -878,9 +878,13 @@ export class HDOSCentralStore {
     if (!sessionUser || !sessionToken || !isCurrentSession()) {
       throw new Error('Sesi akun tidak valid untuk memperbarui dokumen Repository.');
     }
-    const existing = this.documents.find((doc) => doc.id === documentId);
+    // The cloud upload can complete while a background repository refresh replaces
+    // the in-memory list. The just-uploaded document is still committed in IndexedDB;
+    // recover it there before reporting a false "Dokumen tidak ditemukan" failure.
+    const existing = this.documents.find((doc) => doc.id === documentId)
+      || await hdosDB.getById<DocumentItem>('repository', documentId);
     if (!existing) {
-      throw new Error('Dokumen tidak ditemukan.');
+      throw new Error('Dokumen tidak ditemukan di cache Repository maupun IndexedDB. Muat ulang Repository sebelum mengulang unggah.');
     }
 
     const immutableTenantFields: Pick<DocumentItem, 'companyCode' | 'parentCompanyCode' | 'ownerUserId'> = {
@@ -900,9 +904,10 @@ export class HDOSCentralStore {
     if (!isCurrentSession()) {
       throw new Error('Sesi akun berubah saat dokumen diperbarui. Perubahan tidak dipublikasikan ke akun yang baru.');
     }
-    this.documents = this.documents.map((doc) =>
-      doc.id === documentId ? updated : doc
-    );
+    const alreadyInMemory = this.documents.some((doc) => doc.id === documentId);
+    this.documents = alreadyInMemory
+      ? this.documents.map((doc) => doc.id === documentId ? updated : doc)
+      : [updated, ...this.documents];
     this.notify();
     hdosEvents.emit('document:updated', {
       documentId: updated.id,
@@ -1010,9 +1015,15 @@ export class HDOSCentralStore {
   // This is not a document-control edit: operational staff need to generate/use
   // the checklist from an approved source document without receiving repository
   // upload/edit/delete privileges.
-  const sourceDocument = this.documents.find((doc) => doc.id === input.sourceDocumentId);
+  // A background sync may refresh the in-memory Repository list between
+  // file upload and form generation. Resolve the source from IndexedDB as a
+  // safe fallback; never create a form for an unknown source document.
+  const sourceDocument = this.documents.find((doc) => doc.id === input.sourceDocumentId)
+    || (input.sourceDocumentId
+      ? await hdosDB.getById<DocumentItem>('repository', input.sourceDocumentId)
+      : undefined);
   if (!sourceDocument) {
-    throw new Error('Formulir tidak dapat dibuat karena dokumen sumber tidak ditemukan di Repository SMKP. Sinkronkan Repository lalu coba kembali.');
+    throw new Error('Formulir tidak dapat dibuat karena dokumen sumber tidak ditemukan di cache Repository maupun IndexedDB. Muat ulang Repository lalu coba kembali.');
   }
   const now = new Date().toISOString();
 
