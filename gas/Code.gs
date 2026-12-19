@@ -4426,7 +4426,9 @@ function validateDatabaseSpreadsheet_(spreadsheet) {
   const requiredSheets = CONFIG.SHEETS.concat(['repository']);
   const requiredHeaders = Object.assign({}, ENTITY_SCHEMAS, {
     users: ['id', 'email', 'password', 'displayName', 'role', 'status', 'passwordHash', 'passwordSalt', 'googleSub', 'companyCode', 'parentCompanyCode', 'position', 'department', 'section', 'roleVerified', 'requestedLevel'],
-    companies: ['companyCode', 'companyName', 'role', 'parentCompanyCode', 'emailDomains', 'autoProvision', 'status', 'passportStatus', 'picName', 'picContact', 'safetyPassportExpiry']
+    companies: ['companyCode', 'companyName', 'role', 'parentCompanyCode', 'emailDomains', 'autoProvision', 'status', 'passportStatus', 'picName', 'picContact', 'safetyPassportExpiry'],
+    document_register: DOCUMENT_REGISTER_HEADERS_,
+    document_register_history: DOCUMENT_REGISTER_HISTORY_HEADERS_
   });
   const missingSheets = [];
   const invalidSheets = [];
