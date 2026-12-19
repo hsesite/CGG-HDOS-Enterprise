@@ -35,8 +35,9 @@ Never commit Spreadsheet IDs, OAuth secrets, session tokens, passwords, or produ
 2. Configure the Script Properties above, using a non-production spreadsheet for acceptance tests.
 3. Replace the Apps Script project's `Code.gs` with this file.
 4. Run `setup()` once and authorize requested Spreadsheet/Drive scopes. This creates `document_register` and `document_register_history` in addition to operational sheets.
-5. Run `backfillDocumentAuditRegister()` once after setup to copy existing Repository metadata into the canonical audit register without deleting or overwriting source records. Re-running it is idempotent for each document revision timestamp.
-6. Review `document_register` rows marked `INCOMPLETE` or `PENDING_VERIFICATION`; do not treat automatic extraction as human approval. Missing metadata is deliberately flagged rather than guessed.
+5. Run `backfillDocumentAuditRegister()` first to reconcile existing Repository metadata into the canonical register and department tabs.
+6. Run `importLegacyWorkbookRegistersToCanonical()` once to import historical rows from the existing workbook tabs into `document_register`. It does not edit or delete source rows; it skips duplicate number/title/revision records and records each import in `document_register_history`.
+7. Review `document_register` rows marked `INCOMPLETE` or `PENDING_VERIFICATION`; legacy rows remain `INCOMPLETE` until their original files and approval evidence are linked and verified. Missing metadata is deliberately flagged rather than guessed.
 7. Run `authorizeRepositoryDriveAccess()` if Repository upload/download is enabled.
 8. Deploy as a **new version** of the Web App with the approved access policy.
 9. Point the test frontend's `VITE_GAS_URL` to the deployed test Web App.
