@@ -3265,7 +3265,8 @@ test('mobile evidence photo picker offers separate rear-camera and gallery choic
   assert.match(picker, /Pilih dari Galeri/);
   assert.match(picker, /Ambil Foto/);
   for (const source of [inspection, hazard, incident, contractor]) assert.match(source, /PhotoSourcePicker/);
-  for (const source of [inspection, hazard]) assert.match(source, /5 \* 1024 \* 1024/);
+  for (const source of [inspection, hazard]) assert.match(source, /10 \* 1024 \* 1024/);
+  assert.match(picker, /multiple/);
 });
 
 
@@ -3290,15 +3291,16 @@ test('inspection and hazard evidence is persisted locally and uploaded during qu
   const backup = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'backup.ts'), 'utf8');
   for (const ui of [inspection, hazard]) {
     assert.match(ui, /saveOfflineOperationalPhoto\(/);
-    assert.match(ui, /localPhotoId,/);
+    assert.match(ui, /localPhotoIds,/);
     assert.doesNotMatch(ui, /uploadOperationalPhoto/);
   }
   assert.match(offlinePhotos, /await hdosDB\.put\('photos', record\)/);
   assert.match(offlinePhotos, /photo\.ownerUserId !== owner\.userId/);
   assert.match(offlinePhotos, /uploadKey: `hdos-\$\{photo\.id\}`/);
-  assert.match(sync, /getById<OfflineOperationalPhoto>\('photos', localPhotoId\)/);
+  assert.match(sync, /getById<OfflineOperationalPhoto>\('photos', localId\)/);
   assert.match(sync, /uploadOfflineOperationalPhoto\(localPhoto\)/);
   assert.match(sync, /delete cloudPayload\.localPhotoId/);
+  assert.match(sync, /delete cloudPayload\.localPhotoIds/);
   assert.match(sync, /const completedPhotoIds = Array.from\(new Set\(/);
   assert.match(sync, /storeName: 'photos' as const, deleteIds: completedPhotoIds/);
   assert.match(backup, /await encodeBinary\(scoped\)/);
