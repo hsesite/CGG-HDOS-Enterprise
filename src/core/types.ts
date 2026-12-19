@@ -75,6 +75,10 @@ export interface Inspection {
   photoUrl?: string;
   /** Local IndexedDB attachment; removed from the cloud API payload after upload. */
   localPhotoId?: string;
+  /** Multiple local attachments and their cloud references; first-photo fields remain for legacy compatibility. */
+  localPhotoIds?: string[];
+  photoFileIds?: string[];
+  photoUrls?: string[];
   picaDepartment?: string;
   picaPicName?: string;
   picaPicEmail?: string;
@@ -109,6 +113,10 @@ export interface Hazard {
   photoFileId?: string;
   /** Local IndexedDB attachment; removed from the cloud API payload after upload. */
   localPhotoId?: string;
+  /** Multiple local attachments and their cloud references; first-photo fields remain for legacy compatibility. */
+  localPhotoIds?: string[];
+  photoFileIds?: string[];
+  photoUrls?: string[];
   aiDetected?: boolean;
   aiSuggestions?: string[];
   picaId?: string;
