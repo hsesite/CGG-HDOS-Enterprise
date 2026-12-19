@@ -6775,3 +6775,64 @@ function buildReconciledOperationalPica_(sourceRecord, source, description, depa
     updatedAt: now
   };
 }
+
+
+// ============================================================
+// SAFE REPAIR: CREATE ONLY THE FOUR MISSING HSE MASTER SHEETS
+// Does not run the full setup() and does not modify existing rows.
+// Run manually once from the Apps Script editor after verifying
+// the active spreadsheet is the production HDOS spreadsheet.
+// ============================================================
+function repairMissingHseSheetsOnly() {
+  const ss = getSpreadsheet_();
+  const definitions = [
+    { name: 'hse_manpower', headers: ENTITY_SCHEMAS.hse_manpower },
+    { name: 'hse_permits', headers: ENTITY_SCHEMAS.hse_permits },
+    { name: 'hse_fleet', headers: ENTITY_SCHEMAS.hse_fleet },
+    { name: 'hse_violations', headers: ENTITY_SCHEMAS.hse_violations }
+  ];
+  const result = [];
+
+  definitions.forEach(function(definition) {
+    if (!definition.headers || !definition.headers.length) {
+      throw new Error('Schema entity tidak ditemukan: ' + definition.name);
+    }
+
+    let sheet = ss.getSheetByName(definition.name);
+    let created = false;
+    if (!sheet) {
+      sheet = ss.insertSheet(definition.name);
+      created = true;
+    }
+
+    const lastRow = sheet.getLastRow();
+    const lastColumn = sheet.getLastColumn();
+
+    if (lastRow === 0 || lastColumn === 0) {
+      sheet.getRange(1, 1, 1, definition.headers.length).setValues([definition.headers]);
+      sheet.setFrozenRows(1);
+      sheet.getRange(1, 1, 1, definition.headers.length).setFontWeight('bold');
+      result.push({ sheet: definition.name, action: created ? 'created_with_headers' : 'headers_added_to_empty_sheet' });
+      return;
+    }
+
+    const actualHeaders = sheet.getRange(1, 1, 1, lastColumn).getValues()[0]
+      .map(function(value) { return String(value || '').trim(); });
+    const matches = actualHeaders.length === definition.headers.length &&
+      definition.headers.every(function(header, index) { return actualHeaders[index] === header; });
+
+    if (!matches) {
+      throw new Error('Sheet ' + definition.name + ' sudah ada tetapi header tidak sesuai. Tidak ada data yang diubah pada sheet ini.');
+    }
+
+    result.push({ sheet: definition.name, action: 'already_exists_valid_schema' });
+  });
+
+  SpreadsheetApp.flush();
+  return {
+    success: true,
+    message: 'Pemeriksaan/perbaikan empat sheet HSE selesai. Tidak ada baris operasional yang dihapus atau ditimpa.',
+    spreadsheetName: ss.getName(),
+    results: result
+  };
+}
