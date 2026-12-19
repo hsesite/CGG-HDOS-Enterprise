@@ -890,7 +890,16 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   };
 
   const handleDeleteDocument = async (doc: DocumentItem) => {
-    const sessionSnapshot = captureRepositorySession();
+    let sessionSnapshot: RepositorySessionSnapshot;
+    console.info('[RepositoryModule] Tombol hapus diklik:', doc.id, doc.docNumber);
+    try {
+      sessionSnapshot = captureRepositorySession();
+    } catch (error) {
+      console.error('[RepositoryModule] Gagal membaca sesi saat menghapus:', error);
+      setErrorMessage(`Penghapusan tidak dapat dimulai: ${getErrorMessage(error)}`);
+      return;
+    }
+
     try {
       const confirmed = window.confirm(
         `Hapus dokumen ${doc.docNumber} — ${doc.title}? Formulir digital terkait juga dihapus. Riwayat pemeriksaan yang sudah selesai tetap dipertahankan.`
@@ -902,7 +911,6 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
       resetMessages();
       setDeleting(true);
-      console.info('[RepositoryModule] Memulai penghapusan dokumen:', doc.id, doc.docNumber);
       await store.deleteDocument(doc.id);
       assertRepositorySessionCurrent(sessionSnapshot);
       setSelectedDoc(store.documents.find((item) => item.id !== doc.id) || null);
