@@ -13,6 +13,7 @@ import { AuthState } from './core/auth-state';
 import { ApiError, hseApi } from './core/api';
 import { hdosEvents } from './core/events';
 import { hdosStore } from './core/store';
+import { HDOSRuntimeBoundary } from './components/layout/HDOSRuntimeBoundary';
 
 // Keep the mobile workspace and its UI dependencies out of the desktop entry chunk.
 const IOSMobileSimulator = React.lazy(() =>
@@ -389,9 +390,11 @@ export default function App() {
 
       {/* iOS 18 Mobile Simulator (Blueprint §8) */}
       {store.isMobileMode && (
-        <React.Suspense fallback={null}>
-          <IOSMobileSimulator onLogout={handleLogout} />
-        </React.Suspense>
+        <HDOSRuntimeBoundary scope="mobile-workspace">
+          <React.Suspense fallback={<div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#090909] text-sm text-neutral-300" role="status">Memuat workspace mobile...</div>}>
+            <IOSMobileSimulator onLogout={handleLogout} />
+          </React.Suspense>
+        </HDOSRuntimeBoundary>
       )}
     </div>
   );
