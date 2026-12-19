@@ -342,6 +342,10 @@ export const RepositoryModule: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
   const [modalNewDocOpen, setModalNewDocOpen] = useState(false);
+  const [modalBulkUploadOpen, setModalBulkUploadOpen] = useState(false);
+  const [bulkItems, setBulkItems] = useState<Array<{ id: string; file: File; title: string; category: DocumentItem['category']; number: string; preview: DocumentRegisterPreview; status: 'READY' | 'UPLOADING' | 'SUCCESS' | 'FAILED' | 'DUPLICATE'; message?: string }>>([]);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<DocumentItem['category']>('SOP');
   const [smkpElement, setSmkpElement] = useState('Elemen IV: Pengendalian Operasional');
@@ -738,6 +742,148 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       setErrorMessage(`Dokumen gagal disimpan: ${getErrorMessage(error)}`);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleBulkFileSelection = async (files: FileList | null) => {
+    if (!files) return;
+    resetMessages();
+    const chosen = Array.from(files);
+    if (chosen.length > 10) {
+      setErrorMessage('Maksimal 10 file dalam satu batch. Kurangi pilihan lalu coba kembali.');
+      return;
+    }
+    const prepared: typeof bulkItems = [];
+    for (const file of chosen) {
+      const fileType = getFileType(file.name);
+      if (!fileType || file.size <= 0 || file.size > MAX_FILE_SIZE) {
+        prepared.push({
+          id: `bulk-${file.name}-${file.size}`, file,
+          title: file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim(),
+          category, number: '', preview: parseDocumentRegister('', file.name, category, file.name),
+          status: 'FAILED', message: !fileType ? 'Format tidak didukung (PDF/DOCX/XLSX).' : file.size <= 0 ? 'File kosong.' : 'Ukuran melebihi 10 MB.',
+        });
+        continue;
+      }
+      try {
+        const extracted = await extractDocumentText(file, file.name);
+        const fallbackTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+        const parsedTitle = extractDocumentTitle(extracted.text, file.name);
+        const nextTitle = fallbackTitle.length >= 6 ? fallbackTitle : parsedTitle;
+        const preview = parseDocumentRegister(extracted.text, file.name, category, nextTitle);
+        prepared.push({
+          id: `bulk-${file.name}-${file.size}-${prepared.length}`, file, title: nextTitle,
+          category, number: preview.sourceDocumentNumber === REGISTER_MISSING ? '' : preview.sourceDocumentNumber,
+          preview, status: 'READY',
+        });
+      } catch (error) {
+        const fallbackTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        const preview = parseDocumentRegister('', file.name, category, fallbackTitle);
+        prepared.push({
+          id: `bulk-${file.name}-${file.size}-${prepared.length}`, file, title: fallbackTitle,
+          category, number: preview.sourceDocumentNumber === REGISTER_MISSING ? '' : preview.sourceDocumentNumber,
+          preview, status: 'READY', message: `Teks tidak terbaca otomatis: ${getErrorMessage(error)}. Periksa metadata sebelum menyimpan.`,
+        });
+      }
+    }
+    setBulkItems(prepared);
+  };
+
+  const handleBulkUpload = async () => {
+    if (bulkProcessing) return;
+    const sessionSnapshot = captureRepositorySession();
+    const candidates = bulkItems.filter(item => item.status === 'READY');
+    if (!candidates.length) {
+      setErrorMessage('Tidak ada file berstatus siap untuk diproses.');
+      return;
+    }
+    const invalid = candidates.find(item => !item.title.trim() || !item.number.trim() || item.number.trim() === REGISTER_MISSING);
+    if (invalid) {
+      setErrorMessage(`Lengkapi judul dan nomor dokumen resmi untuk file: ${invalid.file.name}`);
+      return;
+    }
+    setBulkProcessing(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+    let succeeded = 0;
+    let failed = 0;
+    try {
+      const db = await hdosDB.init();
+      assertRepositorySessionCurrent(sessionSnapshot);
+      if (!db) throw new Error('Penyimpanan IndexedDB tidak tersedia.');
+      for (const item of candidates) {
+        setBulkItems(current => current.map(row => row.id === item.id ? { ...row, status: 'UPLOADING', message: undefined } : row));
+        try {
+          assertRepositorySessionCurrent(sessionSnapshot);
+          const normalizedNumber = item.number.trim().replace(/\s*\/\s*/g, '/');
+          const revision = String(item.preview.revisionStatus || REGISTER_MISSING).trim();
+          const duplicate = store.documents.some(doc => {
+            const existingNumber = String(doc.documentControl?.sourceDocumentNumber || doc.docNumber || '').trim().toLocaleLowerCase('id-ID');
+            const existingRevision = String(doc.documentControl?.revisionStatus || REGISTER_MISSING).trim();
+            return existingNumber === normalizedNumber.toLocaleLowerCase('id-ID') && existingRevision === revision;
+          });
+          if (duplicate) {
+            setBulkItems(current => current.map(row => row.id === item.id ? { ...row, status: 'DUPLICATE', message: `Nomor dan revisi ${normalizedNumber} / ${revision} sudah terdaftar.` } : row));
+            failed++;
+            continue;
+          }
+          const fileType = getFileType(item.file.name);
+          if (!fileType) throw new Error('Format file tidak didukung.');
+          const newDoc = await store.addDocument({
+            title: item.title.trim(),
+            docNumber: normalizedNumber,
+            category: item.category,
+            owner: sessionUser?.displayName || currentUser?.name || 'Pengguna HDOS',
+            companyCode: sessionUser?.companyCode || '',
+            parentCompanyCode: sessionUser?.parentCompanyCode || '',
+            ownerUserId: sessionUser?.id || '',
+            status: 'EFFECTIVE',
+            effectiveDate: new Date().toISOString().slice(0, 10),
+            fileType,
+            size: formatFileSize(item.file.size),
+            downloadCount: 0,
+            smkpElement,
+            summary: 'Terdaftar melalui Bulk Upload; metadata mengikuti hasil pembacaan dan verifikasi dokumen sumber.',
+            documentControl: { ...item.preview.documentControl, sourceDocumentNumber: normalizedNumber },
+          }, {
+            blob: item.file, fileName: item.file.name,
+            mimeType: item.file.type || 'application/octet-stream', size: item.file.size,
+            ownerUserId: sessionUser?.id || '',
+            ownerCompanyCode: String(sessionUser?.companyCode || '').trim().toUpperCase(),
+          });
+          try {
+            if (hseApi.baseUrl && sessionUser) {
+              const fileBase64 = await fileToBase64(item.file);
+              assertRepositorySessionCurrent(sessionSnapshot);
+              const cloudDocument = await hseApi.uploadRepositoryDocument({
+                ...newDoc, fileName: item.file.name,
+                mimeType: item.file.type || 'application/octet-stream', fileBase64,
+              });
+              assertRepositorySessionCurrent(sessionSnapshot);
+              await store.updateDocument(newDoc.id, { ...(cloudDocument as Partial<DocumentItem>), cloudStored: true });
+            }
+          } catch (storageError) {
+            try { await store.deleteDocument(newDoc.id); } catch (rollbackError) {
+              console.error('[RepositoryModule] Rollback bulk upload gagal:', rollbackError);
+            }
+            throw storageError;
+          }
+          const shouldCreateInspectionForm = String(newDoc.category || '').trim().toLowerCase() === 'form' ||
+            /checklist|formulir|form inspeksi|form pemeriksaan/i.test(newDoc.title);
+          if (shouldCreateInspectionForm) await handleGenerateForm(newDoc);
+          setBulkItems(current => current.map(row => row.id === item.id ? { ...row, status: 'SUCCESS', message: 'Tersimpan di Repository.' } : row));
+          succeeded++;
+        } catch (error) {
+          failed++;
+          setBulkItems(current => current.map(row => row.id === item.id ? { ...row, status: 'FAILED', message: getErrorMessage(error) } : row));
+        }
+      }
+      assertRepositorySessionCurrent(sessionSnapshot);
+      setSuccessMessage(`Bulk Upload selesai: ${succeeded} berhasil, ${failed} perlu diperiksa. File yang gagal tidak membatalkan file lain.`);
+    } catch (error) {
+      setErrorMessage(`Bulk Upload dihentikan: ${getErrorMessage(error)}`);
+    } finally {
+      setBulkProcessing(false);
     }
   };
 
@@ -1239,17 +1385,19 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
           </p>
         </div>
 
-        {!isReadOnlyAccount && <button
-          type="button"
-          onClick={() => {
-            resetMessages();
-            setModalNewDocOpen(true);
-          }}
-          className="px-3.5 py-1.5 rounded-xl bg-[#A855F7] hover:bg-purple-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg transition-transform active:scale-95 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Dokumen Baru</span>
-        </button>}
+        {!isReadOnlyAccount && <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => { resetMessages(); setBulkItems([]); setModalBulkUploadOpen(true); }}
+            className="px-3.5 py-1.5 rounded-xl border border-sky-400/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-100 font-bold text-xs flex items-center gap-1.5">
+            <Upload className="w-4 h-4" /><span>Bulk Upload (maks. 10)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { resetMessages(); setModalNewDocOpen(true); }}
+            className="px-3.5 py-1.5 rounded-xl bg-[#A855F7] hover:bg-purple-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg transition-transform active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /><span>Tambah Dokumen Baru</span>
+          </button>
+        </div>}
       </div>
 
       {(errorMessage || successMessage) && (
@@ -1561,6 +1709,46 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {modalBulkUploadOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+          <div className="apple-glass p-4 sm:p-6 rounded-2xl border border-white/20 w-full max-w-5xl max-h-[92vh] overflow-y-auto space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <div><h3 className="text-sm font-bold text-white flex items-center gap-2"><Upload className="w-4 h-4 text-sky-300"/>Bulk Upload Dokumen SMKP</h3>
+                <p className="text-[10px] text-neutral-400 mt-1">Maksimal 10 file per batch · PDF, DOCX, XLSX · maksimal 10 MB per file</p></div>
+              <button type="button" disabled={bulkProcessing} onClick={()=>setModalBulkUploadOpen(false)} className="text-neutral-400 hover:text-white disabled:opacity-40" aria-label="Tutup bulk upload"><X className="w-4 h-4"/></button>
+            </div>
+            <div className="rounded-xl border border-sky-400/20 bg-sky-500/5 p-3 space-y-2">
+              <label className="block text-xs font-semibold text-white">Pilih hingga 10 dokumen sekaligus</label>
+              <input type="file" multiple accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                disabled={bulkProcessing} onChange={event=>{void handleBulkFileSelection(event.target.files); event.target.value='';}}
+                className="block w-full text-xs text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-sky-100"/>
+              <p className="text-[10px] text-neutral-400">Setiap file dibaca secara terpisah. Periksa judul, kategori, dan nomor resmi sebelum menyimpan. Status revisi dan metadata lain berasal dari dokumen sumber.</p>
+            </div>
+            {bulkItems.length > 0 && <div className="space-y-2">
+              <div className="flex items-center justify-between"><h4 className="text-xs font-bold text-white">Daftar pemeriksaan ({bulkItems.length}/10)</h4><span className="text-[10px] text-neutral-400">Siap: {bulkItems.filter(x=>x.status==='READY').length} · Berhasil: {bulkItems.filter(x=>x.status==='SUCCESS').length} · Perlu review: {bulkItems.filter(x=>x.status==='FAILED'||x.status==='DUPLICATE').length}</span></div>
+              <div className="overflow-x-auto rounded-xl border border-white/10">
+                <table className="w-full min-w-[760px] text-left text-[10px]">
+                  <thead className="bg-white/5 text-neutral-400"><tr><th className="p-2">File</th><th className="p-2">Judul dokumen</th><th className="p-2">Kategori</th><th className="p-2">Nomor resmi</th><th className="p-2">Revisi terbaca</th><th className="p-2">Status</th></tr></thead>
+                  <tbody>{bulkItems.map(item=><tr key={item.id} className="border-t border-white/10 align-top">
+                    <td className="p-2 text-neutral-300 max-w-[150px] break-words">{item.file.name}<div className="text-neutral-500">{formatFileSize(item.file.size)}</div></td>
+                    <td className="p-2"><input disabled={bulkProcessing||item.status!=='READY'} value={item.title} onChange={e=>setBulkItems(rows=>rows.map(row=>row.id===item.id?{...row,title:e.target.value}:row))} className="w-full min-w-[150px] rounded-md border border-white/15 bg-black/30 px-2 py-1 text-white"/></td>
+                    <td className="p-2"><select disabled={bulkProcessing||item.status!=='READY'} value={item.category} onChange={e=>setBulkItems(rows=>rows.map(row=>row.id===item.id?{...row,category:e.target.value as DocumentItem['category']}:row))} className="rounded-md border border-white/15 bg-neutral-900 px-2 py-1 text-white">{['SOP','JSA','WI','IBPR','Kebijakan','Form','Memo','Work Permit','Lainnya'].map(value=><option key={value} value={value}>{value}</option>)}</select></td>
+                    <td className="p-2"><input disabled={bulkProcessing||item.status!=='READY'} value={item.number} onChange={e=>setBulkItems(rows=>rows.map(row=>row.id===item.id?{...row,number:e.target.value}:row))} placeholder="Nomor dokumen" className="w-full min-w-[150px] rounded-md border border-white/15 bg-black/30 px-2 py-1 font-mono text-white"/></td>
+                    <td className="p-2 text-neutral-300">{item.preview.revisionStatus || '-'}</td>
+                    <td className="p-2"><span className={item.status==='SUCCESS'?'text-emerald-300':item.status==='DUPLICATE'||item.status==='FAILED'?'text-amber-300':item.status==='UPLOADING'?'text-sky-300':'text-neutral-300'}>{item.status==='READY'?'Siap':item.status==='UPLOADING'?'Mengunggah':item.status==='SUCCESS'?'Berhasil':item.status==='DUPLICATE'?'Duplikat':'Gagal'}</span>{item.message&&<p className="mt-1 max-w-[180px] text-neutral-400">{item.message}</p>}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button type="button" disabled={bulkProcessing} onClick={()=>setBulkItems([])} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-neutral-300 disabled:opacity-40">Kosongkan antrean</button>
+                <button type="button" disabled={bulkProcessing||!bulkItems.some(x=>x.status==='READY')} onClick={()=>void handleBulkUpload()} className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{bulkProcessing?'Memproses batch...':`Validasi & Upload ${bulkItems.filter(x=>x.status==='READY').length} Dokumen`}</button>
+              </div>
+            </div>}
+            <div className="rounded-lg border border-amber-400/20 bg-amber-500/5 p-2.5 text-[10px] text-amber-100">Dokumen dengan nomor dan revisi yang sudah terdaftar akan dilewati. Bulk Upload tidak mengubah atau menimpa dokumen lama. Periksa file yang gagal/duplikat sebelum mengulang batch.</div>
           </div>
         </div>
       )}
