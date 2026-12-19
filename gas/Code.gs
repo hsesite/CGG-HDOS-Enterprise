@@ -44,6 +44,8 @@ const CONFIG = {
     'picas',
     'incidents',
     'audit_logs',
+    'document_register',
+    'document_register_history',
     'backup_logs',
     'contractor_reports',
     'contractor_fleet',
@@ -299,6 +301,246 @@ function setupDataSheets_(
       ensureSheetSchema_(sheet, desiredHeaders);
     }
   );
+  ensureDocumentAuditSheets_(ss);
+}
+
+
+// ============================================================
+// AUDITABLE SMKP DOCUMENT REGISTER
+// Canonical register mirrors the workbook's control columns while
+// retaining source identity, tenant scope, validation state and history.
+// ============================================================
+
+const DOCUMENT_REGISTER_HEADERS_ = [
+  'DOCUMENT_ID', 'DEPARTMENT', 'NO', 'LEVEL_DOKUMEN', 'JENIS_DOKUMEN',
+  'DOKUMEN', 'NOMOR', 'STATUS_REVISI', 'TANGGAL_PENGESAHAN', 'KETERANGAN',
+  'WEIGHT', 'ACT_WEIGHT', 'SOFT_COPY', 'HARD_COPY', 'PLAN_MP',
+  'ACTUAL_DISTRIBUSI', 'NAMA_MP_TERDISTRIBUSI', 'USER',
+  'COMPANY_CODE', 'PARENT_COMPANY_CODE', 'REGISTER_SHEET',
+  'SOURCE_FILE_NAME', 'SOURCE_MIME_TYPE', 'SOURCE_DRIVE_FILE_ID',
+  'SOURCE_SHA256', 'REPOSITORY_STATUS', 'AUDIT_READINESS',
+  'VALIDATION_ISSUES', 'UPLOADED_AT', 'UPDATED_AT', 'CREATED_BY', 'OWNER_USER_ID'
+];
+
+const DOCUMENT_REGISTER_HISTORY_HEADERS_ = [
+  'EVENT_ID', 'DOCUMENT_ID', 'EVENT_TYPE', 'EVENT_AT', 'ACTOR_USER_ID',
+  'ACTOR_EMAIL', 'COMPANY_CODE', 'BEFORE_JSON', 'AFTER_JSON', 'SOURCE_SHA256',
+  'REASON'
+];
+
+function ensureDocumentAuditSheets_(ss) {
+  const definitions = [
+    { name: 'document_register', headers: DOCUMENT_REGISTER_HEADERS_ },
+    { name: 'document_register_history', headers: DOCUMENT_REGISTER_HISTORY_HEADERS_ }
+  ];
+  definitions.forEach(function(definition) {
+    let sheet = ss.getSheetByName(definition.name);
+    if (!sheet) sheet = ss.insertSheet(definition.name);
+    const lastRow = sheet.getLastRow();
+    const lastColumn = sheet.getLastColumn();
+    if (lastRow === 0 || lastColumn === 0) {
+      sheet.getRange(1, 1, 1, definition.headers.length).setValues([definition.headers]);
+      sheet.setFrozenRows(1);
+      sheet.getRange(1, 1, 1, definition.headers.length).setFontWeight('bold');
+      sheet.getRange(1, 1, Math.max(1, sheet.getMaxRows()), definition.headers.length).createFilter();
+      return;
+    }
+    const actual = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function(value) {
+      return String(value || '').trim();
+    });
+    if (actual.join('|') !== definition.headers.join('|')) {
+      throw new Error('Schema audit dokumen tidak sesuai pada sheet ' + definition.name + '. Data tidak diubah; lakukan pemeriksaan schema secara manual.');
+    }
+    sheet.setFrozenRows(1);
+    if (!sheet.getFilter()) sheet.getRange(1, 1, Math.max(1, lastRow), definition.headers.length).createFilter();
+  });
+}
+
+function normalizeAuditText_(value, fallback) {
+  const text = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
+  return text || (fallback || '');
+}
+
+function auditNumber_(value) {
+  if (value === undefined || value === null || value === '' || value === '-') return '';
+  const normalized = String(value).trim().replace(',', '.');
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : '';
+}
+
+function getDocumentRegisterSheetName_(document) {
+  const control = document.documentControl || {};
+  const department = normalizeAuditText_(control.department, '').toUpperCase();
+  const category = normalizeAuditText_(document.category, '').toUpperCase();
+  if (category === 'JSA') return 'Register JSA';
+  if (category === 'MEMO') return 'Memo HSE';
+  if (/STANDARD|STANDAR|SNI/.test(category)) return category.indexOf('SNI') >= 0 ? 'SNI REGISTER' : 'Register Standard';
+  if (department === 'HSE' || department === 'SAFETY') return 'HSE';
+  if (department === 'ENV' || department === 'ENVIRONMENT') return 'ENV';
+  if (department === 'PRODUKSI' || department === 'PRODUCTION') return 'Produksi';
+  if (department === 'MPE') return 'MPE';
+  if (department === 'EKSPLORASI' || department === 'EXPLORATION') return 'Eksplorasi';
+  if (department === 'QAQC' || department === 'QA/QC') return 'QAQC';
+  if (department === 'HRGA') return 'HRGA';
+  if (department === 'SHIPPING') return 'Shipping';
+  if (department === 'EXREL' || department === 'EXTERNAL RELATION') return 'Exrel';
+  if (category === 'SOP' && /ENGINEERING|ENG/.test(department)) return 'SOP ENG';
+  if (category === 'SOP' && /PLANT/.test(department)) return 'SOP PLT';
+  if (category === 'SOP' && /OPERATION|OPERASIONAL|OPS/.test(department)) return 'SOP OPS';
+  if (category === 'FORM') return 'HSE';
+  return 'UNMAPPED — REVIEW';
+}
+
+function getDocumentWeight_(documentType) {
+  const master = getSpreadsheet_().getSheetByName('MASTER');
+  if (!master || master.getLastRow() < 2) return '';
+  const rows = master.getRange(2, 1, Math.min(100, master.getLastRow() - 1), 2).getValues();
+  const target = normalizeAuditText_(documentType, '').toUpperCase();
+  for (let i = 0; i < rows.length; i += 1) {
+    if (normalizeAuditText_(rows[i][0], '').toUpperCase() === target) {
+      const value = Number(rows[i][1]);
+      return Number.isFinite(value) ? value : '';
+    }
+  }
+  return '';
+}
+
+function getDocumentRegisterRow_(sheet, documentId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const found = sheet.getRange(2, 1, lastRow - 1, 1)
+    .createTextFinder(String(documentId))
+    .matchEntireCell(true)
+    .findNext();
+  return found ? found.getRow() : 0;
+}
+
+function appendDocumentRegisterHistory_(documentId, eventType, actor, companyCode, beforeRecord, afterRecord, reason) {
+  const sheet = getSpreadsheet_().getSheetByName('document_register_history');
+  if (!sheet) throw new Error('Sheet document_register_history belum disiapkan.');
+  const timestamp = normalizeAuditText_(afterRecord && afterRecord.updatedAt, new Date().toISOString());
+  const hashInput = [documentId, eventType, timestamp, afterRecord && afterRecord.sourceSha256 || ''].join('|');
+  const eventId = 'DOC-AUD-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, hashInput, Utilities.Charset.UTF_8
+  )).replace(/=+$/g, '').slice(0, 28);
+  if (getDocumentRegisterRow_(sheet, eventId)) return;
+  sheet.appendRow([
+    eventId,
+    documentId,
+    eventType,
+    new Date().toISOString(),
+    actor && actor.id || 'SYSTEM',
+    actor && actor.email || '',
+    companyCode || '',
+    beforeRecord ? JSON.stringify(beforeRecord) : '',
+    afterRecord ? JSON.stringify(afterRecord) : '',
+    afterRecord && afterRecord.sourceSha256 || beforeRecord && beforeRecord.sourceSha256 || '',
+    reason || ''
+  ]);
+}
+
+function syncDocumentAuditRegister_(document, actor, eventType, reason) {
+  const ss = getSpreadsheet_();
+  ensureDocumentAuditSheets_(ss);
+  const sheet = ss.getSheetByName('document_register');
+  const id = normalizeAuditText_(document && document.id, '');
+  if (!id) throw new Error('Document ID wajib ada untuk register audit.');
+  const control = document.documentControl || {};
+  const department = normalizeAuditText_(control.department, 'BELUM DITETAPKAN');
+  const docType = normalizeAuditText_(control.documentType, document.category || 'BELUM DIKLASIFIKASIKAN');
+  const weight = auditNumber_(control.weight) !== '' ? auditNumber_(control.weight) : getDocumentWeight_(docType);
+  const plan = auditNumber_(control.planDistribution);
+  const actual = auditNumber_(control.actualDistribution);
+  const activeWeight = weight !== '' && plan !== '' && plan > 0 && actual !== ''
+    ? (actual / plan) * weight : auditNumber_(control.activeWeight);
+  const issues = [];
+  if (department === 'BELUM DITETAPKAN' || department === '-') issues.push('Departemen belum diverifikasi');
+  if (!normalizeAuditText_(control.documentLevel, '') || control.documentLevel === '-') issues.push('Level dokumen belum diverifikasi');
+  if (!normalizeAuditText_(docType, '') || docType === '-') issues.push('Jenis dokumen belum diverifikasi');
+  if (!normalizeAuditText_(document.title, '')) issues.push('Judul dokumen kosong');
+  if (!normalizeAuditText_(control.sourceDocumentNumber || document.docNumber, '')) issues.push('Nomor dokumen belum tersedia');
+  if (!normalizeAuditText_(control.revisionStatus, '') || control.revisionStatus === '-') issues.push('Status revisi belum diverifikasi');
+  if (!normalizeAuditText_(control.approvalDate, '') || control.approvalDate === '-') issues.push('Tanggal pengesahan belum diverifikasi');
+  if (!document.driveFileId) issues.push('Berkas sumber belum tersimpan di Google Drive');
+  if (!normalizeAuditText_(document.sourceSha256, '')) issues.push('Hash integritas berkas belum tersedia');
+  const readiness = issues.length ? 'INCOMPLETE' : 'PENDING_VERIFICATION';
+  const now = new Date().toISOString();
+  const rowNumber = getDocumentRegisterRow_(sheet, id);
+  const before = rowNumber ? sheet.getRange(rowNumber, 1, 1, DOCUMENT_REGISTER_HEADERS_.length).getValues()[0] : null;
+  const registerNo = rowNumber ? before[2] : (auditNumber_(control.registerNo) !== '' ? auditNumber_(control.registerNo) : Math.max(1, sheet.getLastRow()));
+  const record = {
+    documentId: id,
+    department: department,
+    registerNo: registerNo,
+    documentLevel: normalizeAuditText_(control.documentLevel, 'BELUM DITETAPKAN'),
+    documentType: docType,
+    title: normalizeAuditText_(document.title, 'TANPA JUDUL'),
+    documentNumber: normalizeAuditText_(control.sourceDocumentNumber || document.docNumber, ''),
+    revisionStatus: normalizeAuditText_(control.revisionStatus, ''),
+    approvalDate: normalizeAuditText_(control.approvalDate, ''),
+    remarks: normalizeAuditText_(control.remarks, ''),
+    weight: weight,
+    activeWeight: activeWeight,
+    softCopy: document.driveFileId ? 1 : 0,
+    hardCopy: auditNumber_(control.hardCopyFiling),
+    planDistribution: plan,
+    actualDistribution: actual,
+    distributedTo: normalizeAuditText_(control.distributedTo, ''),
+    user: normalizeAuditText_(control.user, actor && actor.displayName || actor && actor.email || ''),
+    companyCode: normalizeAuditText_(document.companyCode, ''),
+    parentCompanyCode: normalizeAuditText_(document.parentCompanyCode, ''),
+    registerSheet: getDocumentRegisterSheetName_(document),
+    sourceFileName: normalizeAuditText_(document.fileName, ''),
+    sourceMimeType: normalizeAuditText_(document.mimeType, ''),
+    sourceDriveFileId: normalizeAuditText_(document.driveFileId, ''),
+    sourceSha256: normalizeAuditText_(document.sourceSha256, ''),
+    repositoryStatus: normalizeAuditText_(document.status, 'EFFECTIVE'),
+    auditReadiness: readiness,
+    validationIssues: issues.join('; '),
+    uploadedAt: normalizeAuditText_(document.createdAt, now),
+    updatedAt: normalizeAuditText_(document.updatedAt, now),
+    createdBy: actor && actor.id || document.ownerUserId || '',
+    ownerUserId: normalizeAuditText_(document.ownerUserId, '')
+  };
+  const values = [
+    record.documentId, record.department, record.registerNo, record.documentLevel,
+    record.documentType, record.title, record.documentNumber, record.revisionStatus,
+    record.approvalDate, record.remarks, record.weight, record.activeWeight,
+    record.softCopy, record.hardCopy, record.planDistribution, record.actualDistribution,
+    record.distributedTo, record.user, record.companyCode, record.parentCompanyCode,
+    record.registerSheet, record.sourceFileName, record.sourceMimeType,
+    record.sourceDriveFileId, record.sourceSha256, record.repositoryStatus,
+    record.auditReadiness, record.validationIssues, record.uploadedAt, record.updatedAt,
+    record.createdBy, record.ownerUserId
+  ];
+  if (rowNumber) sheet.getRange(rowNumber, 1, 1, values.length).setValues([values]);
+  else sheet.appendRow(values);
+  SpreadsheetApp.flush();
+  appendDocumentRegisterHistory_(id, eventType || 'UPSERT', actor, record.companyCode,
+    before ? { row: before } : null, record, reason || '');
+  return record;
+}
+
+function backfillDocumentAuditRegister() {
+  const documents = readAll_('repository');
+  const actor = { id: 'SYSTEM-BACKFILL', email: 'system@hdos.local', displayName: 'HDOS Audit Register Migration' };
+  let processed = 0;
+  documents.forEach(function(document) {
+    syncDocumentAuditRegister_(document, actor, 'BACKFILL', 'Migrasi metadata Repository ke register audit; nilai tidak terbaca tidak diisi dengan tebakan.');
+    processed += 1;
+  });
+  SpreadsheetApp.flush();
+  return { processed: processed, sheet: 'document_register', historySheet: 'document_register_history' };
+}
+
+function markDocumentAuditRegisterDeleted_(document, actor) {
+  if (!document || !document.id) return;
+  const archived = Object.assign({}, document, {
+    status: 'DELETED',
+    updatedAt: new Date().toISOString()
+  });
+  const record = syncDocumentAuditRegister_(archived, actor, 'DELETED', 'Dokumen dihapus dari Repository; metadata audit dipertahankan.');
+  return record;
 }
 
 
@@ -819,6 +1061,8 @@ function createRepositoryDocument_(input, bytes, fileMetadata, companyCode, pare
       fileName: fileName,
       fileType: fileMetadata.fileType,
       mimeType: fileMetadata.mimeType,
+      sourceSha256: Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
+        .map(function(value) { return ('0' + ((Number(value) + 256) % 256).toString(16)).slice(-2); }).join(''),
       fileBase64: '',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -845,7 +1089,9 @@ function createRepositoryDocument_(input, bytes, fileMetadata, companyCode, pare
   // Audit logging uses its own ScriptLock; it must run after releasing the
   // repository transaction lock. A logging failure must not turn a committed
   // upload into a retryable failure that could create duplicate Drive files.
-  try { logAudit_(user, 'CREATE', 'repository', id); }
+  try { syncDocumentAuditRegister_(document, user, 'CREATED', 'Dokumen diunggah ke Central Repository.'); }
+  catch (registerError) { console.error('[HDOS Repository] Dokumen tersimpan tetapi register audit gagal diperbarui; jalankan backfillDocumentAuditRegister().', registerError); }
+  try { logAudit_(user, 'CREATE', 'repository', id, { documentNumber: document.docNumber, sourceSha256: document.sourceSha256 }); }
   catch (auditError) { console.error('[HDOS Repository] Dokumen tersimpan tetapi audit log gagal dicatat.', auditError); }
   return publicRepositoryDocument_(document);
 }
