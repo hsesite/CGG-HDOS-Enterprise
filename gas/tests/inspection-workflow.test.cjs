@@ -14,8 +14,10 @@ const storeSource = fs.readFileSync(
 );
 
 test('built-in and Repository inspection flows require an evidence photo saved for offline replay', () => {
-  assert.match(moduleSource, /if \(!inspectionPhoto\)/);
-  assert.match(moduleSource, /saveOfflineOperationalPhoto\(inspectionPhoto\)/);
+  assert.match(moduleSource, /if \(inspectionPhotos\.length === 0\)/);
+  assert.match(moduleSource, /saveOfflineOperationalPhoto\(file\)/);
+  assert.match(moduleSource, /localPhotoIds,/);
+  assert.match(moduleSource, /10 \* 1024 \* 1024/);
   assert.match(moduleSource, /Foto bukti pemeriksaan wajib dilampirkan/);
   assert.match(storeSource, /!inspection\.localPhotoId && !\(inspection\.photoFileId && inspection\.photoUrl\)/);
 });
