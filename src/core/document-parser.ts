@@ -536,7 +536,9 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
         }
 
         const question = questionParts.join(' ').replace(/\s+/g, ' ').trim();
-        if (question.length < 12 || question.length > 1200) continue;
+        // Short checklist labels can be valid source questions (e.g. item 10
+        // "Tanda Bahaya"). Do not discard them using a long sentence threshold.
+        if (question.length < 3 || question.length > 1200) continue;
         collected.push({ number: start.number, question, hazardCode });
       }
     }
@@ -561,7 +563,8 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
       section: 'GENERAL' as const,
       hazardCode: item.hazardCode,
     }))
-    .filter((item) => item.question.length >= 12);
+    // Keep concise but valid source checklist labels such as "Tanda Bahaya".
+    .filter((item) => item.question.length >= 3);
 };
 
 /**
