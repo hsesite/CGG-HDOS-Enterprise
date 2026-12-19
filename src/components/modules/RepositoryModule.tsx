@@ -1155,10 +1155,10 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         try {
           const storedFile = await hdosDB.getById<StoredDocumentFile>(
             'photos',
-            \`${DOCUMENT_FILE_PREFIX}\${doc.id}\`
+            `${DOCUMENT_FILE_PREFIX}${doc.id}`
           );
           let sourceBlob: Blob | undefined;
-          let sourceFileName = storedFile?.fileName || \`${doc.docNo}.\${String(doc.fileType).toLowerCase()}\`;
+          let sourceFileName = storedFile?.fileName || `${doc.docNo}.${String(doc.fileType).toLowerCase()}`;
 
           if (canUseLocalDocumentFile(storedFile, doc, sessionUser)) {
             const localFile = storedFile?.blob ?? storedFile?.file;
@@ -1185,10 +1185,10 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
           if (existingLabels.length === parsedLabels.length && existingLabels.every((label, index) => label === parsedLabels[index])) continue;
 
           const fields = items.map((item, index) => ({
-            id: \`field_\${index + 1}\`,
+            id: `field_${index + 1}`,
             order: index + 1,
             label: formatChecklistQuestion(item),
-            description: \`Bagian: \${checklistSectionLabel(item.section)}. Kode bahaya: \${item.hazardCode || '—'}. Tingkat kritikalitas: \${item.criticality}. Referensi: \${item.standardRef}\`,
+            description: `Bagian: ${checklistSectionLabel(item.section)}. Kode bahaya: ${item.hazardCode || '—'}. Tingkat kritikalitas: ${item.criticality}. Referensi: ${item.standardRef}`,
             type: 'RADIO' as const,
             options: [
               { value: 'PASS', label: 'Sesuai' },
