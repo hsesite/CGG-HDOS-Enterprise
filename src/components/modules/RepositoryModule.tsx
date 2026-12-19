@@ -1663,7 +1663,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
       {mobileActionDoc && createPortal(
         <div
-          className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-y-auto overscroll-contain flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4" flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
+          className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-y-auto overscroll-contain flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Aksi dokumen SMKP"
