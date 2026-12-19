@@ -2358,6 +2358,8 @@ test('GAS readiness validates required sheet headers without exposing configurat
     assert.ok(match, 'schema exists for ' + name);
     headersBySheet[name] = Array.from(match[1].matchAll(/'([^']+)'/g), item => item[1]);
   });
+  headersBySheet.document_register = ['DOCUMENT_ID','DEPARTMENT','NO','LEVEL_DOKUMEN','JENIS_DOKUMEN','DOKUMEN','NOMOR','STATUS_REVISI','TANGGAL_PENGESAHAN','KETERANGAN','WEIGHT','ACT_WEIGHT','SOFT_COPY','HARD_COPY','PLAN_MP','ACTUAL_DISTRIBUSI','NAMA_MP_TERDISTRIBUSI','USER','COMPANY_CODE','PARENT_COMPANY_CODE','REGISTER_SHEET','SOURCE_FILE_NAME','SOURCE_MIME_TYPE','SOURCE_DRIVE_FILE_ID','SOURCE_SHA256','REPOSITORY_STATUS','AUDIT_READINESS','VALIDATION_ISSUES','UPLOADED_AT','UPDATED_AT','CREATED_BY','OWNER_USER_ID'];
+  headersBySheet.document_register_history = ['EVENT_ID','DOCUMENT_ID','EVENT_TYPE','EVENT_AT','ACTOR_USER_ID','ACTOR_EMAIL','COMPANY_CODE','BEFORE_JSON','AFTER_JSON','SOURCE_SHA256','REASON'];
   const sheets = {};
   let recentBackupAvailable = true;
   requiredSheets.forEach(name => {
