@@ -3529,7 +3529,7 @@ function isAdminCGG_(user) {
 }
 
 function isCompanyAdmin_(user) {
-  return Boolean(user && user.roles && user.roles.indexOf('Company Admin') !== -1);
+  return Boolean(user && user.roles && user.roles.some(function(role) { return String(role || '').trim() === 'Company Admin'; }));
 }
 
 function canPublishForms_(user) {
