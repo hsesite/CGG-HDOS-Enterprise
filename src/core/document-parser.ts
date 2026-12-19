@@ -283,6 +283,48 @@ const buildItemsFromTables = (tables: SourceTable[]): ExtractedChecklistItem[] =
   }).slice(0, 200);
 };
 
+
+/**
+ * Text-line fallback for PDFs whose table coordinates are fragmented by
+ * embedded fonts/export settings. It only reads numbered rows after the
+ * "Hal untuk diperiksa" heading and stops before totals/signature sections.
+ */
+const extractNumberedChecklistFromText = (text: string): ExtractedChecklistItem[] => {
+  const lines = normalizeText(text).split('\n').map(line => line.trim()).filter(Boolean);
+  const headerIndex = lines.findIndex(line => /hal.?hal\s+untuk\s+diperiksa|hal\s+yang\s+diperiksa|item\s+yang\s+diperiksa/i.test(line));
+  if (headerIndex < 0) return [];
+  const items: ExtractedChecklistItem[] = [];
+  const seen = new Set<number>();
+  for (const line of lines.slice(headerIndex + 1)) {
+    if (/^(total\s+nilai|maksimal\s+poin|prosentase|persentase|diinspeksi|diinspeksi\s+ulang|note\s*:)/i.test(line)) break;
+    // Some PDF exporters append the row number to the preceding visual cell
+    // ("Tanda bahay10 Tanda Bahaya ..."). Recover that known boundary while
+    // retaining only the text after the actual row number.
+    const match = line.match(/^(?:.*?\b)?(\d{1,2})\s+(.+?)\s+(?:0\s+1\s+2)\s*$/i)
+      || line.match(/^(\d{1,2})\s+(.+?)\s+(?:0\s+1\s+2)\s*$/i);
+    if (!match) continue;
+    const number = Number(match[1]);
+    const question = cleanCandidate(match[2].replace(/\s+/g, ' '));
+    if (number < 1 || number > 200 || seen.has(number) || question.length < 8 || question.length > 300) continue;
+    if (/^(kode bahaya|tipe bahaya|tindakan diperlukan|batas waktu)$/i.test(question)) continue;
+    seen.add(number);
+    items.push({
+      question,
+      standardRef: inferStandardRef(question),
+      criticality: inferCriticality(question),
+      section: 'GENERAL',
+    });
+  }
+  return items.sort((a, b) => {
+    const getNumber = (item: ExtractedChecklistItem) => {
+      const found = lines.find(line => line.includes(item.question));
+      const match = found?.match(/(?:^|\D)(\d{1,2})\s+/);
+      return match ? Number(match[1]) : 0;
+    };
+    return getNumber(a) - getNumber(b);
+  });
+};
+
 const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
   const [pdfjsLib, pdfWorker] = await Promise.all([
     import('pdfjs-dist'),
@@ -565,11 +607,16 @@ export async function extractChecklistItemsFromDocument(
 
   const structured = buildItemsFromTables(tables);
   if (structured.length) return structured;
-  // If a PDF explicitly contains the inspection-table heading but numbered
-  // rows could not be reconstructed, do not publish unrelated headings or
-  // signature labels as checklist questions.
-  if (extension === 'pdf' && /hal\s+yang\s+diperiksa|hal-hal\s+yang\s+diperiksa/i.test(fallbackText)) {
-    return [];
+  if (extension === 'pdf') {
+    // Coordinate extraction can fail on PDFs with fragmented text runs. Use
+    // a conservative numbered-row fallback bounded by the checklist heading
+    // and the totals/signature section; never promote unrelated page text.
+    const numberedFallback = extractNumberedChecklistFromText(fallbackText);
+    if (numberedFallback.length) return numberedFallback;
+    // If a PDF explicitly contains the inspection-table heading but numbered
+    // rows could not be reconstructed, do not publish unrelated headings or
+    // signature labels as checklist questions.
+    if (/hal\s+yang\s+diperiksa|hal-hal\s+yang\s+diperiksa|hal\s+untuk\s+diperiksa/i.test(fallbackText)) return [];
   }
   return extractChecklistItems(fallbackText);
 }
