@@ -414,9 +414,19 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
         const sorted = row.items.slice().sort((a, b) => a.x - b.x);
         for (const item of sorted) {
           if (item.x > pageWidth * 0.24) continue;
-          const match = item.text.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/);
+          // Some scanned/exported PDFs merge the row number into the
+          // preceding word (e.g. "bahay10"). Recover a trailing number only
+          // inside the narrow first column; the normal leading-number pattern
+          // remains preferred for clean Word/Excel-generated PDFs.
+          const leadingMatch = item.text.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/);
+          const trailingMatch = !leadingMatch ? item.text.match(/^(.+?)(\d{1,2})$/) : null;
+          const match = leadingMatch
+            ? { numberText: leadingMatch[1], inlineText: leadingMatch[2] || '' }
+            : trailingMatch
+              ? { numberText: trailingMatch[2], inlineText: trailingMatch[1].trim() }
+              : null;
           if (!match) continue;
-          const number = Number(match[1]);
+          const number = Number(match.numberText);
           if (number < 1 || number > 100) continue;
           // A number in the narrow first column is a row marker; metadata and
           // dates elsewhere on the page are deliberately ignored.
@@ -425,7 +435,7 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
             number,
             numberX: item.x,
             y: row.y,
-            inlineText: (match[2] || '').trim(),
+            inlineText: match.inlineText.trim(),
           });
           break;
         }
