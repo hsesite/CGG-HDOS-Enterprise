@@ -598,6 +598,11 @@ export async function extractChecklistItemsFromDocument(
   } else if (extension === 'pdf') {
     try {
       const numberedPdfItems = await extractPdfNumberedChecklistItems(file);
+      const numberedTextFallback = extractNumberedChecklistFromText(fallbackText);
+      // Coordinate extraction may recover most rows but miss one whose number
+      // is merged into a neighboring PDF text run. Prefer the bounded text
+      // reconstruction when it recovers more numbered checklist rows.
+      if (numberedTextFallback.length > numberedPdfItems.length) return numberedTextFallback;
       if (numberedPdfItems.length) return numberedPdfItems;
       tables.push(...await extractPdfTables(file));
     } catch (error) {
