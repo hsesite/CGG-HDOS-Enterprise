@@ -3525,11 +3525,11 @@ function isAdminCGG_(user) {
   // KTT is a technical role, never an administrator role. Only the explicit Admin CGG role grants administration.
   // Normalize whitespace because the users sheet is the authoritative role source for every API request.
   const roles = user && Array.isArray(user.roles) ? user.roles : [];
-  return roles.some(function(role) { return String(role || '').trim() === 'Admin CGG'; });
+  return roles.some(function(role) { return String(role || '').trim().toLowerCase() === 'admin cgg'; });
 }
 
 function isCompanyAdmin_(user) {
-  return Boolean(user && user.roles && user.roles.some(function(role) { return String(role || '').trim() === 'Company Admin'; }));
+  return Boolean(user && user.roles && user.roles.some(function(role) { return String(role || '').trim().toLowerCase() === 'company admin'; }));
 }
 
 function canPublishForms_(user) {
