@@ -61,6 +61,13 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
   const currentUser = getCurrentUser();
   const roleKey = (currentUser?.roles || []).join('|');
 
+  // Every primary navigation action must close the More menu in the same
+  // event, rather than relying on a later effect or a second tap.
+  const navigateToTab = (tab: typeof activeTab) => {
+    setMoreOpen(false);
+    setActiveTab(tab);
+  };
+
   // Keep the mobile status surface live when sync runs in the background.
   useEffect(() => {
     const updateQueue = (items?: unknown) => {
@@ -92,7 +99,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
   // Match desktop authorization and reset stale mobile tabs after role changes.
   useEffect(() => {
     if (!canAccessModule(currentUser, activeTab)) {
-      setActiveTab('dashboard');
+      navigateToTab('dashboard');
       setMoreOpen(false);
     }
   }, [currentUser?.id, currentUser?.roleVerified, roleKey, activeTab]);
@@ -201,7 +208,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
               ['sync', 'Sinkronisasi Data', RefreshCw],
               ['settings', 'Pengaturan', Settings],
             ] as const).filter(([tab]) => canAccessModule(currentUser, tab)).map(([tab, label, Icon]) => (
-              <button key={tab} type="button" onClick={() => { setActiveTab(tab); setMoreOpen(false); }}
+              <button key={tab} type="button" onClick={() => { navigateToTab(tab); }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-neutral-200 hover:bg-white/10 active:bg-white/15">
                 <Icon className="h-4 w-4 text-[#00E676]" />
                 <span>{label}</span>
@@ -213,7 +220,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
         {/* Mobile bottom navigation */}
         <div className="hdos-iphone-tabbar absolute bottom-0 left-0 right-0 min-h-[4.7rem] pb-[max(env(safe-area-inset-bottom),0.45rem)] bg-[#111319]/95 backdrop-blur-2xl border-t border-white/10 flex items-center justify-around gap-0.5 px-1 text-neutral-400 z-30 select-none">
           {canAccessModule(currentUser, 'dashboard') && <button
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => navigateToTab('dashboard')}
             aria-current={activeTab === 'dashboard' ? 'page' : undefined}
             aria-label="Buka Dashboard"
             className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'dashboard' ? 'bg-[#B3262D]/10 text-[#A51F2B] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
@@ -223,7 +230,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           </button>}
 
           {canAccessModule(currentUser, 'inspection') && <button
-            onClick={() => setActiveTab('inspection')}
+            onClick={() => navigateToTab('inspection')}
             aria-current={activeTab === 'inspection' ? 'page' : undefined}
             aria-label="Buka Inspeksi"
             className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'inspection' ? 'bg-[#B3262D]/10 text-[#A51F2B] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
@@ -233,7 +240,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           </button>}
 
           {canAccessModule(currentUser, 'hazard') && <button
-            onClick={() => setActiveTab('hazard')}
+            onClick={() => navigateToTab('hazard')}
             aria-current={activeTab === 'hazard' ? 'page' : undefined}
             aria-label="Buka pelaporan Hazard"
             className="flex min-h-12 min-w-0 flex-1 flex-col items-center -mt-5 cursor-pointer group"
@@ -245,7 +252,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           </button>}
 
           {canAccessModule(currentUser, 'map') && <button
-            onClick={() => setActiveTab('map')}
+            onClick={() => navigateToTab('map')}
             aria-current={activeTab === 'map' ? 'page' : undefined}
             aria-label="Buka Peta GIS"
             className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'map' ? 'bg-[#B3262D]/10 text-[#A51F2B] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
@@ -255,7 +262,7 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           </button>}
 
           {canAccessModule(currentUser, 'pica') && <button
-            onClick={() => setActiveTab('pica')}
+            onClick={() => navigateToTab('pica')}
             aria-current={activeTab === 'pica' ? 'page' : undefined}
             aria-label="Buka PICA"
             className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'pica' ? 'bg-[#B3262D]/10 text-[#A51F2B] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
