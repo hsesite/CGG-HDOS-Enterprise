@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { HDOSRuntimeBoundary } from './components/layout/HDOSRuntimeBoundary';
 import './index.css';
 
 // Cache the mobile-first application shell for offline reopening. API requests
@@ -17,6 +18,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <HDOSRuntimeBoundary scope="application"><App /></HDOSRuntimeBoundary>
   </StrictMode>,
 );
