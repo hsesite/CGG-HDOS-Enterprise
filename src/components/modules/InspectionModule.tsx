@@ -24,6 +24,7 @@ import { createInspectionAction } from '../../core/module-actions';
 import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
 import { getCurrentUser } from '../../core/auth-utils';
 import { PhotoSourcePicker } from '../common/PhotoSourcePicker';
+import { SearchableSelect } from '../common/SearchableSelect';
 
 interface TemplateDef {
   id: 'APAR' | 'HEAVY_EQUIPMENT' | 'WORKSHOP' | 'PIT_SLOPE';
@@ -44,7 +45,7 @@ export const InspectionModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'form' | 'history'>('form');
   const [selectedTemplateId, setSelectedTemplateId] = useState<TemplateDef['id']>('APAR');
   const [location, setLocation] = useState<MiningArea>('');
-  const [locationSearch, setLocationSearch] = useState('');
+  const [formSearch, setFormSearch] = useState('');
   const [answers, setAnswers] = useState<Record<number, { result: 'PASS' | 'FAIL' | 'NA'; notes: string }>>({
     0: { result: 'PASS', notes: '' },
     1: { result: 'PASS', notes: '' },
@@ -399,26 +400,15 @@ export const InspectionModule: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <label className="text-neutral-400">Lokasi pemeriksaan
                   <div className="mt-1 space-y-2">
-                    <div className="relative">
-                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
-                      <input
-                        type="search"
-                        value={locationSearch}
-                        onChange={(event) => setLocationSearch(event.target.value)}
-                        placeholder={`Cari area kerja (${store.locations.length} area)...`}
-                        aria-label="Cari area kerja"
-                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white placeholder:text-neutral-500"
-                      />
-                    </div>
-                    <select required value={location} onChange={(event) => setLocation(event.target.value as MiningArea)} className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white">
-                      <option value="" disabled>Pilih area kerja...</option>
-                      {store.locations
-                        .filter((loc) => loc.name.toLocaleLowerCase('id-ID').includes(locationSearch.trim().toLocaleLowerCase('id-ID')))
-                        .map((loc) => <option key={loc.id} value={loc.name} className="bg-neutral-900">{loc.name}</option>)}
-                    </select>
-                    {locationSearch.trim() && !store.locations.some((loc) => loc.name.toLocaleLowerCase('id-ID').includes(locationSearch.trim().toLocaleLowerCase('id-ID'))) && (
-                      <p className="text-[10px] text-amber-300">Area kerja tidak ditemukan. Periksa kata kunci atau tambahkan area melalui pengaturan lokasi.</p>
-                    )}
+                    <SearchableSelect
+                      value={location}
+                      onChange={(value) => setLocation(value as MiningArea)}
+                      options={store.locations.map((loc) => ({ value: loc.name, label: loc.name, keywords: loc.zoneType }))}
+                      placeholder="Pilih area kerja..."
+                      searchPlaceholder={`Cari area kerja dari ${store.locations.length} area...`}
+                      ariaLabel="Cari area kerja berdasarkan nama atau tipe"
+                      required
+                    />
                   </div>
                 </label>
                 <label className="text-neutral-400">Inspektur
@@ -507,8 +497,16 @@ export const InspectionModule: React.FC = () => {
             {publishedRepositoryForms.length === 0 ? (
               <p className="text-xs text-neutral-400 rounded-lg bg-white/5 p-3">Belum ada formulir berstatus PUBLISHED dengan pertanyaan. Unggah dokumen di Document Control terlebih dahulu.</p>
             ) : (
+              <>
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
+                <input type="search" value={formSearch} onChange={(event) => setFormSearch(event.target.value)}
+                  placeholder={`Cari formulir berdasarkan judul atau nomor (${publishedRepositoryForms.length} formulir)...`}
+                  aria-label="Cari formulir inspeksi"
+                  className="w-full rounded-lg border border-white/15 bg-black/40 py-2 pl-9 pr-3 text-xs text-white placeholder:text-neutral-500" />
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {publishedRepositoryForms.map((form) => (
+                {publishedRepositoryForms.filter((form) => `${form.title} ${form.formNumber || ''}`.toLocaleLowerCase('id-ID').includes(formSearch.trim().toLocaleLowerCase('id-ID'))).map((form) => (
                   <button key={form.id} type="button" onClick={() => { setSelectedRepositoryFormId(form.id); setRepositoryAnswers({}); setPicaDepartment(form.department || ''); setPicaPicName(''); setSuccessMessage(''); }} className="text-left p-3 rounded-xl border border-[#42A5F5]/25 bg-[#42A5F5]/5 hover:bg-[#42A5F5]/10">
                     <span className="flex items-center gap-2 text-xs font-bold text-white"><FileText className="w-4 h-4 text-[#42A5F5]" />{form.title}</span>
                     <span className="block text-[10px] text-neutral-400 mt-1">{form.formNumber || form.id} · {form.fields.length} pertanyaan</span>
@@ -516,6 +514,8 @@ export const InspectionModule: React.FC = () => {
                   </button>
                 ))}
               </div>
+              {formSearch.trim() && !publishedRepositoryForms.some((form) => `${form.title} ${form.formNumber || ''}`.toLocaleLowerCase('id-ID').includes(formSearch.trim().toLocaleLowerCase('id-ID'))) && <p className="text-[10px] text-amber-300">Formulir tidak ditemukan. Periksa judul atau nomor dokumen.</p>}
+              </>
             )}
           </div>
 
@@ -556,17 +556,14 @@ export const InspectionModule: React.FC = () => {
             <div className="apple-glass-card p-4 rounded-2xl grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div>
                 <label className="block text-neutral-400 mb-1 font-medium">Lokasi Inspeksi</label>
-                <select
+                <SearchableSelect
                   value={location}
-                  onChange={(e) => setLocation(e.target.value as MiningArea)}
-                  className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-[#42A5F5]"
-                >
-                  {store.locations.map((loc) => (
-                    <option key={loc.id} value={loc.name} className="bg-neutral-900 text-white">
-                      {loc.name} ({loc.zoneType})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => setLocation(value as MiningArea)}
+                  options={store.locations.map((loc) => ({ value: loc.name, label: `${loc.name} (${loc.zoneType})`, keywords: loc.zoneType }))}
+                  placeholder="Pilih lokasi inspeksi..."
+                  searchPlaceholder="Cari area atau tipe lokasi..."
+                  ariaLabel="Cari lokasi inspeksi"
+                />
               </div>
   
               <div>
