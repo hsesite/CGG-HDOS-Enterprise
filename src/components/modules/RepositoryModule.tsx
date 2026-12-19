@@ -378,7 +378,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       : true;
     return sameDocument && sameRevision;
   }) : undefined;
-  const canDeleteSelectedDoc = Boolean(selectedDoc && sessionUser?.roles?.some((role) => ['Admin CGG', 'Company Admin'].includes(role)));
+  const canDeleteSelectedDoc = Boolean(selectedDoc && sessionUser?.roles?.some((role) => ['Admin CGG', 'Company Admin'].includes(String(role || '').trim())));
   const isCGGAccount = canDownloadDocuments(sessionUser);
   const isBasicReadOnlyAccount = Boolean(sessionUser?.roles?.includes('Employee'));
   const isControlReadOnlyAccount = Boolean(sessionUser?.roles?.some((role) => ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'].includes(role)));
@@ -885,7 +885,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const handleDeleteDocument = async (doc: DocumentItem) => {
     const sessionSnapshot = captureRepositorySession();
     const roles = sessionUser?.roles || [];
-    const canDelete = roles.includes('Admin CGG') || roles.includes('Company Admin');
+    const canDelete = roles.some((role) => ['Admin CGG', 'Company Admin'].includes(String(role || '').trim()));
     if (!canDelete) {
       setErrorMessage('Penghapusan dokumen hanya dapat dilakukan oleh Admin CGG atau Admin Perusahaan.');
       return;
