@@ -544,7 +544,9 @@ function syncDocumentWorkbookTab_(record) {
   const width = Math.max(header.width, ...Object.keys(header.columns).map(key => header.columns[key]));
   const destinationRow = rowNumber || Math.max(sheet.getLastRow(), header.row) + 1;
   const effectiveRecord = Object.assign({}, record);
-  if (!rowNumber && !effectiveRecord.registerNo && header.columns.no) {
+  if (rowNumber && header.columns.no) {
+    effectiveRecord.registerNo = sheet.getRange(rowNumber, header.columns.no).getValue();
+  } else if (!effectiveRecord.registerNo && header.columns.no) {
     const lastDataRow = sheet.getLastRow();
     const existingNos = lastDataRow > header.row
       ? sheet.getRange(header.row + 1, header.columns.no, lastDataRow - header.row, 1).getValues().map(row => Number(row[0])).filter(Number.isFinite)
@@ -691,6 +693,13 @@ function syncDocumentAuditRegister_(document, actor, eventType, reason) {
   let workbookSync = { status: 'NOT_ATTEMPTED', sheet: record.registerSheet };
   try {
     workbookSync = syncDocumentWorkbookTab_(record);
+    if ((workbookSync.status === 'INSERTED' || workbookSync.status === 'UPDATED') &&
+        workbookSync.registerNo !== undefined && workbookSync.registerNo !== '' &&
+        String(workbookSync.registerNo) !== String(record.registerNo)) {
+      record.registerNo = workbookSync.registerNo;
+      const canonicalRow = getDocumentRegisterRow_(sheet, id);
+      if (canonicalRow) sheet.getRange(canonicalRow, 3).setValue(record.registerNo);
+    }
     if (workbookSync.status !== 'INSERTED' && workbookSync.status !== 'UPDATED') {
       record.validationIssues = [record.validationIssues, 'Sinkronisasi tab workbook: ' + workbookSync.status + ' (' + workbookSync.sheet + ')'].filter(Boolean).join('; ');
       record.auditReadiness = 'INCOMPLETE';
