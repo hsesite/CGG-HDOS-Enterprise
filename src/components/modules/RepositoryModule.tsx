@@ -282,6 +282,7 @@ const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({
   useEffect(() => {
     let cancelled = false;
     let pdfDocument: any = null;
+    let observer: IntersectionObserver | null = null;
     const renderPdf = async () => {
       setLoading(true); setError('');
       const host = containerRef.current;
@@ -296,37 +297,95 @@ const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({
         if (!response.ok) throw new Error('File PDF tidak dapat dibaca dari penyimpanan perangkat.');
         pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker.default;
         pdfDocument = await pdfjsLib.getDocument({ data: new Uint8Array(await response.arrayBuffer()) }).promise;
-        if (cancelled) return;
-        for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
-          if (cancelled || !containerRef.current) return;
-          const page = await pdfDocument.getPage(pageNumber);
-          const baseViewport = page.getViewport({ scale: 1 });
-          const availableWidth = Math.max(260, containerRef.current.clientWidth - 20);
-          const viewport = page.getViewport({ scale: Math.min(2, availableWidth / baseViewport.width) });
-          const canvas = document.createElement('canvas');
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('Browser tidak mendukung tampilan PDF.');
-          const ratio = Math.min(window.devicePixelRatio || 1, 2);
-          canvas.width = Math.floor(viewport.width * ratio); canvas.height = Math.floor(viewport.height * ratio);
-          canvas.style.width = `${Math.floor(viewport.width)}px`; canvas.style.height = `${Math.floor(viewport.height)}px`;
-          canvas.style.maxWidth = '100%'; canvas.style.display = 'block'; canvas.style.margin = '0 auto 14px';
-          canvas.style.background = '#fff'; canvas.style.borderRadius = '6px';
-          context.setTransform(ratio, 0, 0, ratio, 0, 0);
-          await page.render({ canvasContext: context, viewport }).promise;
-          if (cancelled || !containerRef.current) return;
-          containerRef.current.appendChild(canvas);
+        if (cancelled || !containerRef.current) return;
+
+        const pageCount = pdfDocument.numPages;
+        const renderPage = async (pageNumber: number, placeholder: HTMLDivElement) => {
+          if (cancelled || placeholder.dataset.rendered === 'true' || placeholder.dataset.rendering === 'true') return;
+          placeholder.dataset.rendering = 'true';
+          try {
+            const page = await pdfDocument.getPage(pageNumber);
+            if (cancelled) return;
+            const baseViewport = page.getViewport({ scale: 1 });
+            const availableWidth = Math.max(260, (containerRef.current?.clientWidth || 300) - 20);
+            const viewport = page.getViewport({ scale: Math.min(1.35, availableWidth / baseViewport.width) });
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Browser tidak mendukung tampilan PDF.');
+            const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+            canvas.width = Math.floor(viewport.width * ratio);
+            canvas.height = Math.floor(viewport.height * ratio);
+            canvas.style.width = '100%';
+            canvas.style.height = 'auto';
+            canvas.style.maxWidth = '100%';
+            canvas.style.display = 'block';
+            canvas.style.margin = '0 auto';
+            canvas.style.background = '#fff';
+            canvas.style.borderRadius = '6px';
+            context.setTransform(ratio, 0, 0, ratio, 0, 0);
+            await page.render({ canvasContext: context, viewport }).promise;
+            if (cancelled) return;
+            placeholder.replaceChildren(canvas);
+            placeholder.dataset.rendered = 'true';
+            delete placeholder.dataset.rendering;
+            page.cleanup();
+          } catch (reason) {
+            delete placeholder.dataset.rendering;
+            if (!cancelled) placeholder.textContent = reason instanceof Error ? reason.message : 'Halaman PDF gagal dirender.';
+          }
+        };
+
+        const placeholders: HTMLDivElement[] = [];
+        for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+          const placeholder = document.createElement('div');
+          placeholder.dataset.page = String(pageNumber);
+          placeholder.style.minHeight = '180px';
+          placeholder.style.margin = '0 auto 14px';
+          placeholder.style.maxWidth = '100%';
+          placeholder.style.background = '#fff';
+          placeholder.style.borderRadius = '6px';
+          placeholder.style.display = 'flex';
+          placeholder.style.alignItems = 'center';
+          placeholder.style.justifyContent = 'center';
+          placeholder.style.color = '#555';
+          placeholder.style.font = '12px sans-serif';
+          placeholder.textContent = `Halaman ${pageNumber} · menunggu ditampilkan`;
+          host.appendChild(placeholder);
+          placeholders.push(placeholder);
         }
-        if (!cancelled) setLoading(false);
+
+        if ('IntersectionObserver' in window) {
+          observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const target = entry.target as HTMLDivElement;
+              observer?.unobserve(target);
+              void renderPage(Number(target.dataset.page), target);
+            }
+          }, { root: host, rootMargin: '700px 0px' });
+          placeholders.forEach(placeholder => observer?.observe(placeholder));
+        } else {
+          for (const placeholder of placeholders.slice(0, 2)) {
+            await renderPage(Number(placeholder.dataset.page), placeholder);
+          }
+          placeholders.slice(2).forEach(placeholder => { placeholder.textContent = 'Gulir untuk memuat halaman berikutnya tidak didukung browser ini.'; });
+        }
+        setLoading(false);
       } catch (reason) {
         if (!cancelled) { setError(reason instanceof Error ? reason.message : 'Pratinjau PDF gagal dimuat.'); setLoading(false); }
       }
     };
     void renderPdf();
-    return () => { cancelled = true; try { pdfDocument?.destroy(); } catch { /* worker already closed */ } containerRef.current?.replaceChildren(); };
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      try { pdfDocument?.destroy(); } catch { /* worker already closed */ }
+      containerRef.current?.replaceChildren();
+    };
   }, [fileUrl]);
   return <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-[#202124]">
     <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-300">
-      <span className="truncate">{fileName}</span><span className="shrink-0">{loading ? 'Memuat PDF...' : error ? 'Gagal' : 'Pratinjau PDF'}</span>
+      <span className="truncate">{fileName}</span><span className="shrink-0">{loading ? 'Menyiapkan PDF...' : error ? 'Gagal' : 'Pratinjau PDF · halaman dimuat saat digulir'}</span>
     </div>
     {error && <div className="p-4 text-center text-sm text-amber-200">{error}</div>}
     <div ref={containerRef} className="min-h-0 flex-1 overflow-auto overscroll-contain p-2" style={{ WebkitOverflowScrolling: 'touch' }} />
