@@ -382,7 +382,8 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const isCGGAccount = canDownloadDocuments(sessionUser);
   const isBasicReadOnlyAccount = Boolean(sessionUser?.roles?.includes('Employee'));
   const isControlReadOnlyAccount = Boolean(sessionUser?.roles?.some((role) => ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'].includes(role)));
-  const isReadOnlyAccount = isBasicReadOnlyAccount || isControlReadOnlyAccount;
+  const isRepositoryAdmin = Boolean(sessionUser?.roles?.some((role) => ['Admin CGG', 'Company Admin'].includes(role)));
+  const isReadOnlyAccount = !isRepositoryAdmin && (isBasicReadOnlyAccount || isControlReadOnlyAccount);
   const isCompanyScopedAccount = Boolean(sessionUser?.companyCode);
 
   // Central Repository: all users read the same metadata from GAS/Drive.
@@ -1462,7 +1463,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
                     className="w-full py-2 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 disabled:opacity-50 text-red-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
-                    <span>{deleting ? 'Menghapus dokumen...' : 'Hapus Dokumen (khusus pengunggah)'}</span>
+                    <span>{deleting ? 'Menghapus dokumen...' : 'Hapus Dokumen (Admin)'}</span>
                   </button>
                 )}
 
