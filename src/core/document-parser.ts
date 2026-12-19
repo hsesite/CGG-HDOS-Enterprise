@@ -43,11 +43,39 @@ export async function extractDocumentText(
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
-        const pageText = content.items
-          .map((item) => ('str' in item ? item.str : ''))
+        // Preserve PDF visual rows instead of flattening the whole page into one
+        // long line. Checklist extraction relies on row/line boundaries; flattening
+        // makes an otherwise readable PDF look like one oversized noise line.
+        const positionedItems = content.items
+          .filter((item): item is typeof item & { str: string; transform: number[] } =>
+            'str' in item && typeof item.str === 'string' && Boolean(item.str.trim()) &&
+            'transform' in item && Array.isArray(item.transform)
+          )
+          .map((item) => ({
+            text: item.str.trim(),
+            x: Number(item.transform[4]) || 0,
+            y: Number(item.transform[5]) || 0,
+          }));
+        const rows: Array<{ y: number; items: Array<{ text: string; x: number }> }> = [];
+        for (const item of positionedItems) {
+          // PDF coordinates can differ slightly between text runs on the same row.
+          let row = rows.find((candidate) => Math.abs(candidate.y - item.y) <= 3);
+          if (!row) {
+            row = { y: item.y, items: [] };
+            rows.push(row);
+          }
+          row.items.push({ text: item.text, x: item.x });
+        }
+        const pageText = rows
+          .sort((a, b) => b.y - a.y)
+          .map((row) => row.items
+            .sort((a, b) => a.x - b.x)
+            .map((item) => item.text)
+            .join(' ')
+          )
           .filter(Boolean)
-          .join(' ');
-        pages.push(`Halaman ${pageNumber}\n${pageText}`);
+          .join('\\n');
+        pages.push(`Halaman ${pageNumber}\\n${pageText}`);
       }
     } finally {
       await pdf.destroy();
