@@ -1663,7 +1663,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
       {mobileActionDoc && (
         <div
-          className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Aksi dokumen SMKP"
@@ -1671,7 +1671,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
             if (event.target === event.currentTarget) setMobileActionDoc(null);
           }}
         >
-          <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-white/15 bg-[#171b21] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl space-y-3">
+          <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-white/15 bg-[#171b21] p-4 shadow-2xl space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#A855F7]">Dokumen SMKP</p>
