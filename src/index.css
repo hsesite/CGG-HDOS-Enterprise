@@ -2035,3 +2035,22 @@
     transform: none !important;
   }
 }
+
+/* Keep the original-file portal stable on mobile. Portals render under body,
+   outside .hdos-field-theme, so the normal mobile performance guard cannot reach them. */
+@media (max-width: 767px) {
+  .hdos-original-file-preview,
+  .hdos-original-file-preview *,
+  .hdos-original-file-preview *::before,
+  .hdos-original-file-preview *::after {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    backdrop-filter: blur(0px) saturate(100%) !important;
+    -webkit-backdrop-filter: blur(0px) saturate(100%) !important;
+  }
+  .hdos-original-file-preview > div {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
