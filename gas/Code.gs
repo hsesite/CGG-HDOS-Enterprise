@@ -1049,7 +1049,26 @@ function createRepositoryDocument_(input, bytes, fileMetadata, companyCode, pare
   lock.waitLock(10000);
   try {
     const existing = getExistingRecordForCreate_(sheet, id, user);
-    if (existing) return publicRepositoryDocument_(existing);
+    if (existing) {
+      try { syncDocumentAuditRegister_(existing, user, 'RECONCILED', 'Retry idempotent memperbaiki register audit jika transaksi sebelumnya telah tersimpan.'); }
+      catch (registerError) { console.error('[HDOS Repository] Rekonsiliasi register audit pada retry gagal.', registerError); }
+      return publicRepositoryDocument_(existing);
+    }
+
+    const incomingNumber = String(input.docNumber || input.documentControl && input.documentControl.sourceDocumentNumber || '').trim().replace(/\s*\/\s*/g, '/').toUpperCase();
+    const incomingControl = input.documentControl && typeof input.documentControl === 'object' ? input.documentControl : {};
+    const incomingRevision = String(incomingControl.revisionStatus || input.revision || '').trim().toUpperCase();
+    if (!incomingNumber) throw httpError_(400, 'Nomor dokumen resmi wajib diisi sebelum disimpan ke register audit.');
+    const existingDocuments = readAll_('repository');
+    const duplicate = existingDocuments.find(function(item) {
+      if (String(item.id || '') === id) return false;
+      if (String(item.companyCode || '').trim().toUpperCase() !== String(companyCode || '').trim().toUpperCase()) return false;
+      const existingNumber = String(item.docNumber || item.documentControl && item.documentControl.sourceDocumentNumber || '').trim().replace(/\s*\/\s*/g, '/').toUpperCase();
+      const existingControl = item.documentControl && typeof item.documentControl === 'object' ? item.documentControl : {};
+      const existingRevision = String(existingControl.revisionStatus || item.revision || '').trim().toUpperCase();
+      return existingNumber === incomingNumber && existingRevision === incomingRevision;
+    });
+    if (duplicate) throw httpError_(409, 'Nomor dokumen dan status revisi sudah terdaftar. Periksa revisi atau lakukan rekonsiliasi sebelum mengunggah ulang.');
 
     const props = PropertiesService.getScriptProperties();
     const configuredFolderId = String(props.getProperty('HDOS_REPOSITORY_FOLDER_ID') || '').trim();
