@@ -241,7 +241,7 @@ export const InspectionModule: React.FC = () => {
       window.alert('Pilih lokasi inspeksi dan lengkapi nama inspektur.');
       return;
     }
-    if (!inspectionPhoto) {
+    if (inspectionPhotos.length === 0) {
       window.alert('Foto bukti pemeriksaan wajib dilampirkan sebelum laporan disimpan.');
       return;
     }
@@ -297,7 +297,8 @@ export const InspectionModule: React.FC = () => {
         }
       }
 
-      const localPhotoId = await saveOfflineOperationalPhoto(inspectionPhoto);
+      const localPhotoIds: string[] = [];
+      for (const file of inspectionPhotos) localPhotoIds.push(await saveOfflineOperationalPhoto(file));
       const newInspection = await createInspectionAction({
         title: currentTemplate.title,
         templateType: currentTemplate.id,
@@ -309,7 +310,8 @@ export const InspectionModule: React.FC = () => {
         smkpElement: currentTemplate.smkpElement,
         scorePercent,
         items,
-        localPhotoId,
+        localPhotoId: localPhotoIds[0],
+        localPhotoIds,
         notes: generalNotes,
         ...(failedItems.length > 0 ? {
           picaDepartment: picaDepartment.trim(),
@@ -721,8 +723,8 @@ export const InspectionModule: React.FC = () => {
               </div>
   
               <div className="w-full sm:max-w-sm">
-                <label className="block text-[11px] text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, maks. 5 MB)
-                  <div className="mt-2"><PhotoSourcePicker onFileSelected={setInspectionPhoto} /></div>
+                <label className="block text-[11px] text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, total maksimal 10 MB)
+                  <div className="mt-2"><PhotoSourcePicker onFilesSelected={(files) => setInspectionPhotos(previous => { const next = [...previous, ...files]; const total = next.reduce((sum, file) => sum + file.size, 0); if (total > 10 * 1024 * 1024) { window.alert('Total seluruh foto maksimal 10 MB. Foto tambahan tidak ditambahkan.'); return previous; } return next; })} /></div>
                 </label>
                 <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhotos.length ? `${inspectionPhotos.length} foto dipilih · ${(inspectionPhotos.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(2)} MB dari 10 MB` : 'Foto wajib disimpan bersama hasil pemeriksaan.'}</span>
               </div>
