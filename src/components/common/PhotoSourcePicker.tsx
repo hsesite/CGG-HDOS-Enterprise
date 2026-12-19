@@ -58,7 +58,7 @@ export const PhotoPreviewGrid: React.FC<PhotoPreviewGridProps> = ({ files, onRem
     {files.map((file, index) => (
       <div key={`${file.name}-${file.lastModified}-${index}`} className={`overflow-hidden rounded-xl border ${border} bg-black/30`}>
         <div className="relative aspect-[4/3] bg-black/40">
-          {previews[index] && <img src={previews[index]} alt={`Pratinjau foto ${index + 1}: ${file.name}`} className="h-full w-full object-cover" />}
+          {previews[index] && <img src={previews[index]} alt={`Pratinjau foto ${index + 1}: ${file.name}`} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
           <span className="absolute left-2 top-2 rounded-md bg-black/75 px-2 py-1 text-[10px] font-semibold text-white">{index + 1}</span>
           <button type="button" disabled={disabled} onClick={() => onRemove(index)} aria-label={`Hapus foto ${file.name}`} className="absolute right-2 top-2 rounded-md bg-red-600 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40">Hapus</button>
         </div>
