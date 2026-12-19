@@ -373,17 +373,17 @@ function getDocumentRegisterSheetName_(document) {
   const department = normalizeAuditText_(control.department, '').toUpperCase();
   const category = normalizeAuditText_(document.category || control.documentType, '').toUpperCase();
   // Special-purpose registers take precedence over general department tabs.
-  if (/\\bJSA\\b/.test(category)) return 'Register JSA';
-  if (/\\bMEMO\\b/.test(category)) return 'Memo HSE';
+  if (/\bJSA\b/.test(category)) return 'Register JSA';
+  if (/\bMEMO\b/.test(category)) return 'Memo HSE';
   if (/BAST|BERITA ACARA SERAH TERIMA/.test(category)) return 'BAST-HSE';
   if (/TRAINING|PELATIHAN/.test(category)) return 'STD TRAINING';
   if (/SNI/.test(category)) return 'SNI REGISTER';
   if (/STANDARD|STANDAR/.test(category)) return 'Register Standard';
   // SOP registers are classified by owning function before generic department routing.
   if (/SOP|STANDARD OPERATING PROCEDURE/.test(category)) {
-    if (/ENGINEERING|\\bENG\\b/.test(department)) return 'SOP ENG';
-    if (/PLANT|MAINTENANCE|\\bPLT\\b/.test(department)) return 'SOP PLT';
-    if (/OPERATION|OPERASIONAL|\\bOPS\\b|PRODUKSI|PRODUCTION/.test(department)) return 'SOP OPS';
+    if (/ENGINEERING|\bENG\b/.test(department)) return 'SOP ENG';
+    if (/PLANT|MAINTENANCE|\bPLT\b/.test(department)) return 'SOP PLT';
+    if (/OPERATION|OPERASIONAL|\bOPS\b|PRODUKSI|PRODUCTION/.test(department)) return 'SOP OPS';
   }
   if (/^HSE$|^SAFETY$/.test(department)) return 'HSE';
   if (/^ENV$|ENVIRONMENT/.test(department)) return 'ENV';
@@ -543,8 +543,9 @@ function syncDocumentWorkbookTab_(record) {
   const rowNumber = findDocumentWorkbookRow_(sheet, header, idColumn, record);
   const width = Math.max(header.width, ...Object.keys(header.columns).map(key => header.columns[key]));
   const row = buildDocumentWorkbookRow_(record, header, width);
-  if (rowNumber) sheet.getRange(rowNumber, 1, 1, width).setValues([row]);
-  else sheet.getRange(Math.max(sheet.getLastRow(), header.row) + 1, 1, 1, width).setValues([row]);
+  const destinationRow = rowNumber || Math.max(sheet.getLastRow(), header.row) + 1;
+  sheet.getRange(destinationRow, 1, 1, width).setValues([row]);
+  sheet.getRange(destinationRow, idColumn).setValue(record.documentId);
   return { status: rowNumber ? 'UPDATED' : 'INSERTED', sheet: targetName };
 }
 
