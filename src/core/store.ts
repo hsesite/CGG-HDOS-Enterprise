@@ -692,7 +692,7 @@ export class HDOSCentralStore {
     return location;
   }
 
-  async updateLocation(id: string, input: Omit<MiningLocationGIS, 'activeHazards' | 'activeInspections' | 'safetyStatus'>): Promise<MiningLocationGIS> {
+  async updateLocation(id: string, input: Omit<MiningLocationGIS, 'id' | 'activeHazards' | 'activeInspections' | 'safetyStatus'>): Promise<MiningLocationGIS> {
     this.assertMutationAllowed('location');
     const name = String(input.name || '').trim();
     if (name.length < 2) throw new Error('Nama area minimal 2 karakter.');
