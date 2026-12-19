@@ -114,7 +114,7 @@ export const InspectionModule: React.FC = () => {
         standardRef: String(field.metadata?.standardRef || field.description || selectedRepositoryForm.formNumber || 'Dokumen sumber'),
         result: repositoryAnswers[field.id]?.result || 'PASS',
         notes: repositoryAnswers[field.id]?.notes || '',
-        hazardCode: String(field.metadata?.hazardCode || repositoryAnswers[field.id]?.hazardCode || ''),
+        hazardCode: (['C', 'B', 'A', 'AA'] as const).find(code => code === String(field.metadata?.hazardCode || repositoryAnswers[field.id]?.hazardCode || '').trim().toUpperCase()) || '',
       }));
 
     const failedItems = items.filter((item) => item.result === 'FAIL');
