@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MapPin, Building2, Users, ShieldCheck, Trash2, Plus, Settings2, FileClock } from 'lucide-react';
+import { MapPin, Building2, Users, ShieldCheck, Trash2, Plus, Settings2, FileClock, Pencil, X } from 'lucide-react';
 import { useHDOSStore } from '../../core/store';
 import type { MiningLocationGIS, ContractorPassport } from '../../core/types';
 import { getCurrentUser } from '../../core/auth-utils';
@@ -16,14 +16,16 @@ const AREA_CATEGORIES: { value: MiningLocationGIS['zoneType']; label: string }[]
   { value: 'JETTY', label: 'Jetty' },
   { value: 'ETO', label: 'ETO' },
   { value: 'SAMPLE_HOUSE', label: 'Sample House' },
+  { value: 'WASTE_DUMP', label: 'Waste Dump' },
 ];
-const REQUIRES_MANUAL_AREA_NAME: MiningLocationGIS['zoneType'][] = ['PIT', 'HAUL_ROAD', 'STOCKPILE'];
+const REQUIRES_MANUAL_AREA_NAME: MiningLocationGIS['zoneType'][] = ['PIT', 'HAUL_ROAD', 'STOCKPILE', 'WASTE_DUMP'];
 const getAreaCategoryLabel = (zoneType: MiningLocationGIS['zoneType']) => AREA_CATEGORIES.find((item) => item.value === zoneType)?.label || zoneType;
 
 export const SettingsModule: React.FC = () => {
   const store = useHDOSStore();
   const [tab, setTab] = useState<'areas' | 'contractors' | 'accounts' | 'audit'>(() => getCurrentUser()?.roles.includes('Company Admin') ? 'accounts' : 'areas');
   const [area, setArea] = useState(emptyArea);
+  const [editingLocationId, setEditingLocationId] = useState('');
   const [contractor, setContractor] = useState({ code: '', companyName: '', picName: '', picContact: '', status: 'ACTIVE' as ContractorPassport['status'], safetyPassportExpiry: '', companyRole: 'Contractor' as 'Contractor' | 'Subkon', parentCompanyCode: '', emailDomains: '', autoProvision: false });
   const [companyMaster, setCompanyMaster] = useState<Array<{ code: string; name: string; role: 'Contractor' | 'Subkon'; parentCompanyCode?: string; emailDomains: string; autoProvision: boolean; status: string; passportStatus: 'ACTIVE' | 'WARNING' | 'SUSPENDED'; picName: string; picContact: string; safetyPassportExpiry: string }>>([]);
   const [companyLoading, setCompanyLoading] = useState(false);
@@ -144,16 +146,10 @@ export const SettingsModule: React.FC = () => {
     setMessage('');
     setBusy(true);
     try {
-      await store.addLocation({
-        name: REQUIRES_MANUAL_AREA_NAME.includes(area.zoneType) ? area.name.trim() : getAreaCategoryLabel(area.zoneType),
-        utm: area.utm.trim(),
-        lat: area.lat.trim() ? Number(area.lat) : 0,
-        lng: area.lng.trim() ? Number(area.lng) : 0,
-        description: area.description.trim(),
-        zoneType: area.zoneType,
-      });
-      setArea(emptyArea);
-      setMessage('Area ditambahkan. Modul GIS dan pilihan lokasi membaca master data yang sama.');
+      const payload = { name: REQUIRES_MANUAL_AREA_NAME.includes(area.zoneType) ? area.name.trim() : getAreaCategoryLabel(area.zoneType), utm: area.utm.trim(), lat: area.lat.trim() ? Number(area.lat) : 0, lng: area.lng.trim() ? Number(area.lng) : 0, description: area.description.trim(), zoneType: area.zoneType };
+      if (editingLocationId) { await store.updateLocation(editingLocationId, payload); setMessage('Area berhasil diperbarui pada master data pusat.'); }
+      else { await store.addLocation(payload); setMessage('Area ditambahkan. Modul GIS dan pilihan lokasi membaca master data yang sama.'); }
+      setArea(emptyArea); setEditingLocationId('');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Area gagal disimpan.');
     } finally { setBusy(false); }
@@ -204,22 +200,22 @@ export const SettingsModule: React.FC = () => {
       {message && <div role="status" className="rounded-xl border border-[#00E676]/20 bg-[#00E676]/10 px-4 py-3 text-sm text-emerald-200">{message}</div>}
       {tab === 'areas' && <div className="grid gap-5 lg:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.15fr)]">
         <form onSubmit={addArea} className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-          <h3 className="font-semibold text-white">Tambah Area Kerja</h3>
+          <div className="flex items-center justify-between gap-2"><h3 className="font-semibold text-white">{editingLocationId ? 'Edit Area Kerja' : 'Tambah Area Kerja'}</h3>{editingLocationId && <button type="button" onClick={()=>{setEditingLocationId('');setArea(emptyArea);setMessage('Edit area dibatalkan.');}} className="rounded-lg p-2 text-neutral-400 hover:bg-white/10" aria-label="Batal edit area"><X size={16}/></button>}</div>
           <label className="block text-xs text-neutral-400">Kategori area
             <select required className={`${inputClass} mt-1`} value={area.zoneType} onChange={e=>{const zoneType=e.target.value as MiningLocationGIS['zoneType'];setArea({...area,zoneType,name:REQUIRES_MANUAL_AREA_NAME.includes(zoneType)?'':getAreaCategoryLabel(zoneType)});}}>
               {AREA_CATEGORIES.map(category=><option key={category.value} value={category.value}>{category.label}</option>)}
             </select>
           </label>
           {REQUIRES_MANUAL_AREA_NAME.includes(area.zoneType) && <label className="block text-xs text-neutral-400">Nama area wajib diisi
-            <input required minLength={2} className={`${inputClass} mt-1`} placeholder={area.zoneType==='PIT'?'Contoh: Pit Utara':area.zoneType==='HAUL_ROAD'?'Contoh: Hauling Road KM 12':'Contoh: Stockpile EFO'} value={area.name} onChange={e=>setArea({...area,name:e.target.value})}/>
+            <input required minLength={2} className={`${inputClass} mt-1`} placeholder={area.zoneType==='PIT'?'Contoh: Pit Utara':area.zoneType==='HAUL_ROAD'?'Contoh: Hauling Road KM 12':area.zoneType==='WASTE_DUMP'?'Contoh: Waste Dump Utara':'Contoh: Stockpile EFO'} value={area.name} onChange={e=>setArea({...area,name:e.target.value})}/>
           </label>}
           <input className={inputClass} placeholder="Koordinat UTM (opsional)" value={area.utm} onChange={e=>setArea({...area,utm:e.target.value})}/>
           <div className="grid grid-cols-2 gap-3"><input className={inputClass} type="number" step="any" min="-90" max="90" placeholder="Latitude (−90 s.d. 90)" value={area.lat} onChange={e=>setArea({...area,lat:e.target.value})}/><input className={inputClass} type="number" step="any" min="-180" max="180" placeholder="Longitude (−180 s.d. 180)" value={area.lng} onChange={e=>setArea({...area,lng:e.target.value})}/></div>
           <textarea className={inputClass} placeholder="Deskripsi (opsional)" rows={3} value={area.description} onChange={e=>setArea({...area,description:e.target.value})}/>
-          <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E676] px-4 py-3 font-semibold text-black disabled:opacity-60"><Plus size={16}/>Simpan Area</button>
+          <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00E676] px-4 py-3 font-semibold text-black disabled:opacity-60"><Plus size={16}/>{editingLocationId ? 'Simpan Perubahan' : 'Simpan Area'}</button>
         </form>
         <section className="space-y-3"><h3 className="font-semibold text-white">Area Terdaftar ({store.locations.length})</h3>
-          {store.locations.length===0 ? <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-neutral-400">Belum ada area. Tambahkan area kerja dari formulir ini.</div> : store.locations.map(loc=><div key={loc.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4"><div><div className="font-medium text-white">{loc.name}</div><div className="mt-1 text-xs text-neutral-400">{loc.zoneType} · {loc.utm || 'Koordinat belum diisi'}</div></div><button aria-label={`Hapus area ${loc.name}`} onClick={async()=>{if(confirm(`Hapus area ${loc.name}?`)){await store.deleteLocation(loc.id);setMessage('Area berhasil dihapus dari master data pusat.');}}} className="rounded-lg p-2 text-neutral-400 hover:bg-red-500/10 hover:text-red-300"><Trash2 size={16}/></button></div>)}
+          {store.locations.length===0 ? <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-neutral-400">Belum ada area. Tambahkan area kerja dari formulir ini.</div> : store.locations.map(loc=><div key={loc.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4"><div><div className="font-medium text-white">{loc.name}</div><div className="mt-1 text-xs text-neutral-400">{loc.zoneType} · {loc.utm || 'Koordinat belum diisi'}</div></div><div className="flex shrink-0 items-center gap-1"><button type="button" aria-label={`Edit area ${loc.name}`} onClick={()=>{setEditingLocationId(loc.id);setArea({name:loc.name,utm:loc.utm||'',lat:String(loc.lat??''),lng:String(loc.lng??''),description:loc.description||'',zoneType:loc.zoneType});setMessage(`Mengedit area ${loc.name}. Ubah data pada formulir lalu simpan.`);}} className="rounded-lg p-2 text-sky-300 hover:bg-sky-500/10"><Pencil size={16}/></button><button type="button" aria-label={`Hapus area ${loc.name}`} disabled={busy} onClick={async()=>{if(!confirm(`Hapus area ${loc.name}? Tindakan ini akan menghapusnya dari master area pusat.`))return;setBusy(true);setMessage('');try{const result=await hseApi.deleteLocation(loc.id);if(!result.deleted)throw new Error('Server tidak menemukan area tersebut. Muat ulang data sebelum mencoba lagi.');await hdosDB.delete('maps',loc.id);store.locations=store.locations.filter(item=>item.id!==loc.id);store.notify();setMessage('Area berhasil dihapus dari master data pusat.');}catch(error){setMessage(error instanceof Error?`Area gagal dihapus: ${error.message}`:'Area gagal dihapus.');}finally{setBusy(false);}}} className="rounded-lg p-2 text-neutral-400 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"><Trash2 size={16}/></button></div></div>)}
         </section>
       </div>}
       {tab === 'contractors' && <div className="grid gap-5 lg:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.15fr)]">
