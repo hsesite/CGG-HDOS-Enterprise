@@ -890,17 +890,9 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   };
 
   const handleDeleteDocument = async (doc: DocumentItem) => {
-    let sessionSnapshot: RepositorySessionSnapshot;
-    console.info('[RepositoryModule] Tombol hapus diklik:', doc.id, doc.docNumber);
+    const sessionSnapshot = captureRepositorySession();
     try {
-      sessionSnapshot = captureRepositorySession();
-    } catch (error) {
-      console.error('[RepositoryModule] Gagal membaca sesi saat menghapus:', error);
-      setErrorMessage(`Penghapusan tidak dapat dimulai: ${getErrorMessage(error)}`);
-      return;
-    }
-
-    try {
+      console.info('[RepositoryModule] Tombol hapus diklik:', doc.id, doc.docNumber);
       const confirmed = window.confirm(
         `Hapus dokumen ${doc.docNumber} — ${doc.title}? Formulir digital terkait juga dihapus. Riwayat pemeriksaan yang sudah selesai tetap dipertahankan.`
       );
