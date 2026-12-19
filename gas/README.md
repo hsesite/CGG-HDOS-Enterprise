@@ -34,12 +34,14 @@ Never commit Spreadsheet IDs, OAuth secrets, session tokens, passwords, or produ
 1. Back up the target Spreadsheet and Apps Script project.
 2. Configure the Script Properties above, using a non-production spreadsheet for acceptance tests.
 3. Replace the Apps Script project's `Code.gs` with this file.
-4. Run `setup()` once and authorize requested Spreadsheet/Drive scopes.
-5. Run `authorizeRepositoryDriveAccess()` if Repository upload/download is enabled.
-6. Deploy as a **new version** of the Web App with the approved access policy.
-7. Point the test frontend's `VITE_GAS_URL` to the deployed test Web App.
-8. Run the role, tenant-scope, CRUD, Repository, Google Sign-In, and offline-sync acceptance tests before promoting the same source to production.
-9. Verify the live Web App URL and version; GitHub Pages deployment alone does not deploy this backend.
+4. Run `setup()` once and authorize requested Spreadsheet/Drive scopes. This creates `document_register` and `document_register_history` in addition to operational sheets.
+5. Run `backfillDocumentAuditRegister()` once after setup to copy existing Repository metadata into the canonical audit register without deleting or overwriting source records. Re-running it is idempotent for each document revision timestamp.
+6. Review `document_register` rows marked `INCOMPLETE` or `PENDING_VERIFICATION`; do not treat automatic extraction as human approval. Missing metadata is deliberately flagged rather than guessed.
+7. Run `authorizeRepositoryDriveAccess()` if Repository upload/download is enabled.
+8. Deploy as a **new version** of the Web App with the approved access policy.
+9. Point the test frontend's `VITE_GAS_URL` to the deployed test Web App.
+10. Run the role, tenant-scope, CRUD, Repository, Google Sign-In, and offline-sync acceptance tests before promoting the same source to production.
+11. Verify the live Web App URL and version; GitHub Pages deployment alone does not deploy this backend.
 
 ## Authorization changes in this revision
 
