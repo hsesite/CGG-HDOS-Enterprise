@@ -74,7 +74,7 @@ export async function extractDocumentText(
             .join(' ')
           )
           .filter(Boolean)
-          .join('\\n');
+          .join('\n');
         pages.push(`Halaman ${pageNumber}\\n${pageText}`);
       }
     } finally {
@@ -193,98 +193,160 @@ const inferStandardRef = (line: string): string => {
  * Prefer actual numbered inspection rows in DOCX tables over headings,
  * risk matrices, instructions, and other text that merely looks like a checklist.
  */
+type SourceTable = { name: string; rows: string[][] };
+
+const normalizeCell = (value: unknown): string =>
+  normalizeText(String(value ?? '')).replace(/\s+/g, ' ').trim();
+
+const isChecklistHeader = (cells: string[]): boolean =>
+  cells.some((cell) => /(hal.?hal yang diperiksa|hal yang diperiksa|item(?: pemeriksaan| yang diperiksa)?|uraian pemeriksaan|check.?list|inspection item|pemeriksaan|pertanyaan)/i.test(cell));
+
+const isHeaderNoise = (value: string): boolean =>
+  /^(no\.?|nomor|item|hal.?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|uraian pemeriksaan|checklist|kondisi|kondisi aktual|hasil|ok|not ok|yes|no|ya|tidak|kode bahaya|tingkat risiko|tingkat resiko|risiko|resiko|keterangan|catatan|remarks?)$/i.test(value.trim());
+
+const buildItemsFromTables = (tables: SourceTable[]): ExtractedChecklistItem[] => {
+  const output: ExtractedChecklistItem[] = [];
+  for (const table of tables) {
+    const rows = table.rows.map((row) => row.map(normalizeCell));
+    const headerIndex = rows.findIndex((row, index) =>
+      isChecklistHeader([...row, ...(rows[index + 1] || [])])
+    );
+    if (headerIndex < 0) continue;
+
+    const header = rows[headerIndex];
+    const nextHeader = rows[headerIndex + 1] || [];
+    const combined = header.map((cell, index) => (cell + ' ' + (nextHeader[index] || '')).trim());
+    const questionIndex = combined.findIndex((cell) =>
+      /(hal.?hal yang diperiksa|hal yang diperiksa|item(?: pemeriksaan| yang diperiksa)?|uraian pemeriksaan|check.?list|inspection item|pertanyaan)/i.test(cell)
+    );
+    const numberIndex = combined.findIndex((cell) => /^(no\.?|nomor|no urut)$/i.test(cell));
+    const hazardIndex = combined.findIndex((cell) => /(kode bahaya|tingkat risiko|tingkat resiko|risk level)/i.test(cell));
+    const questionCol = questionIndex >= 0 ? questionIndex : (() => {
+      let best = -1, score = -1;
+      const width = Math.max(...rows.slice(headerIndex + 1).map((row) => row.length), header.length);
+      for (let col = 0; col < width; col++) {
+        const values = rows.slice(headerIndex + 1).map((row) => row[col] || '');
+        const candidateScore = values.filter((value) => value.length >= 18 && !isHeaderNoise(value)).length;
+        if (candidateScore > score) { score = candidateScore; best = col; }
+      }
+      return best;
+    })();
+    if (questionCol < 0) continue;
+
+    for (const row of rows.slice(headerIndex + 1)) {
+      const question = normalizeCell(row[questionCol]);
+      if (question.length < 8 || question.length > 1500 || isHeaderNoise(question)) continue;
+      if (/^(jumlah|total|catatan|keterangan|disetujui|diperiksa|dibuat oleh|mengetahui)\b/i.test(question)) continue;
+      const number = numberIndex >= 0 ? normalizeCell(row[numberIndex]) : '';
+      const hazardCode = hazardIndex >= 0 ? normalizeCell(row[hazardIndex]) : '';
+      const rowHasData = row.filter(Boolean).length;
+      const hasSequence = /^\d{1,3}[.)]?$/.test(number) || /^\d{1,3}[.)]?$/.test(question);
+      if (!hasSequence && rowHasData < 2 && questionIndex < 0) continue;
+      const cleaned = cleanCandidate(question.replace(/^\d{1,3}[.)]\s*/, ''));
+      if (!cleaned || isNoiseLine(cleaned)) continue;
+      output.push({
+        question: cleaned,
+        standardRef: inferStandardRef(cleaned),
+        criticality: /^(extreme|e|critical)$/i.test(hazardCode) ? 'CRITICAL'
+          : /^(high|h|aa|major)$/i.test(hazardCode) ? 'MAJOR'
+            : /^(moderate|medium|m|a|b|minor)$/i.test(hazardCode) ? 'MINOR'
+              : inferCriticality(cleaned),
+        section: 'GENERAL',
+        hazardCode: /^[a-z]{1,3}$/i.test(hazardCode) ? hazardCode : undefined,
+      });
+    }
+  }
+  const seen = new Set<string>();
+  return output.filter((item) => {
+    const key = item.question.toLocaleLowerCase('id-ID').replace(/\s+/g, ' ').trim();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 200);
+};
+
+const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
+  const [pdfjsLib, pdfWorker] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker.default;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const tables: SourceTable[] = [];
+  try {
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+      const page = await pdf.getPage(pageNo);
+      const content = await page.getTextContent();
+      const positioned = content.items.filter((item): item is typeof item & {str:string; transform:number[]} =>
+        'str' in item && typeof item.str === 'string' && Boolean(item.str.trim()) &&
+        'transform' in item && Array.isArray(item.transform)
+      ).map(item => ({
+        text: item.str.trim(),
+        x: Number(item.transform[4]) || 0,
+        y: Number(item.transform[5]) || 0,
+      }));
+      const rows: Array<{y:number; cells:Array<{text:string;x:number}>}> = [];
+      for (const item of positioned) {
+        let row = rows.find(candidate => Math.abs(candidate.y - item.y) <= 3);
+        if (!row) { row = { y:item.y, cells:[] }; rows.push(row); }
+        row.cells.push({text:item.text,x:item.x});
+      }
+      const ordered = rows.sort((a,b)=>b.y-a.y).map(row =>
+        row.cells.sort((a,b)=>a.x-b.x).map(cell=>cell.text)
+      );
+      if (ordered.some(isChecklistHeader)) tables.push({name:'PDF page ' + pageNo,rows:ordered});
+    }
+  } finally {
+    await pdf.destroy();
+  }
+  return tables;
+};
+
+/**
+ * Unified structure-first checklist extraction for DOCX, XLSX and text-based PDF.
+ * Table coordinates and row order are independent of page orientation.
+ */
 export async function extractChecklistItemsFromDocument(
   file: Blob,
   fileName: string,
   fallbackText: string
 ): Promise<ExtractedChecklistItem[]> {
   const extension = fileName.split('.').pop()?.toLowerCase();
+  const tables: SourceTable[] = [];
 
   if (extension === 'docx') {
-    const buffer = await file.arrayBuffer();
-    const mammothModule = await import('mammoth/mammoth.browser');
-    const result = await mammothModule.default.convertToHtml({ arrayBuffer: buffer });
+    const result = await (await import('mammoth/mammoth.browser')).default.convertToHtml({
+      arrayBuffer: await file.arrayBuffer(),
+    });
     if (typeof DOMParser !== 'undefined') {
       const parsed = new DOMParser().parseFromString(result.value || '', 'text/html');
-      const tables = Array.from(parsed.querySelectorAll('table'));
-      const allRows: ExtractedChecklistItem[] = [];
-      let currentSection: ExtractedChecklistItem['section'] = 'GENERAL';
-
-      for (const table of tables) {
-        // Mammoth preserves section titles as paragraphs immediately before tables.
-        let previous = table.previousElementSibling;
-        const nearbyHeadings: string[] = [];
-        for (let step = 0; previous && step < 5; step += 1) {
-          const text = normalizeText(previous.textContent || '');
-          if (text) nearbyHeadings.unshift(text);
-          previous = previous.previousElementSibling;
-        }
-        const context = nearbyHeadings.join(' ').toLocaleLowerCase('id-ID');
-        if (/tambahan khusus heavy dump truck|heavy dump truck/.test(context)) currentSection = 'HD_CMT';
-        else if (/tambahan khusus fuel truck|fuel truck|lube truck/.test(context)) currentSection = 'FUEL_LUBE';
-        else if (/tambahan khusus water truck|water truck/.test(context)) currentSection = 'WATER_TRUCK';
-
-        const rows = Array.from(table.querySelectorAll('tr')).map((row) =>
-          Array.from(row.querySelectorAll('th, td')).map((cell) =>
-            normalizeText(cell.textContent || '')
-          )
+      parsed.querySelectorAll('table').forEach((table, index) => {
+        const rows = Array.from(table.querySelectorAll('tr')).map(row =>
+          Array.from(row.querySelectorAll('th,td')).map(cell => normalizeCell(cell.textContent))
         );
-        // The source has two-row merged headers ("Kondisi"/"Hasil" then OK/Not OK).
-        const headerIndex = rows.findIndex((row, index) => {
-          const header = row.join(' ').toLocaleLowerCase('id-ID');
-          const combinedHeader = (header + ' ' + (rows[index + 1] || []).join(' ')).toLocaleLowerCase('id-ID');
-          return /hal[- ]?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|checklist pemeriksaan/.test(combinedHeader)
-            && /kode bahaya|tingkat risiko|tingkat resiko|kondisi|hasil|keterangan/.test(combinedHeader);
-        });
-        if (headerIndex < 0) continue;
-
-        const header = rows[headerIndex].join(' ').toLocaleLowerCase('id-ID');
-        const questionIndex = rows[headerIndex].findIndex((cell) =>
-          /hal[- ]?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|checklist pemeriksaan/i.test(cell)
-        );
-        const numberIndex = rows[headerIndex].findIndex((cell) =>
-          /^(no\.?|nomor)$/i.test(cell.trim())
-        );
-        const hazardIndex = rows[headerIndex].findIndex((cell) =>
-          /kode bahaya|tingkat risiko|tingkat resiko/i.test(cell)
-        );
-        if (questionIndex < 0) continue;
-
-        for (const row of rows.slice(headerIndex + 1)) {
-          const question = row[questionIndex]?.trim() || '';
-          const numberCell = numberIndex >= 0 ? row[numberIndex]?.trim() || '' : '';
-          if (!question || question.length < 8 || question.length > 1500) continue;
-          if (/^(hal[- ]?hal yang diperiksa|item yang diperiksa|checklist pemeriksaan|kondisi aktual|tingkat risiko|tingkat resiko|kode bahaya|keterangan|hasil)$/i.test(question)) continue;
-          if (/^(no\.?|nomor)$/i.test(numberCell)) continue;
-
-          const hazardCode = hazardIndex >= 0 ? (row[hazardIndex] || '').trim() : '';
-          const criticality: ExtractedChecklistItem['criticality'] =
-            /^(extreme|e)$/i.test(hazardCode) ? 'CRITICAL'
-              : /^(high|h|aa)$/i.test(hazardCode) ? 'MAJOR'
-                : /^(moderate|medium|m|a|b)$/i.test(hazardCode) ? 'MINOR'
-                  : inferCriticality(question);
-          allRows.push({
-            question: cleanCandidate(question),
-            standardRef: inferStandardRef(question),
-            criticality,
-            section: currentSection || 'GENERAL',
-            hazardCode: /^[a-z]{1,3}$/i.test(hazardCode) ? hazardCode : undefined,
-          });
-        }
-      }
-
-      if (allRows.length > 0) {
-        const seen = new Set<string>();
-        return allRows.filter((item) => {
-          const key = `${item.section || 'GENERAL'}:${item.question.toLocaleLowerCase('id-ID').replace(/\s+/g, ' ').trim()}`;
-          if (!item.question || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-      }
+        if (rows.length) tables.push({name:'DOCX table ' + (index + 1),rows});
+      });
+    }
+  } else if (extension === 'xlsx') {
+    const XLSX = await import('xlsx');
+    const workbook = XLSX.read(await file.arrayBuffer(), {type:'array',cellText:true,cellDates:true});
+    workbook.SheetNames.forEach(name => {
+      const sheet = workbook.Sheets[name];
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet,{
+        header:1,raw:false,defval:'',blankrows:false,
+      }).map(row => row.map(normalizeCell));
+      if (rows.length) tables.push({name,rows});
+    });
+  } else if (extension === 'pdf') {
+    try {
+      tables.push(...await extractPdfTables(file));
+    } catch (error) {
+      console.warn('[document-parser] PDF structured extraction failed; using text fallback.',error);
     }
   }
 
+  const structured = buildItemsFromTables(tables);
+  if (structured.length) return structured;
   return extractChecklistItems(fallbackText);
 }
 
