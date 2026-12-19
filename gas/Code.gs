@@ -1865,7 +1865,7 @@ function handleRoute_(
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     const base64 = String(input.fileBase64 || '');
     if (allowedMimeTypes.indexOf(mimeType) < 0) return error_(400, 'Foto harus berformat JPG, PNG, atau WEBP.');
-    if (!base64 || base64.length > 7000000) return error_(400, 'Foto wajib diisi dan ukuran maksimal 5 MB.');
+    if (!base64 || base64.length > 14000000) return error_(400, 'Foto wajib diisi dan ukuran maksimal 10 MB.');
     const companyCode = isAdminCGG_(user) ? 'CGG' : String(user.companyCode || '').trim().toUpperCase();
     if (!companyCode) return error_(403, 'Akun belum memiliki perusahaan untuk penyimpanan foto.');
     if (companyCode !== 'CGG') {
@@ -1873,7 +1873,7 @@ function handleRoute_(
       if (!registeredCompany || registeredCompany.status !== 'ACTIVE') return error_(403, 'Perusahaan akun belum terdaftar aktif pada master perusahaan.');
     }
     const bytes = Utilities.base64Decode(base64);
-    if (!bytes.length || bytes.length > 5 * 1024 * 1024) return error_(400, 'Ukuran foto melebihi batas 5 MB.');
+    if (!bytes.length || bytes.length > 10 * 1024 * 1024) return error_(400, 'Ukuran foto melebihi batas 10 MB.');
     const signature = bytes.slice(0, 12).map(function(value) { return (Number(value) + 256) % 256; });
     const validSignature = mimeType === 'image/jpeg'
       ? signature[0] === 0xFF && signature[1] === 0xD8 && signature[2] === 0xFF
@@ -2370,24 +2370,23 @@ function handleRoute_(
       ].forEach(function(key) { delete scopedCreatePayload[key]; });
     }
     if (entity === 'inspections' || entity === 'hazards') {
-      const photoFileId = String(scopedCreatePayload.photoFileId || '').trim();
-      const photoUrl = String(scopedCreatePayload.photoUrl || '').trim();
-      if (!photoFileId || !photoUrl) return error_(400, 'Lampiran foto lapangan wajib diunggah sebelum laporan dapat disimpan.');
+      const photoFileIds = Array.isArray(scopedCreatePayload.photoFileIds) ? scopedCreatePayload.photoFileIds.map(String) : [String(scopedCreatePayload.photoFileId || '')];
+      const photoUrls = Array.isArray(scopedCreatePayload.photoUrls) ? scopedCreatePayload.photoUrls.map(String) : [String(scopedCreatePayload.photoUrl || '')];
+      if (!photoFileIds.length || photoFileIds.length !== photoUrls.length || photoFileIds.some(function(id, index) { return !String(id).trim() || !String(photoUrls[index] || '').trim(); })) return error_(400, 'Lampiran foto lapangan wajib diunggah sebelum laporan dapat disimpan.');
       try {
-        const photoFile = DriveApp.getFileById(photoFileId);
         const companyCode = String(scopedCreatePayload.companyCode || user.companyCode || 'CGG').trim().toUpperCase();
         const folderKey = 'HDOS_PHOTO_FOLDER_' + companyCode.replace(/[^A-Z0-9_-]/g, '_');
         const expectedFolderId = PropertiesService.getScriptProperties().getProperty(folderKey);
-        let belongsToTenantFolder = false;
-        const parents = photoFile.getParents();
-        while (parents.hasNext()) {
-          if (parents.next().getId() === expectedFolderId) belongsToTenantFolder = true;
-        }
-        if (!expectedFolderId || !belongsToTenantFolder || photoFile.getUrl() !== photoUrl || !String(photoFile.getMimeType() || '').match(/^image\/(jpeg|png|webp)$/i)) {
-          return error_(403, 'Lampiran foto tidak valid atau bukan milik penyimpanan perusahaan akun ini.');
-        }
+        if (!expectedFolderId) return error_(403, 'Folder penyimpanan foto perusahaan tidak tersedia.');
+        photoFileIds.forEach(function(photoFileId, index) {
+          const photoFile = DriveApp.getFileById(String(photoFileId).trim());
+          let belongsToTenantFolder = false;
+          const parents = photoFile.getParents();
+          while (parents.hasNext()) if (parents.next().getId() === expectedFolderId) belongsToTenantFolder = true;
+          if (!belongsToTenantFolder || photoFile.getUrl() !== String(photoUrls[index]).trim() || !String(photoFile.getMimeType() || '').match(/^image\/(jpeg|png|webp)$/i)) throw new Error('Lampiran foto tidak valid atau bukan milik penyimpanan perusahaan akun ini.');
+        });
       } catch (photoError) {
-        return error_(400, 'Berkas foto tidak ditemukan di Google Drive. Unggah ulang foto sebelum menyimpan laporan.');
+        return error_(400, photoError && photoError.message ? photoError.message : 'Berkas foto tidak ditemukan di Google Drive. Unggah ulang foto sebelum menyimpan laporan.');
       }
     }
     if (entity === 'picas' && ['INSPECTION', 'HAZARD'].indexOf(String(scopedCreatePayload.source || '').toUpperCase()) >= 0) {
