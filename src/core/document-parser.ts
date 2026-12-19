@@ -455,13 +455,17 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
       visualRows.forEach((row, rowIndex) => {
         const sorted = row.items.slice().sort((a, b) => a.x - b.x);
         for (const item of sorted) {
-          if (item.x > pageWidth * 0.24) continue;
-          // Some scanned/exported PDFs merge the row number into the
-          // preceding word (e.g. "bahay10"). Recover a trailing number only
-          // inside the narrow first column; the normal leading-number pattern
-          // remains preferred for clean Word/Excel-generated PDFs.
-          const leadingMatch = item.text.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/);
-          const trailingMatch = !leadingMatch ? item.text.match(/^(.+?)(\d{1,2})$/) : null;
+          // Normal row numbers belong to the narrow first column. Some PDF
+          // exporters merge a row number into the final word of the question
+          // cell (for example "Tanda Bahaya10"), so accept that suffix form
+          // across the question column as well. Score cells contain standalone
+          // 0/1/2 values and therefore cannot satisfy the suffix pattern.
+          const leadingMatch = item.x <= pageWidth * 0.24
+            ? item.text.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/)
+            : null;
+          const trailingMatch = !leadingMatch && item.x <= pageWidth * 0.68
+            ? item.text.match(/^(.+?[A-Za-zÀ-ÿ)])\s*(\d{1,2})$/)
+            : null;
           const match = leadingMatch
             ? { numberText: leadingMatch[1], inlineText: leadingMatch[2] || '' }
             : trailingMatch
