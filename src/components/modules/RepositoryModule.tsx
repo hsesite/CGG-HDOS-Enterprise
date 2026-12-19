@@ -378,11 +378,13 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       : true;
     return sameDocument && sameRevision;
   }) : undefined;
-  const canDeleteSelectedDoc = Boolean(selectedDoc && sessionUser?.roles?.some((role) => ['Admin CGG', 'Company Admin'].includes(String(role || '').trim())));
+  const repositoryRoles = [...(sessionUser?.roles || []), String((sessionUser as any)?.role || '')].map((role) => String(role || '').trim().toLocaleLowerCase('id-ID'));
+  const isRepositoryAdmin = repositoryRoles.some((role) => ['admin cgg', 'company admin'].includes(role));
+  const canDeleteSelectedDoc = Boolean(selectedDoc && isRepositoryAdmin);
   const isCGGAccount = canDownloadDocuments(sessionUser);
   const isBasicReadOnlyAccount = Boolean(sessionUser?.roles?.includes('Employee'));
   const isControlReadOnlyAccount = Boolean(sessionUser?.roles?.some((role) => ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'].includes(role)));
-  const isRepositoryAdmin = Boolean(sessionUser?.roles?.some((role) => ['Admin CGG', 'Company Admin'].includes(role)));
+  // Admin roles are normalized above so the same rule controls visibility and read-only bypass.
   const isReadOnlyAccount = !isRepositoryAdmin && (isBasicReadOnlyAccount || isControlReadOnlyAccount);
   const isCompanyScopedAccount = Boolean(sessionUser?.companyCode);
 
@@ -393,7 +395,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       if (!hseApi.baseUrl || !sessionUser) return;
       try {
         let remote = await hseApi.listRepository();
-        const canMigrateLocal = sessionUser.roles?.some(role => ['Admin CGG', 'Company Admin'].includes(role)) === true;
+        const canMigrateLocal = [...(sessionUser.roles || []), String((sessionUser as any)?.role || '')].some(role => ['admin cgg', 'company admin'].includes(String(role || '').trim().toLocaleLowerCase('id-ID')));
         // One-time safe migration: copy local metadata/files to central storage only when ID is absent.
         if (canMigrateLocal) {
           const remoteIds = new Set(remote.map(item => String(item.id || '')));
