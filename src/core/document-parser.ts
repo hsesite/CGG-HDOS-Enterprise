@@ -100,7 +100,7 @@ export async function extractDocumentText(
     return { text, pageOrSheetCount: 1, sourceType: 'DOCX' };
   }
 
-  if (extension === 'xlsx') {
+  if (extension === 'xlsx' || extension === 'xls') {
     const XLSX = await import('xlsx');
     const workbook = XLSX.read(buffer, { type: 'array', cellText: true });
     const sections = workbook.SheetNames.map((sheetName) => {
@@ -318,7 +318,7 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         /^(no\.?|nomor)$/i,
         /(hal.?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|uraian pemeriksaan)/i,
         /(kondisi|hasil|aktual)/i,
-        /^(tingkat|kode)$/i,
+        /^(tingkat|kode)/i,
         /(keterangan|catatan|remarks?)/i,
       ];
       const anchors: number[] = [];
@@ -392,7 +392,7 @@ export async function extractChecklistItemsFromDocument(
         if (rows.length) tables.push({name:'DOCX table ' + (index + 1),rows});
       });
     }
-  } else if (extension === 'xlsx') {
+  } else if (extension === 'xlsx' || extension === 'xls') {
     const XLSX = await import('xlsx');
     const workbook = XLSX.read(await file.arrayBuffer(), {type:'array',cellText:true,cellDates:true});
     workbook.SheetNames.forEach(name => {
