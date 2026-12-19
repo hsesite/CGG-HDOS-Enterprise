@@ -408,7 +408,7 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
         row.items.push({ text: item.text, x: item.x });
       }
       visualRows.sort((a, b) => b.y - a.y);
-      const numberedRows: Array<{ rowIndex: number; number: number; numberX: number; inlineText: string }> = [];
+      const numberedRows: Array<{ rowIndex: number; number: number; numberX: number; y: number; inlineText: string }> = [];
 
       visualRows.forEach((row, rowIndex) => {
         const sorted = row.items.slice().sort((a, b) => a.x - b.x);
@@ -424,6 +424,7 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
             rowIndex,
             number,
             numberX: item.x,
+            y: row.y,
             inlineText: (match[2] || '').trim(),
           });
           break;
