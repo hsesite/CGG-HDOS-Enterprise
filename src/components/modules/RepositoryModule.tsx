@@ -890,15 +890,12 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   };
 
   const handleDeleteDocument = async (doc: DocumentItem) => {
-    // Put every operation, including session capture and confirmation, inside the
-    // guarded handler so a browser/session exception is shown in the Repository UI.
+    const sessionSnapshot = captureRepositorySession();
     try {
       const confirmed = window.confirm(
         `Hapus dokumen ${doc.docNumber} — ${doc.title}? Formulir digital terkait juga dihapus. Riwayat pemeriksaan yang sudah selesai tetap dipertahankan.`
       );
       if (!confirmed) return;
-
-      const sessionSnapshot = captureRepositorySession();
       if (!isRepositoryAdmin) {
         throw new Error('Penghapusan dokumen hanya dapat dilakukan oleh Admin CGG atau Admin Perusahaan.');
       }
@@ -912,7 +909,9 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       setSuccessMessage(`Dokumen ${doc.docNumber} berhasil dihapus.`);
     } catch (error) {
       console.error('[RepositoryModule] Penghapusan dokumen gagal:', error);
-      setErrorMessage(`Dokumen gagal dihapus: ${getErrorMessage(error)}`);
+      if (isRepositorySessionCurrent(sessionSnapshot)) {
+        setErrorMessage(`Dokumen gagal dihapus: ${getErrorMessage(error)}`);
+      }
     } finally {
       setDeleting(false);
     }
