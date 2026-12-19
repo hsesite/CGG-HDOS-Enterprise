@@ -34,6 +34,8 @@ export interface InspectionItem {
   question: string;
   standardRef: string;
   result: 'PASS' | 'FAIL' | 'NA';
+  /** Source checklist KODE BAHAYA value (C/B/A/AA), when the source form has this column. */
+  hazardCode?: 'C' | 'B' | 'A' | 'AA' | '';
   notes?: string;
   photoUrl?: string;
   picaId?: string;
