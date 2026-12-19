@@ -21,6 +21,7 @@ import { saveOfflineOperationalPhoto, OfflineOperationalPhoto } from '../../core
 import { hdosDB } from '../../core/db';
 import { hseApi } from '../../core/api';
 import { PhotoSourcePicker } from '../common/PhotoSourcePicker';
+import { SearchableSelect } from '../common/SearchableSelect';
 
 export const HazardModule: React.FC = () => {
   const store = useHDOSStore();
@@ -225,19 +226,15 @@ export const HazardModule: React.FC = () => {
                     <label className="block text-xs font-medium text-neutral-300 mb-1">
                       Area Tambang
                     </label>
-                    <select
-                      required
+                    <SearchableSelect
                       value={location}
-                      onChange={(e) => setLocation(e.target.value as MiningArea)}
-                      className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs focus:outline-none focus:border-[#FF5252]"
-                    >
-                      <option value="" disabled>Pilih area kerja...</option>
-                      {store.locations.map((loc) => (
-                        <option key={loc.id} value={loc.name} className="bg-neutral-900">
-                          {loc.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(value) => setLocation(value as MiningArea)}
+                      options={store.locations.map((loc) => ({ value: loc.name, label: loc.name, keywords: loc.zoneType }))}
+                      placeholder="Pilih area kerja..."
+                      searchPlaceholder={`Ketik nama area dari ${store.locations.length} area...`}
+                      ariaLabel="Cari area Hazard Report"
+                      required
+                    />
                   </div>
                 </div>
 
