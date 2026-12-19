@@ -233,7 +233,25 @@ const buildItemsFromTables = (tables: SourceTable[]): ExtractedChecklistItem[] =
     })();
     if (questionCol < 0) continue;
 
-    for (const row of rows.slice(headerIndex + 1)) {
+    // Join wrapped PDF/Office table rows back into one checklist item when
+    // the source has a sequence-number column. Continuation rows have no number.
+    const dataRows: string[][] = [];
+    for (const sourceRow of rows.slice(headerIndex + 1)) {
+      const row = [...sourceRow];
+      const rowNumber = numberIndex >= 0 ? normalizeCell(row[numberIndex]) : '';
+      const isNumbered = /^\d{1,3}[.)]?$/.test(rowNumber);
+      const continuationText = normalizeCell(row[questionCol]);
+      const previous = dataRows[dataRows.length - 1];
+      if (numberIndex >= 0 && !isNumbered && previous && continuationText &&
+          !/^\d{1,3}[.)]?$/.test(normalizeCell(previous[numberIndex]))) {
+        previous[questionCol] = [previous[questionCol], continuationText].filter(Boolean).join(' ');
+        if (hazardIndex >= 0 && !previous[hazardIndex]) previous[hazardIndex] = row[hazardIndex] || '';
+      } else {
+        dataRows.push(row);
+      }
+    }
+
+    for (const row of dataRows) {
       const question = normalizeCell(row[questionCol]);
       if (question.length < 8 || question.length > 1500 || isHeaderNoise(question)) continue;
       if (/^(jumlah|total|catatan|keterangan|disetujui|diperiksa|dibuat oleh|mengetahui)\b/i.test(question)) continue;
@@ -326,7 +344,7 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         return cells;
       });
       const hasHeader = ordered.some(isChecklistHeader);
-      const hasNumberedContinuation = ordered.some(row => row.some(cell => /^\\s*\\d{1,3}[.)]?\\s*$/.test(cell)));
+      const hasNumberedContinuation = ordered.some(row => row.some(cell => /^\s*\d{1,3}[.)]?\s*$/.test(cell)));
       if (hasHeader || (hasUsefulColumns && hasNumberedContinuation)) {
         tables.push({name:'PDF page ' + pageNo,rows:ordered});
       }
