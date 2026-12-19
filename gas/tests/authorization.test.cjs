@@ -3523,7 +3523,7 @@ test('Hazard submission prevents duplicate clicks while the offline photo and re
   assert.match(moduleSource, /useRef, useState/);
   assert.match(moduleSource, /const submittingRef = useRef\(false\)/);
   assert.match(moduleSource, /if \(submittingRef\.current\) return/);
-  assert.match(moduleSource, /submittingRef\.current = true;[\s\S]*?saveOfflineOperationalPhoto\(hazardPhoto\)/);
+  assert.match(moduleSource, /submittingRef\.current = true;[\s\S]*?for \(const file of hazardPhotos\) localPhotoIds\.push\(await saveOfflineOperationalPhoto\(file\)\)/);
   assert.match(moduleSource, /finally \{\s*submittingRef\.current = false;\s*setSubmitting\(false\);\s*\}/);
 });
 
@@ -3532,7 +3532,7 @@ test('Repository inspection submission prevents duplicate clicks until record cr
   assert.match(moduleSource, /useRef, useState/);
   assert.match(moduleSource, /const submittingRef = useRef\(false\)/);
   assert.match(moduleSource, /if \(submittingRef\.current\) return/);
-  assert.match(moduleSource, /submittingRef\.current = true;[\s\S]*?saveOfflineOperationalPhoto\(inspectionPhoto\)/);
+  assert.match(moduleSource, /submittingRef\.current = true;[\s\S]*?for \(const file of inspectionPhotos\) localPhotoIds\.push\(await saveOfflineOperationalPhoto\(file\)\)/);
   assert.match(moduleSource, /finally \{\s*submittingRef\.current = false;\s*setSubmitting\(false\);\s*\}/);
 });
 
