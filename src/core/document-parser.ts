@@ -354,8 +354,11 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
       });
       const hasHeader = ordered.some(isChecklistHeader);
       const hasNumberedContinuation = ordered.some(row => row.some(cell => /^\s*\d{1,3}[.)]?\s*$/.test(cell)));
-      if (hasHeader || (hasUsefulColumns && hasNumberedContinuation)) {
+      if (hasHeader) {
         tables.push({name:'PDF page ' + pageNo,rows:ordered});
+      } else if (hasUsefulColumns && hasNumberedContinuation && tables.length) {
+        // A checklist often continues on the next page without repeating its header.
+        tables[tables.length - 1].rows.push(...ordered);
       }
     }
   } finally {
