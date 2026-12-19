@@ -521,8 +521,8 @@ function buildDocumentWorkbookRow_(record, header, width) {
   set('actual', record.actualDistribution);
   set('distributedTo', record.distributedTo);
   set('user', record.user);
-  const revision = String(record.revisionStatus || '').trim().replace(/^REV(?:ISI)?\\s*/i, '');
-  if (/^[0-4](?:\\.0+)?$/.test(revision)) {
+  const revision = String(record.revisionStatus || '').trim().replace(/^REV(?:ISI)?\s*/i, '');
+  if (/^[0-4](?:\.0+)?$/.test(revision)) {
     const key = 'revision' + String(parseInt(revision, 10));
     set(key, '✓');
   }
@@ -542,11 +542,19 @@ function syncDocumentWorkbookTab_(record) {
   const idColumn = getDocumentWorkbookIdColumn_(sheet, header);
   const rowNumber = findDocumentWorkbookRow_(sheet, header, idColumn, record);
   const width = Math.max(header.width, ...Object.keys(header.columns).map(key => header.columns[key]));
-  const row = buildDocumentWorkbookRow_(record, header, width);
   const destinationRow = rowNumber || Math.max(sheet.getLastRow(), header.row) + 1;
+  const effectiveRecord = Object.assign({}, record);
+  if (!rowNumber && !effectiveRecord.registerNo && header.columns.no) {
+    const lastDataRow = sheet.getLastRow();
+    const existingNos = lastDataRow > header.row
+      ? sheet.getRange(header.row + 1, header.columns.no, lastDataRow - header.row, 1).getValues().map(row => Number(row[0])).filter(Number.isFinite)
+      : [];
+    effectiveRecord.registerNo = existingNos.length ? Math.max.apply(null, existingNos) + 1 : 1;
+  }
+  const row = buildDocumentWorkbookRow_(effectiveRecord, header, width);
   sheet.getRange(destinationRow, 1, 1, width).setValues([row]);
   sheet.getRange(destinationRow, idColumn).setValue(record.documentId);
-  return { status: rowNumber ? 'UPDATED' : 'INSERTED', sheet: targetName };
+  return { status: rowNumber ? 'UPDATED' : 'INSERTED', sheet: targetName, registerNo: effectiveRecord.registerNo };
 }
 
 function getDocumentWeight_(documentType) {
