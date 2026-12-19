@@ -2012,8 +2012,8 @@
     animation: none !important;
     transition: none !important;
     filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    -webkit-backdrop-filter: blur(0px) saturate(100%) !important;
+    backdrop-filter: blur(0px) saturate(100%) !important;
   }
   .hdos-field-theme .hdos-mobile-content .apple-glass,
   .hdos-field-theme .hdos-mobile-content .apple-glass-card,
@@ -2021,8 +2021,8 @@
   .hdos-field-theme .hdos-mobile-content article,
   .hdos-field-theme .hdos-iphone-tabbar,
   .hdos-field-theme .hdos-dynamic-island {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    -webkit-backdrop-filter: blur(0px) saturate(100%) !important;
+    backdrop-filter: blur(0px) saturate(100%) !important;
     box-shadow: 0 2px 8px rgba(0,0,0,.10) !important;
   }
   .hdos-field-theme .hdos-mobile-content .hdos-module-frame {
