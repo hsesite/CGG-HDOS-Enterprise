@@ -1634,6 +1634,7 @@ function handleRoute_(
     const documentId = decodeURIComponent(repositoryDeleteMatch[1]);
     const deleteLock = LockService.getScriptLock();
     let deleted = false;
+    let deletedDocument = null;
     let formCleanupFailed = false;
     // Serialize lookup, tenant authorization, Drive trashing, and row removal.
     // Without this lock, concurrent retries can act on a stale row index.
@@ -1644,6 +1645,7 @@ function handleRoute_(
       if (!rowNumber) return success_({ id: documentId, deleted: true, alreadyDeleted: true });
       const doc = parseRow_(sheet, rowNumber);
       if (!isAdminCGG_(user) && String(doc.companyCode || '').trim().toUpperCase() !== String(user.companyCode || '').trim().toUpperCase()) return error_(403, 'Anda tidak dapat menghapus dokumen perusahaan lain.');
+      deletedDocument = doc;
       const driveFileId = String(doc.driveFileId || '');
       if (driveFileId) {
         try {
@@ -1671,6 +1673,10 @@ function handleRoute_(
       }
     } finally {
       deleteLock.releaseLock();
+    }
+    if (deleted && deletedDocument) {
+      try { markDocumentAuditRegisterDeleted_(deletedDocument, user); }
+      catch (registerError) { console.error('[HDOS Repository] Dokumen dihapus tetapi register audit gagal ditandai; periksa document_register.', registerError); }
     }
     if (formCleanupFailed) logAudit_(user, 'REPOSITORY_FORM_CLEANUP_FAILED', 'repository', documentId);
     if (deleted) logAudit_(user, 'REPOSITORY_DOCUMENT_DELETED', 'repository', documentId);
