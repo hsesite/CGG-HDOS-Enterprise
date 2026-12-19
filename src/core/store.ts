@@ -110,7 +110,7 @@ export class HDOSCentralStore {
   private assertMutationAllowed(action: 'location' | 'contractor' | 'document' | 'inspection' | 'hazard' | 'incident' | 'pica', updates?: Partial<PICA>): void {
     const role = hdosAuth.getCurrentRole();
     const user = AuthState.getUser();
-    const roles = (user?.roles || [role]).map((candidate) => String(candidate || '').trim());
+    const roles = (user?.roles?.length ? user.roles : [role]).map((candidate) => String(candidate || '').trim().toLocaleLowerCase('id-ID'));
     if (action === 'pica') {
       const allowedKeys = ['status', 'correctiveAction', 'closureMethod', 'evidencePhotoUrl', 'evidencePhotoFileId', 'submittedAt', 'closeRequestedAt', 'hseValidatedBy', 'hseValidatedRole', 'hseValidatedAt', 'completionDate', 'rejectionReason', 'approvalStages', 'updatedAt'];
       if (updates && Object.keys(updates).every((key) => allowedKeys.includes(key))) return;
@@ -119,7 +119,7 @@ export class HDOSCentralStore {
 
     const verificationRequiredRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'Superintendent', 'Supervisor', 'Foreman', 'SPV HSE', 'Foreman Safety', 'PJO'];
     const readOnlyControllerRoles = ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'];
-    if (roles.includes('Admin CGG') || (action === 'document' && roles.includes('Company Admin'))) return;
+    if (roles.includes('admin cgg') || (action === 'document' && roles.includes('company admin'))) return;
     if (roles.includes('Employee') && !roles.includes('Admin CGG') && !roles.includes('Company Admin') && !['inspection', 'hazard'].includes(action)) {
       throw new Error('Akun umum hanya dapat membuat laporan Inspeksi dan Hazard.');
     }
