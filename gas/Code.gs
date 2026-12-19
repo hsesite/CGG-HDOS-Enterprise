@@ -1482,7 +1482,7 @@ function handleRoute_(
     const input = isObject_(params.payload) ? params.payload : {};
     const name = String(input.name || '').trim();
     const zoneType = String(input.zoneType || '').trim().toUpperCase();
-    const allowedZones = ['PIT', 'HAUL_ROAD', 'STOCKPILE', 'PREPARASI', 'NURSERY', 'JETTY', 'ETO', 'SAMPLE_HOUSE', 'PORT', 'FACILITY'];
+    const allowedZones = ['PIT', 'HAUL_ROAD', 'STOCKPILE', 'PREPARASI', 'NURSERY', 'JETTY', 'ETO', 'SAMPLE_HOUSE', 'PORT', 'FACILITY', 'WASTE_DUMP'];
     const lat = Number(input.lat);
     const lng = Number(input.lng);
     if (name.length < 2 || name.length > 120) return error_(400, 'Nama area wajib 2–120 karakter.');
@@ -1523,6 +1523,33 @@ function handleRoute_(
     }
     logAudit_(user, 'CREATE', 'locations', item.id, { name: item.name, zoneType: item.zoneType });
     return success_(item);
+  }
+  const locationPatchMatch = path.match(/^\/api\/locations\/([^/]+)$/);
+  if (locationPatchMatch && method === 'PATCH') {
+    if (!isAdminCGG_(user)) return error_(403, 'Hanya Admin CGG yang dapat mengubah master Area Kerja.');
+    const id = decodeURIComponent(locationPatchMatch[1]);
+    const input = isObject_(params.payload) ? params.payload : {};
+    const name = String(input.name || '').trim();
+    const zoneType = String(input.zoneType || '').trim().toUpperCase();
+    const allowedZones = ['PIT', 'HAUL_ROAD', 'STOCKPILE', 'PREPARASI', 'NURSERY', 'JETTY', 'ETO', 'SAMPLE_HOUSE', 'PORT', 'FACILITY', 'WASTE_DUMP'];
+    const lat = Number(input.lat); const lng = Number(input.lng);
+    if (name.length < 2 || name.length > 120) return error_(400, 'Nama area wajib 2–120 karakter.');
+    if (allowedZones.indexOf(zoneType) === -1) return error_(400, 'Kategori area tidak valid.');
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) return error_(400, 'Koordinat area tidak valid.');
+    const sheet = getSheet_('locations'); const lock = LockService.getScriptLock(); let updated = null;
+    lock.waitLock(10000);
+    try {
+      const rowNumber = findRecordRow_(sheet, id);
+      if (!rowNumber) return error_(404, 'Area tidak ditemukan.');
+      const duplicate = readAll_('locations').some(function(area) { return String(area.id) !== id && String(area.name || '').trim().toLowerCase() === name.toLowerCase() && String(area.zoneType || '').toUpperCase() === zoneType; });
+      if (duplicate) return error_(409, 'Area dengan nama dan kategori yang sama sudah terdaftar.');
+      const current = readRecordAtRow_(sheet, rowNumber, ENTITY_SCHEMAS.locations);
+      updated = Object.assign({}, current, { name:name, zoneType:zoneType, utm:String(input.utm || '').trim(), lat:lat, lng:lng, description:String(input.description || '').trim(), updatedAt:new Date().toISOString() });
+      sheet.getRange(rowNumber, 1, 1, ENTITY_SCHEMAS.locations.length).setValues([buildEntityRow_('locations', updated, ENTITY_SCHEMAS.locations)]);
+      SpreadsheetApp.flush();
+    } finally { lock.releaseLock(); }
+    logAudit_(user, 'UPDATE', 'locations', id, { name:updated.name, zoneType:updated.zoneType });
+    return success_(updated);
   }
   const locationDeleteMatch = path.match(/^\/api\/locations\/([^/]+)$/);
   if (locationDeleteMatch && method === 'DELETE') {
