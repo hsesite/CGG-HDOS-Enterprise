@@ -114,7 +114,7 @@ export const InspectionModule: React.FC = () => {
         standardRef: String(field.metadata?.standardRef || field.description || selectedRepositoryForm.formNumber || 'Dokumen sumber'),
         result: repositoryAnswers[field.id]?.result || 'PASS',
         notes: repositoryAnswers[field.id]?.notes || '',
-        hazardCode: repositoryAnswers[field.id]?.hazardCode || '',
+        hazardCode: String(field.metadata?.hazardCode || repositoryAnswers[field.id]?.hazardCode || ''),
       }));
 
     const failedItems = items.filter((item) => item.result === 'FAIL');
@@ -445,19 +445,7 @@ export const InspectionModule: React.FC = () => {
                   <div key={field.id} className={`p-4 rounded-xl border ${answer === 'FAIL' ? 'bg-red-500/10 border-red-500/40' : 'bg-white/5 border-white/10'}`}>
                     <p className="text-xs font-semibold text-white">{index + 1}. {field.label}</p>
                     {field.description && <p className="text-[11px] text-neutral-400 mt-1">{field.description}</p>}
-                    <label className="block mt-3 text-[11px] text-neutral-300">Kode bahaya
-                      <select
-                        value={repositoryAnswers[field.id]?.hazardCode || ''}
-                        onChange={(event) => setRepositoryAnswers((prev) => ({...prev,[field.id]:{...prev[field.id],result:prev[field.id]?.result || 'PASS',notes:prev[field.id]?.notes || '',hazardCode:event.target.value as 'C' | 'B' | 'A' | 'AA' | ''}}))}
-                        className="mt-1 w-full sm:max-w-xs px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white"
-                      >
-                        <option value="">Belum ditentukan</option>
-                        <option value="C">C — Rendah</option>
-                        <option value="B">B — Sedang</option>
-                        <option value="A">A — Tinggi</option>
-                        <option value="AA">AA — Kritikal</option>
-                      </select>
-                    </label>
+                    {field.metadata?.hazardCode ? <p className="mt-2 text-[10px] text-neutral-400">Kode bahaya dari dokumen sumber: <span className="font-semibold text-sky-200">{String(field.metadata.hazardCode)}</span></p> : null}
                     <div className="flex flex-wrap gap-2 mt-3">
                       {([{value:'PASS',label:'Sesuai'},{value:'FAIL',label:'Tidak Sesuai'},{value:'NA',label:'Tidak Berlaku'}] as const).map((option) => (
                         <button key={option.value} type="button" onClick={() => setRepositoryAnswers((prev) => ({...prev,[field.id]:{...prev[field.id],result:option.value,notes:prev[field.id]?.notes || ''}}))} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${answer === option.value ? (option.value === 'FAIL' ? 'bg-red-500 text-white' : option.value === 'PASS' ? 'bg-emerald-400 text-black' : 'bg-neutral-600 text-white') : 'bg-black/30 text-neutral-400 border border-white/10'}`}>{option.label}</button>
