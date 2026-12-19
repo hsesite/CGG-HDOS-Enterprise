@@ -378,7 +378,12 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       : true;
     return sameDocument && sameRevision;
   }) : undefined;
-  const repositoryRoles = [...(sessionUser?.roles || []), String((sessionUser as any)?.role || '')].map((role) => String(role || '').trim().toLocaleLowerCase('id-ID'));
+  const repositoryRoles = [
+    ...(sessionUser?.roles || []),
+    String((sessionUser as any)?.role || ''),
+    ...((currentUser as any)?.roles || []),
+    String((currentUser as any)?.role || ''),
+  ].map((role) => String(role || '').trim().toLocaleLowerCase('id-ID'));
   const isRepositoryAdmin = repositoryRoles.some((role) => ['admin cgg', 'company admin'].includes(role));
   const canDeleteSelectedDoc = Boolean(selectedDoc && isRepositoryAdmin);
   const isCGGAccount = canDownloadDocuments(sessionUser);
