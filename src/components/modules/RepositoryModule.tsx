@@ -1799,8 +1799,8 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         document.body
       )}
 
-      {previewingOriginal && createPortal((
-        <div className="hdos-original-file-preview fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-5 bg-black" role="dialog" aria-modal="true" aria-label="Pratinjau file asli" style={{ isolation: "isolate" }}>
+      {createPortal((
+        <div className={`hdos-original-file-preview fixed inset-0 z-[120] ${previewingOriginal ? "flex" : "hidden"} items-center justify-center p-2 sm:p-5 bg-black`} role="dialog" aria-modal="true" aria-hidden={!previewingOriginal} aria-label="Pratinjau file asli" style={{ isolation: "isolate" }}>
           <div className="w-full max-w-6xl h-[94vh] overflow-hidden rounded-2xl border border-white/15 bg-[#111418] shadow-2xl flex flex-col">
             <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-[#171b21]">
               <div className="min-w-0">
