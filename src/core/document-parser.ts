@@ -502,7 +502,7 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
         : item.hazardCode === 'M' ? 'MINOR'
           : item.hazardCode === 'L' ? 'MINOR'
             : inferCriticality(item.question),
-      section: 'GENERAL',
+      section: 'GENERAL' as const,
       hazardCode: item.hazardCode,
     }))
     .filter((item) => item.question.length >= 12);
