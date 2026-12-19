@@ -285,15 +285,43 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
         x: Number(item.transform[4]) || 0,
         y: Number(item.transform[5]) || 0,
       }));
-      const rows: Array<{y:number; cells:Array<{text:string;x:number}>}> = [];
+      const visualRows: Array<{y:number; cells:Array<{text:string;x:number}>}> = [];
       for (const item of positioned) {
-        let row = rows.find(candidate => Math.abs(candidate.y - item.y) <= 3);
-        if (!row) { row = { y:item.y, cells:[] }; rows.push(row); }
+        let row = visualRows.find(candidate => Math.abs(candidate.y - item.y) <= 3);
+        if (!row) { row = { y:item.y, cells:[] }; visualRows.push(row); }
         row.cells.push({text:item.text,x:item.x});
       }
-      const ordered = rows.sort((a,b)=>b.y-a.y).map(row =>
-        row.cells.sort((a,b)=>a.x-b.x).map(cell=>cell.text)
-      );
+
+      // Determine table columns from the header's horizontal anchors. This works
+      // for portrait and landscape pages and avoids treating each PDF text run
+      // as a separate spreadsheet-like cell.
+      const headerTerms = [
+        /^(no\.?|nomor)$/i,
+        /(hal.?hal yang diperiksa|hal yang diperiksa|item yang diperiksa|uraian pemeriksaan)/i,
+        /(kondisi|hasil|aktual)/i,
+        /(tingkat|kode)\s*(risiko|resiko|bahaya)/i,
+        /(keterangan|catatan|remarks?)/i,
+      ];
+      const anchors: number[] = [];
+      for (let column = 0; column < headerTerms.length; column++) {
+        const match = positioned.find(item => headerTerms[column].test(item.text.trim()));
+        if (match) anchors.push(match.x);
+      }
+      const sortedAnchors = [...new Set(anchors)].sort((a,b)=>a-b);
+      const hasUsefulColumns = sortedAnchors.length >= 2;
+      const ordered = visualRows.sort((a,b)=>b.y-a.y).map(row => {
+        const sorted = row.cells.sort((a,b)=>a.x-b.x);
+        if (!hasUsefulColumns) return sorted.map(cell=>cell.text);
+        const cells = Array.from({length:sortedAnchors.length},()=> '');
+        for (const cell of sorted) {
+          let column = 0;
+          for (let index=0; index<sortedAnchors.length; index++) {
+            if (cell.x >= sortedAnchors[index] - 4) column = index;
+          }
+          cells[column] = (cells[column] ? cells[column] + ' ' : '') + cell.text;
+        }
+        return cells;
+      });
       if (ordered.some(isChecklistHeader)) tables.push({name:'PDF page ' + pageNo,rows:ordered});
     }
   } finally {
