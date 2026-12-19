@@ -2347,7 +2347,7 @@ test('GAS readiness validates required sheet headers without exposing configurat
     GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
     HDOS_BACKUP_FOLDER_ID: 'test-backup-folder'
   };
-  const requiredSheets = ['users','companies','locations','forms','inspections','hazards','picas','incidents','audit_logs','backup_logs','contractor_reports','contractor_fleet','contractor_p2h_history','repository'];
+  const requiredSheets = ['users','companies','locations','forms','inspections','hazards','picas','incidents','audit_logs','document_register','document_register_history','backup_logs','contractor_reports','contractor_fleet','contractor_p2h_history','repository'];
   const headersBySheet = {
     users: ['id','email','password','displayName','role','status','passwordHash','passwordSalt','googleSub','companyCode','parentCompanyCode','position','department','section','roleVerified','requestedLevel'],
     companies: ['companyCode','companyName','role','parentCompanyCode','emailDomains','autoProvision','status','passportStatus','picName','picContact','safetyPassportExpiry']
@@ -2369,6 +2369,8 @@ test('GAS readiness validates required sheet headers without exposing configurat
   const context = {
     CONFIG: { SPREADSHEET_ID: '', SHEETS: requiredSheets.slice(0, -1) },
     ENTITY_SCHEMAS: Object.fromEntries(schemaNames.map(name => [name, headersBySheet[name]])),
+    DOCUMENT_REGISTER_HEADERS_: ['DOCUMENT_ID','DEPARTMENT','NO','LEVEL_DOKUMEN','JENIS_DOKUMEN','DOKUMEN','NOMOR','STATUS_REVISI','TANGGAL_PENGESAHAN','KETERANGAN','WEIGHT','ACT_WEIGHT','SOFT_COPY','HARD_COPY','PLAN_MP','ACTUAL_DISTRIBUSI','NAMA_MP_TERDISTRIBUSI','USER','COMPANY_CODE','PARENT_COMPANY_CODE','REGISTER_SHEET','SOURCE_FILE_NAME','SOURCE_MIME_TYPE','SOURCE_DRIVE_FILE_ID','SOURCE_SHA256','REPOSITORY_STATUS','AUDIT_READINESS','VALIDATION_ISSUES','UPLOADED_AT','UPDATED_AT','CREATED_BY','OWNER_USER_ID'],
+    DOCUMENT_REGISTER_HISTORY_HEADERS_: ['EVENT_ID','DOCUMENT_ID','EVENT_TYPE','EVENT_AT','ACTOR_USER_ID','ACTOR_EMAIL','COMPANY_CODE','BEFORE_JSON','AFTER_JSON','SOURCE_SHA256','REASON'],
     PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties[key] ?? null }) },
     SpreadsheetApp: { openById: () => ({ getSheetByName: name => sheets[name] || null }) },
     DriveApp: { getFolderById: id => ({ getId: () => id }) },
