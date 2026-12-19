@@ -1934,15 +1934,7 @@
 }
 
 
-/* FINAL MOBILE PASS: visible navigation + unmistakable module transitions. */
-@keyframes hdos-mobile-module-enter {
-  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(.992); filter: blur(2px); }
-  65% { opacity: 1; filter: blur(0); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
-}
-.hdos-field-theme .hdos-mobile-content .hdos-module-frame {
-  animation: hdos-mobile-module-enter 420ms cubic-bezier(.2,.75,.25,1) both;
-}
+/* Mobile module transitions are intentionally static to prevent flicker on device GPUs. */
 .hdos-field-theme .hdos-mobile-content .hdos-module-heading h2 {
   color: #28231f !important;
   font-size: clamp(16px, 4.2vw, 19px) !important;
@@ -2008,9 +2000,4 @@
 }
 .hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] span {
   color: #9f1f2c !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hdos-field-theme .hdos-mobile-content .hdos-module-frame {
-    animation: none !important;
-  }
 }
