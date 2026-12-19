@@ -368,6 +368,128 @@ const extractPdfTables = async (file: Blob): Promise<SourceTable[]> => {
 };
 
 /**
+ * Extract numbered inspection rows directly from PDF text coordinates.
+ * The source form uses a narrow number column, a wrapped question column,
+ * and a short risk-code column. Rows are reconstructed until the next number,
+ * so wrapped questions and page breaks do not become separate checklist items.
+ */
+const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedChecklistItem[]> => {
+  const [pdfjsLib, pdfWorker] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker.default;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const collected: Array<{ number: number; question: string; hazardCode?: string }> = [];
+
+  try {
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
+      const page = await pdf.getPage(pageNo);
+      const content = await page.getTextContent();
+      const pageWidth = Math.abs(page.view[2] - page.view[0]) || 600;
+      const positioned = content.items
+        .filter((item): item is typeof item & { str: string; transform: number[] } =>
+          'str' in item && typeof item.str === 'string' && Boolean(item.str.trim()) &&
+          'transform' in item && Array.isArray(item.transform)
+        )
+        .map((item) => ({
+          text: item.str.trim(),
+          x: Number(item.transform[4]) || 0,
+          y: Number(item.transform[5]) || 0,
+        }));
+
+      const visualRows: Array<{ y: number; items: Array<{ text: string; x: number }> }> = [];
+      for (const item of positioned) {
+        let row = visualRows.find((candidate) => Math.abs(candidate.y - item.y) <= 3.5);
+        if (!row) {
+          row = { y: item.y, items: [] };
+          visualRows.push(row);
+        }
+        row.items.push({ text: item.text, x: item.x });
+      }
+      visualRows.sort((a, b) => b.y - a.y);
+      const numberedRows: Array<{ rowIndex: number; number: number; numberX: number; inlineText: string }> = [];
+
+      visualRows.forEach((row, rowIndex) => {
+        const sorted = row.items.slice().sort((a, b) => a.x - b.x);
+        for (const item of sorted) {
+          if (item.x > pageWidth * 0.24) continue;
+          const match = item.text.match(/^\s*(\d{1,2})[.)]?\s*(.*)$/);
+          if (!match) continue;
+          const number = Number(match[1]);
+          if (number < 1 || number > 100) continue;
+          // A number in the narrow first column is a row marker; metadata and
+          // dates elsewhere on the page are deliberately ignored.
+          numberedRows.push({
+            rowIndex,
+            number,
+            numberX: item.x,
+            inlineText: (match[2] || '').trim(),
+          });
+          break;
+        }
+      });
+
+      const uniqueRows = numberedRows.filter((entry, index, all) =>
+        all.findIndex((candidate) => candidate.rowIndex === entry.rowIndex) === index
+      );
+      for (let index = 0; index < uniqueRows.length; index += 1) {
+        const start = uniqueRows[index];
+        const endRow = uniqueRows[index + 1]?.rowIndex ?? visualRows.length;
+        const questionParts: string[] = [];
+        let hazardCode: string | undefined;
+
+        if (start.inlineText) questionParts.push(start.inlineText);
+        for (let rowIndex = start.rowIndex; rowIndex < endRow; rowIndex += 1) {
+          const row = visualRows[rowIndex];
+          for (const item of row.items.slice().sort((a, b) => a.x - b.x)) {
+            const value = normalizeCell(item.text);
+            if (!value) continue;
+            if (/^(?:\d{1,2}[.)]?)$/.test(value)) continue;
+            if (/^(?:yes|no|ya|tidak|ok|not ok)$/i.test(value)) continue;
+            if (/^[HML]$/i.test(value)) {
+              hazardCode = value.toUpperCase();
+              continue;
+            }
+            const leadingNumber = value.match(/^\s*(\d{1,2})[.)]?\s*(.*)$/);
+            const cleaned = leadingNumber ? leadingNumber[2].trim() : value;
+            if (!cleaned || /^(?:shift|hari\s*&?\s*tanggal|inspektor|head department|project manager|ktt|nama)\b/i.test(cleaned)) continue;
+            // Ignore the short signature / metadata columns on the second page.
+            if (item.x < start.numberX + 8) continue;
+            if (questionParts[questionParts.length - 1] !== cleaned) questionParts.push(cleaned);
+          }
+        }
+
+        const question = questionParts.join(' ').replace(/\s+/g, ' ').trim();
+        if (question.length < 12 || question.length > 1200) continue;
+        collected.push({ number: start.number, question, hazardCode });
+      }
+    }
+  } finally {
+    await pdf.destroy();
+  }
+
+  const byNumber = new Map<number, { number: number; question: string; hazardCode?: string }>();
+  for (const item of collected) {
+    const existing = byNumber.get(item.number);
+    if (!existing || item.question.length > existing.question.length) byNumber.set(item.number, item);
+  }
+  return [...byNumber.values()]
+    .sort((a, b) => a.number - b.number)
+    .map((item) => ({
+      question: cleanCandidate(item.question),
+      standardRef: inferStandardRef(item.question),
+      criticality: item.hazardCode === 'H' ? 'MAJOR'
+        : item.hazardCode === 'M' ? 'MINOR'
+          : item.hazardCode === 'L' ? 'MINOR'
+            : inferCriticality(item.question),
+      section: 'GENERAL',
+      hazardCode: item.hazardCode,
+    }))
+    .filter((item) => item.question.length >= 12);
+};
+
+/**
  * Unified structure-first checklist extraction for DOCX, XLSX and text-based PDF.
  * Table coordinates and row order are independent of page orientation.
  */
@@ -404,6 +526,8 @@ export async function extractChecklistItemsFromDocument(
     });
   } else if (extension === 'pdf') {
     try {
+      const numberedPdfItems = await extractPdfNumberedChecklistItems(file);
+      if (numberedPdfItems.length) return numberedPdfItems;
       tables.push(...await extractPdfTables(file));
     } catch (error) {
       console.warn('[document-parser] PDF structured extraction failed; using text fallback.',error);
@@ -412,6 +536,12 @@ export async function extractChecklistItemsFromDocument(
 
   const structured = buildItemsFromTables(tables);
   if (structured.length) return structured;
+  // If a PDF explicitly contains the inspection-table heading but numbered
+  // rows could not be reconstructed, do not publish unrelated headings or
+  // signature labels as checklist questions.
+  if (extension === 'pdf' && /hal\s+yang\s+diperiksa|hal-hal\s+yang\s+diperiksa/i.test(fallbackText)) {
+    return [];
+  }
   return extractChecklistItems(fallbackText);
 }
 
