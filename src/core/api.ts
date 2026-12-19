@@ -488,6 +488,10 @@ export const hseApi = {
 
   async deleteLocation(id: string): Promise<{ id: string; deleted: boolean }> {
     return request<{ id: string; deleted: boolean }>('DELETE', `/api/locations/${encodeURIComponent(id)}`);
+  }
+
+  async updateLocation(id: string, input: Omit<MiningLocationGIS, 'activeHazards' | 'activeInspections' | 'safetyStatus'>): Promise<MiningLocationGIS> {
+    return request<MiningLocationGIS>('PATCH', `/api/locations/${encodeURIComponent(id)}`, input);
   },
 
   async listUsers(): Promise<ApiUser[]> {
