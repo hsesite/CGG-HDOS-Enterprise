@@ -44,6 +44,7 @@ export const InspectionModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'form' | 'history'>('form');
   const [selectedTemplateId, setSelectedTemplateId] = useState<TemplateDef['id']>('APAR');
   const [location, setLocation] = useState<MiningArea>('');
+  const [locationSearch, setLocationSearch] = useState('');
   const [answers, setAnswers] = useState<Record<number, { result: 'PASS' | 'FAIL' | 'NA'; notes: string }>>({
     0: { result: 'PASS', notes: '' },
     1: { result: 'PASS', notes: '' },
@@ -396,9 +397,28 @@ export const InspectionModule: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <label className="text-neutral-400">Lokasi pemeriksaan
-                  <select required value={location} onChange={(event) => setLocation(event.target.value as MiningArea)} className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white">
-                    <option value="" disabled>Pilih area kerja...</option>{store.locations.map((loc) => <option key={loc.id} value={loc.name} className="bg-neutral-900">{loc.name}</option>)}
-                  </select>
+                  <div className="mt-1 space-y-2">
+                    <div className="relative">
+                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={locationSearch}
+                        onChange={(event) => setLocationSearch(event.target.value)}
+                        placeholder={`Cari area kerja (${store.locations.length} area)...`}
+                        aria-label="Cari area kerja"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white placeholder:text-neutral-500"
+                      />
+                    </div>
+                    <select required value={location} onChange={(event) => setLocation(event.target.value as MiningArea)} className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white">
+                      <option value="" disabled>Pilih area kerja...</option>
+                      {store.locations
+                        .filter((loc) => loc.name.toLocaleLowerCase('id-ID').includes(locationSearch.trim().toLocaleLowerCase('id-ID')))
+                        .map((loc) => <option key={loc.id} value={loc.name} className="bg-neutral-900">{loc.name}</option>)}
+                    </select>
+                    {locationSearch.trim() && !store.locations.some((loc) => loc.name.toLocaleLowerCase('id-ID').includes(locationSearch.trim().toLocaleLowerCase('id-ID'))) && (
+                      <p className="text-[10px] text-amber-300">Area kerja tidak ditemukan. Periksa kata kunci atau tambahkan area melalui pengaturan lokasi.</p>
+                    )}
+                  </div>
                 </label>
                 <label className="text-neutral-400">Inspektur
                   <input value={inspectorName} onChange={(event) => setInspectorName(event.target.value)} required className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
