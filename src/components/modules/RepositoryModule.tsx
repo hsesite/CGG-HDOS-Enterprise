@@ -886,9 +886,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const handleDeleteDocument = async (doc: DocumentItem) => {
     const sessionSnapshot = captureRepositorySession();
-    const roles = sessionUser?.roles || [];
-    const canDelete = roles.some((role) => ['Admin CGG', 'Company Admin'].includes(String(role || '').trim()));
-    if (!canDelete) {
+    if (!isRepositoryAdmin) {
       setErrorMessage('Penghapusan dokumen hanya dapat dilakukan oleh Admin CGG atau Admin Perusahaan.');
       return;
     }
