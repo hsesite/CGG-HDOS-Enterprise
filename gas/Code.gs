@@ -395,7 +395,13 @@ function getDocumentWeight_(documentType) {
   const master = getSpreadsheet_().getSheetByName('MASTER');
   if (!master || master.getLastRow() < 2) return '';
   const rows = master.getRange(2, 1, Math.min(100, master.getLastRow() - 1), 2).getValues();
-  const target = normalizeAuditText_(documentType, '').toUpperCase();
+  const rawTarget = normalizeAuditText_(documentType, '').toUpperCase();
+  const target = /\bFORM\b|FORMULIR/.test(rawTarget) ? 'FORM'
+    : /\bSOP\b|STANDARD OPERATING PROCEDURE/.test(rawTarget) ? 'SOP'
+      : /\bWI\b|WORK INSTRUCTION|INSTRUKSI KERJA/.test(rawTarget) ? 'WI'
+        : /\bSO\b/.test(rawTarget) ? 'SO'
+          : /\bBP\b|BUSINESS PROCESS/.test(rawTarget) ? 'BP'
+            : /\bJD\b|JOB DESCRIPTION/.test(rawTarget) ? 'JD' : rawTarget;
   for (let i = 0; i < rows.length; i += 1) {
     if (normalizeAuditText_(rows[i][0], '').toUpperCase() === target) {
       const value = Number(rows[i][1]);
