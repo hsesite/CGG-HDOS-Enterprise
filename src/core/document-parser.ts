@@ -435,30 +435,47 @@ const extractPdfNumberedChecklistItems = async (file: Blob): Promise<ExtractedCh
       );
       for (let index = 0; index < uniqueRows.length; index += 1) {
         const start = uniqueRows[index];
-        const endRow = uniqueRows[index + 1]?.rowIndex ?? visualRows.length;
+        const previousGap = index > 0 ? Math.abs(start.y - uniqueRows[index - 1].y) : undefined;
+        const nextGap = index + 1 < uniqueRows.length ? Math.abs(uniqueRows[index + 1].y - start.y) : undefined;
+        const adjacentGaps = [previousGap, nextGap].filter((gap): gap is number => gap !== undefined && gap > 0);
+        const rowTolerance = adjacentGaps.length ? Math.min(...adjacentGaps) / 2 + 1.5 : 20;
         const questionParts: string[] = [];
         const seenParts = new Set<string>();
         let hazardCode: string | undefined;
 
-        if (start.inlineText) { questionParts.push(start.inlineText); seenParts.add(start.inlineText.toLocaleLowerCase('id-ID')); }
-        for (let rowIndex = start.rowIndex; rowIndex < endRow; rowIndex += 1) {
-          const row = visualRows[rowIndex];
+        if (start.inlineText) {
+          questionParts.push(start.inlineText);
+          seenParts.add(start.inlineText.toLocaleLowerCase('id-ID'));
+        }
+
+        // In many PDFs the number is vertically centered in a wrapped question,
+        // not aligned with its first text line. Assign each text line to the
+        // nearest numbered row marker instead of starting at the marker's line.
+        for (const row of visualRows) {
           for (const item of row.items.slice().sort((a, b) => a.x - b.x)) {
             const value = normalizeCell(item.text);
             if (!value) continue;
+            const nearestMarker = uniqueRows.reduce((nearest, candidate) =>
+              Math.abs(candidate.y - row.y) < Math.abs(nearest.y - row.y) ? candidate : nearest
+            , uniqueRows[0]);
+            if (nearestMarker.number !== start.number || Math.abs(start.y - row.y) > rowTolerance) continue;
             if (/^(?:\d{1,2}[.)]?)$/.test(value)) continue;
             if (/^(?:yes|no|ya|tidak|ok|not ok)$/i.test(value)) continue;
             if (/^[HML]$/i.test(value)) {
-              hazardCode = value.toUpperCase();
+              if (item.x > pageWidth * 0.5) hazardCode = value.toUpperCase();
               continue;
             }
             const leadingNumber = value.match(/^\s*(\d{1,2})(?:[.)]\s*|\s+|$)(.*)$/);
             const cleaned = leadingNumber ? leadingNumber[2].trim() : value;
             if (!cleaned || /^(?:shift|hari\s*&?\s*tanggal|inspektor|head department|project manager|ktt|nama)\b/i.test(cleaned)) continue;
-            // Ignore the short signature / metadata columns on the second page.
-            if (item.x < start.numberX + 8) continue;
+            // Keep only the wide question column; risk and signature columns
+            // are not checklist wording.
+            if (item.x < start.numberX + 8 || item.x >= pageWidth * 0.68) continue;
             const partKey = cleaned.toLocaleLowerCase('id-ID');
-            if (!seenParts.has(partKey)) { questionParts.push(cleaned); seenParts.add(partKey); }
+            if (!seenParts.has(partKey)) {
+              questionParts.push(cleaned);
+              seenParts.add(partKey);
+            }
           }
         }
 
