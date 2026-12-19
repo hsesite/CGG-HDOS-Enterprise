@@ -700,7 +700,7 @@ export class HDOSCentralStore {
     const lng = Number(input.lng);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) throw new Error('Koordinat latitude/longitude tidak valid.');
     if (this.locations.some(item => item.id !== id && item.name.trim().toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID') && item.zoneType === input.zoneType)) throw new Error('Area dengan nama dan kategori yang sama sudah terdaftar.');
-    const updated = await hseApi.updateLocation(id, { ...input, id, name, lat, lng, utm: String(input.utm || '').trim(), description: String(input.description || '').trim() });
+    const updated = await hseApi.updateLocation(id, { ...input, name, lat, lng, utm: String(input.utm || '').trim(), description: String(input.description || '').trim() });
     await hdosDB.put('maps', updated);
     this.locations = this.locations.map(item => item.id === id ? updated : item);
     this.notify();
