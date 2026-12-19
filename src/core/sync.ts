@@ -1299,20 +1299,27 @@ export class HDOSSyncEngine {
             if (createPayload && typeof createPayload === 'object' && !Array.isArray(createPayload)) {
               const originalPayload = createPayload as Record<string, unknown>;
               localPhotoId = typeof originalPayload.localPhotoId === 'string' ? originalPayload.localPhotoId : undefined;
-              if (localPhotoId) {
-                let photoFileId = String(originalPayload.photoFileId || '');
-                let photoUrl = String(originalPayload.photoUrl || '');
-                if (!photoFileId || !photoUrl) {
-                  const localPhoto = await hdosDB.getById<OfflineOperationalPhoto>('photos', localPhotoId);
+              const localPhotoIds = Array.isArray(originalPayload.localPhotoIds) ? originalPayload.localPhotoIds.filter((id): id is string => typeof id === 'string' && !!id) : (localPhotoId ? [localPhotoId] : []);
+              if (localPhotoIds.length) {
+                const photoFileIds: string[] = [];
+                const photoUrls: string[] = [];
+                const existingIds = Array.isArray(originalPayload.photoFileIds) ? originalPayload.photoFileIds.map(String) : [];
+                const existingUrls = Array.isArray(originalPayload.photoUrls) ? originalPayload.photoUrls.map(String) : [];
+                for (let photoIndex = 0; photoIndex < localPhotoIds.length; photoIndex++) {
+                  const localId = localPhotoIds[photoIndex];
+                  if (existingIds[photoIndex] && existingUrls[photoIndex]) { photoFileIds.push(existingIds[photoIndex]); photoUrls.push(existingUrls[photoIndex]); continue; }
+                  const localPhoto = await hdosDB.getById<OfflineOperationalPhoto>('photos', localId);
                   if (!localPhoto) throw new Error('Foto bukti lokal tidak ditemukan. Pulihkan backup perangkat atau lampirkan ulang foto sebelum sinkronisasi.');
                   const uploadedPhoto = await uploadOfflineOperationalPhoto(localPhoto);
-                  photoFileId = uploadedPhoto.photoFileId;
-                  photoUrl = uploadedPhoto.photoUrl;
+                  photoFileIds.push(uploadedPhoto.photoFileId); photoUrls.push(uploadedPhoto.photoUrl);
                 }
+                const photoFileId = photoFileIds[0];
+                const photoUrl = photoUrls[0];
+
                 // Persist the cloud photo reference before creating the report.
                 // If the response is lost, replay reuses the same Drive file and
                 // does not need the original binary to upload again.
-                item.payload = { ...originalPayload, photoFileId, photoUrl };
+                item.payload = { ...originalPayload, photoFileId, photoUrl, photoFileIds, photoUrls };
                 const localStoreName = getLocalStoreName(item.entity);
                 const recordId = getRecordId(item);
                 const localRecord = localStoreName && recordId
@@ -1323,11 +1330,12 @@ export class HDOSSyncEngine {
                 ];
                 if (localStoreName && localRecord) bundle.push({
                   storeName: localStoreName,
-                  item: { ...localRecord, photoFileId, photoUrl },
+                  item: { ...localRecord, photoFileId, photoUrl, photoFileIds, photoUrls },
                 });
                 await hdosDB.putBundle(bundle);
                 const cloudPayload = { ...(item.payload as Record<string, unknown>) };
                 delete cloudPayload.localPhotoId;
+                delete cloudPayload.localPhotoIds;
                 createPayload = cloudPayload;
               }
             }
