@@ -1158,7 +1158,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
             `${DOCUMENT_FILE_PREFIX}${doc.id}`
           );
           let sourceBlob: Blob | undefined;
-          let sourceFileName = storedFile?.fileName || `${doc.docNo}.${String(doc.fileType).toLowerCase()}`;
+          let sourceFileName = storedFile?.fileName || `${doc.docNumber}.${String(doc.fileType).toLowerCase()}`;
 
           if (canUseLocalDocumentFile(storedFile, doc, sessionUser)) {
             const localFile = storedFile?.blob ?? storedFile?.file;
