@@ -23,7 +23,7 @@ import { hdosAuth } from '../../core/auth';
 import { createInspectionAction } from '../../core/module-actions';
 import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
 import { getCurrentUser } from '../../core/auth-utils';
-import { PhotoSourcePicker } from '../common/PhotoSourcePicker';
+import { PhotoSourcePicker, PhotoPreviewGrid } from '../common/PhotoSourcePicker';
 import { SearchableSelect } from '../common/SearchableSelect';
 
 interface TemplateDef {
@@ -466,6 +466,7 @@ export const InspectionModule: React.FC = () => {
               })}
               <label className="block text-xs text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, total maksimal 10 MB)
                 <div className="mt-2"><PhotoSourcePicker onFilesSelected={(files) => setInspectionPhotos(previous => { const next = [...previous, ...files]; const total = next.reduce((sum, file) => sum + file.size, 0); if (total > 10 * 1024 * 1024) { window.alert('Total seluruh foto maksimal 10 MB. Foto tambahan tidak ditambahkan.'); return previous; } return next; })} /></div>
+                 <PhotoPreviewGrid files={inspectionPhotos} onRemove={(index) => setInspectionPhotos(previous => previous.filter((_, photoIndex) => photoIndex !== index))} disabled={submitting} accent="blue" />
                 <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhotos.length ? `${inspectionPhotos.length} foto dipilih · ${(inspectionPhotos.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(2)} MB dari 10 MB` : 'Pilih beberapa foto dari galeri atau tambahkan foto dari kamera. Total maksimal 10 MB.'}</span>
               </label>
               <label className="block text-xs text-neutral-400">Catatan umum pemeriksaan
@@ -725,6 +726,7 @@ export const InspectionModule: React.FC = () => {
               <div className="w-full sm:max-w-sm">
                 <label className="block text-[11px] text-neutral-300">Foto bukti pemeriksaan * (JPG/PNG/WEBP, total maksimal 10 MB)
                   <div className="mt-2"><PhotoSourcePicker onFilesSelected={(files) => setInspectionPhotos(previous => { const next = [...previous, ...files]; const total = next.reduce((sum, file) => sum + file.size, 0); if (total > 10 * 1024 * 1024) { window.alert('Total seluruh foto maksimal 10 MB. Foto tambahan tidak ditambahkan.'); return previous; } return next; })} /></div>
+                 <PhotoPreviewGrid files={inspectionPhotos} onRemove={(index) => setInspectionPhotos(previous => previous.filter((_, photoIndex) => photoIndex !== index))} disabled={submitting} accent="blue" />
                 </label>
                 <span className="mt-1 block text-[10px] text-neutral-500">{inspectionPhotos.length ? `${inspectionPhotos.length} foto dipilih · ${(inspectionPhotos.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(2)} MB dari 10 MB` : 'Foto wajib disimpan bersama hasil pemeriksaan.'}</span>
               </div>
