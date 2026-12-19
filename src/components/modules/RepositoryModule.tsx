@@ -1661,9 +1661,9 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         </div>
       </div>
 
-      {mobileActionDoc && (
+      {mobileActionDoc && createPortal(
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
+          className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-y-auto overscroll-contain flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4" flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Aksi dokumen SMKP"
@@ -1671,7 +1671,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
             if (event.target === event.currentTarget) setMobileActionDoc(null);
           }}
         >
-          <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl border border-white/15 bg-[#171b21] p-4 shadow-2xl space-y-3">
+          <div className="relative z-[111] w-full max-w-md max-h-[min(85dvh,720px)] overflow-y-auto overscroll-contain rounded-2xl border border-white/20 bg-[#171b21] p-4 shadow-2xl space-y-3" style={{ WebkitOverflowScrolling: 'touch' }}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#A855F7]">Dokumen SMKP</p>
@@ -1727,7 +1727,8 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
               Batal
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {previewingOriginal && (
