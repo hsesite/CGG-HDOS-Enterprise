@@ -371,24 +371,181 @@ function auditNumber_(value) {
 function getDocumentRegisterSheetName_(document) {
   const control = document.documentControl || {};
   const department = normalizeAuditText_(control.department, '').toUpperCase();
-  const category = normalizeAuditText_(document.category, '').toUpperCase();
-  if (category === 'JSA') return 'Register JSA';
-  if (category === 'MEMO') return 'Memo HSE';
-  if (/STANDARD|STANDAR|SNI/.test(category)) return category.indexOf('SNI') >= 0 ? 'SNI REGISTER' : 'Register Standard';
-  if (department === 'HSE' || department === 'SAFETY') return 'HSE';
-  if (department === 'ENV' || department === 'ENVIRONMENT') return 'ENV';
-  if (department === 'PRODUKSI' || department === 'PRODUCTION') return 'Produksi';
-  if (department === 'MPE') return 'MPE';
-  if (department === 'EKSPLORASI' || department === 'EXPLORATION') return 'Eksplorasi';
-  if (department === 'QAQC' || department === 'QA/QC') return 'QAQC';
-  if (department === 'HRGA') return 'HRGA';
-  if (department === 'SHIPPING') return 'Shipping';
-  if (department === 'EXREL' || department === 'EXTERNAL RELATION') return 'Exrel';
-  if (category === 'SOP' && /ENGINEERING|ENG/.test(department)) return 'SOP ENG';
-  if (category === 'SOP' && /PLANT/.test(department)) return 'SOP PLT';
-  if (category === 'SOP' && /OPERATION|OPERASIONAL|OPS/.test(department)) return 'SOP OPS';
-  if (category === 'FORM') return 'HSE';
+  const category = normalizeAuditText_(document.category || control.documentType, '').toUpperCase();
+  // Special-purpose registers take precedence over general department tabs.
+  if (/\\bJSA\\b/.test(category)) return 'Register JSA';
+  if (/\\bMEMO\\b/.test(category)) return 'Memo HSE';
+  if (/BAST|BERITA ACARA SERAH TERIMA/.test(category)) return 'BAST-HSE';
+  if (/TRAINING|PELATIHAN/.test(category)) return 'STD TRAINING';
+  if (/SNI/.test(category)) return 'SNI REGISTER';
+  if (/STANDARD|STANDAR/.test(category)) return 'Register Standard';
+  // SOP registers are classified by owning function before generic department routing.
+  if (/SOP|STANDARD OPERATING PROCEDURE/.test(category)) {
+    if (/ENGINEERING|\\bENG\\b/.test(department)) return 'SOP ENG';
+    if (/PLANT|MAINTENANCE|\\bPLT\\b/.test(department)) return 'SOP PLT';
+    if (/OPERATION|OPERASIONAL|\\bOPS\\b|PRODUKSI|PRODUCTION/.test(department)) return 'SOP OPS';
+  }
+  if (/^HSE$|^SAFETY$/.test(department)) return 'HSE';
+  if (/^ENV$|ENVIRONMENT/.test(department)) return 'ENV';
+  if (/PRODUKSI|PRODUCTION/.test(department)) return 'Produksi';
+  if (/^MPE$/.test(department)) return 'MPE';
+  if (/EKSPLORASI|EXPLORATION/.test(department)) return 'Eksplorasi';
+  if (/^QAQC$|QA\\/QC/.test(department)) return 'QAQC';
+  if (/^HRGA$/.test(department)) return 'HRGA';
+  if (/^SHIPPING$/.test(department)) return 'Shipping';
+  if (/EXREL|EXTERNAL RELATION/.test(department)) return 'Exrel';
+  if (/^MAS$/.test(department)) return 'MAS';
+  // Forms belong in HSE only when the document owner is HSE.
+  if (/^FORM|FORMULIR/.test(category) && !department) return 'HSE';
   return 'UNMAPPED — REVIEW';
+}
+
+
+const DOCUMENT_WORKBOOK_ID_HEADER_ = 'HDOS_DOCUMENT_ID';
+const DOCUMENT_WORKBOOK_VISIBLE_HEADERS_ = [
+  'DEPARTMENT', 'NO', 'LEVEL DOKUMEN', 'JENIS DOKUMEN', 'DOKUMEN', 'NOMOR',
+  '0', '1', '2', '3', '4', 'TANGGAL PENGESAHAN', 'KETERANGAN',
+  'WEIGHT', 'ACT WEIGHT', 'SOFT COPY', 'HARD COPY', 'PLAN MP',
+  'ACTUAL DISTRIBUSI', 'NAMA MP TERDISTRIBUSI', 'USER'
+];
+
+function normalizeRegisterHeader_(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function findDocumentWorkbookHeader_(sheet) {
+  const rows = Math.min(30, Math.max(1, sheet.getLastRow()));
+  const cols = Math.min(60, Math.max(1, sheet.getLastColumn()));
+  const values = sheet.getRange(1, 1, rows, cols).getDisplayValues();
+  const aliases = {
+    department: ['DEPARTMENT', 'DEPARTEMEN', 'DEPT'],
+    no: ['NO', 'NOMOR URUT'],
+    level: ['LEVELDOKUMEN', 'LEVEL'],
+    type: ['JENISDOKUMEN', 'JENIS'],
+    title: ['DOKUMEN', 'NAMADOKUMEN', 'JUDULDOKUMEN'],
+    number: ['NOMOR', 'NODOKUMEN', 'NOFORM', 'NOFORMULIR'],
+    approvalDate: ['TANGGALPENGESAHAN', 'TANGGALEFEKTIF', 'TANGGAL'],
+    remarks: ['KETERANGAN', 'REMARKS'],
+    weight: ['WEIGHT', 'BOBOT'],
+    activeWeight: ['ACTWEIGHT', 'BOBOTAKTIF'],
+    softCopy: ['SOFTCOPY', 'SOFT'],
+    hardCopy: ['HARDCOPY', 'HARD'],
+    plan: ['PLANMP', 'PLANDISTRIBUSI'],
+    actual: ['ACTUALDISTRIBUSI', 'ACTUALMP'],
+    distributedTo: ['NAMAMPTerDISTRIBUSI'.toUpperCase(), 'NAMAMPTERDISTRIBUSI', 'DISTRIBUSI'],
+    user: ['USER', 'PIC', 'PENGGUNA']
+  };
+  for (let r = 0; r < values.length; r += 1) {
+    const normalized = values[r].map(normalizeRegisterHeader_);
+    const hasDepartment = normalized.some(v => aliases.department.indexOf(v) >= 0);
+    const hasDocument = normalized.some(v => aliases.title.indexOf(v) >= 0);
+    const hasNumber = normalized.some(v => aliases.number.indexOf(v) >= 0);
+    if (!hasDepartment || !hasDocument || !hasNumber) continue;
+    const columns = {};
+    Object.keys(aliases).forEach(key => {
+      const index = normalized.findIndex(v => aliases[key].indexOf(v) >= 0);
+      if (index >= 0) columns[key] = index + 1;
+    });
+    // Revision columns are often displayed as 0, 1, 2, 3, 4.
+    ['0', '1', '2', '3', '4'].forEach(revision => {
+      const index = normalized.findIndex(v => v === revision);
+      if (index >= 0) columns['revision' + revision] = index + 1;
+    });
+    return { row: r + 1, columns: columns, width: values[r].length };
+  }
+  return null;
+}
+
+function getDocumentWorkbookIdColumn_(sheet, header) {
+  const lastColumn = Math.max(sheet.getLastColumn(), header.width);
+  const scanWidth = Math.min(Math.max(lastColumn, 1), 80);
+  const values = sheet.getRange(header.row, 1, 1, scanWidth).getDisplayValues()[0];
+  const target = normalizeRegisterHeader_(DOCUMENT_WORKBOOK_ID_HEADER_);
+  let index = values.findIndex(value => normalizeRegisterHeader_(value) === target);
+  if (index >= 0) return index + 1;
+  index = scanWidth + 1;
+  sheet.getRange(header.row, index).setValue(DOCUMENT_WORKBOOK_ID_HEADER_);
+  try { sheet.hideColumns(index); } catch (error) { console.warn('Kolom ID internal tidak dapat disembunyikan.', error); }
+  return index;
+}
+
+function findDocumentWorkbookRow_(sheet, header, idColumn, record) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= header.row) return 0;
+  const ids = sheet.getRange(header.row + 1, idColumn, lastRow - header.row, 1).getDisplayValues();
+  for (let i = 0; i < ids.length; i += 1) {
+    if (String(ids[i][0] || '').trim() === String(record.documentId)) return header.row + 1 + i;
+  }
+  // Adopt an old row only if one unique exact document-number + title match exists.
+  const numberCol = header.columns.number;
+  const titleCol = header.columns.title;
+  if (!numberCol || !titleCol) return 0;
+  const numbers = sheet.getRange(header.row + 1, numberCol, lastRow - header.row, 1).getDisplayValues();
+  const titles = sheet.getRange(header.row + 1, titleCol, lastRow - header.row, 1).getDisplayValues();
+  const wantedNumber = normalizeRegisterHeader_(record.documentNumber);
+  const wantedTitle = normalizeRegisterHeader_(record.title);
+  const matches = [];
+  for (let i = 0; i < numbers.length; i += 1) {
+    if (normalizeRegisterHeader_(numbers[i][0]) === wantedNumber &&
+        normalizeRegisterHeader_(titles[i][0]) === wantedTitle && wantedNumber && wantedTitle) {
+      matches.push(header.row + 1 + i);
+    }
+  }
+  if (matches.length === 1) {
+    sheet.getRange(matches[0], idColumn).setValue(record.documentId);
+    return matches[0];
+  }
+  if (matches.length > 1) throw new Error('Ada lebih dari satu baris lama dengan nomor dan judul yang sama; tidak ada baris yang ditimpa.');
+  return 0;
+}
+
+function buildDocumentWorkbookRow_(record, header, width) {
+  const row = new Array(width).fill('');
+  const set = function(key, value) {
+    if (header.columns[key]) row[header.columns[key] - 1] = value === undefined || value === null ? '' : value;
+  };
+  set('department', record.department);
+  set('no', record.registerNo);
+  set('level', record.documentLevel);
+  set('type', record.documentType);
+  set('title', record.title);
+  set('number', record.documentNumber);
+  set('approvalDate', record.approvalDate);
+  set('remarks', record.remarks);
+  set('weight', record.weight);
+  set('activeWeight', record.activeWeight);
+  set('softCopy', record.softCopy);
+  set('hardCopy', record.hardCopy);
+  set('plan', record.planDistribution);
+  set('actual', record.actualDistribution);
+  set('distributedTo', record.distributedTo);
+  set('user', record.user);
+  const revision = String(record.revisionStatus || '').trim().replace(/^REV(?:ISI)?\\s*/i, '');
+  if (/^[0-4](?:\\.0+)?$/.test(revision)) {
+    const key = 'revision' + String(parseInt(revision, 10));
+    set(key, '✓');
+  }
+  return row;
+}
+
+function syncDocumentWorkbookTab_(record) {
+  const targetName = record.registerSheet;
+  if (!targetName || targetName === 'UNMAPPED — REVIEW') {
+    return { status: 'UNMAPPED', sheet: targetName || '' };
+  }
+  const ss = getSpreadsheet_();
+  const sheet = ss.getSheetByName(targetName);
+  if (!sheet) return { status: 'TAB_MISSING', sheet: targetName };
+  const header = findDocumentWorkbookHeader_(sheet);
+  if (!header) return { status: 'HEADER_NOT_FOUND', sheet: targetName };
+  const idColumn = getDocumentWorkbookIdColumn_(sheet, header);
+  const rowNumber = findDocumentWorkbookRow_(sheet, header, idColumn, record);
+  const width = Math.max(header.width, ...Object.keys(header.columns).map(key => header.columns[key]));
+  const row = buildDocumentWorkbookRow_(record, header, width);
+  if (rowNumber) sheet.getRange(rowNumber, 1, 1, width).setValues([row]);
+  else sheet.getRange(Math.max(sheet.getLastRow(), header.row) + 1, 1, 1, width).setValues([row]);
+  return { status: rowNumber ? 'UPDATED' : 'INSERTED', sheet: targetName };
 }
 
 function getDocumentWeight_(documentType) {
@@ -522,9 +679,28 @@ function syncDocumentAuditRegister_(document, actor, eventType, reason) {
   if (rowNumber) sheet.getRange(rowNumber, 1, 1, values.length).setValues([values]);
   else sheet.appendRow(values);
   SpreadsheetApp.flush();
+  let workbookSync = { status: 'NOT_ATTEMPTED', sheet: record.registerSheet };
+  try {
+    workbookSync = syncDocumentWorkbookTab_(record);
+    if (workbookSync.status !== 'INSERTED' && workbookSync.status !== 'UPDATED') {
+      record.validationIssues = [record.validationIssues, 'Sinkronisasi tab workbook: ' + workbookSync.status + ' (' + workbookSync.sheet + ')'].filter(Boolean).join('; ');
+      record.auditReadiness = 'INCOMPLETE';
+      const refreshed = values.slice();
+      refreshed[26] = record.auditReadiness;
+      refreshed[27] = record.validationIssues;
+      sheet.getRange(rowNumber || sheet.getLastRow(), 27, 1, 2).setValues([[record.auditReadiness, record.validationIssues]]);
+    }
+  } catch (syncError) {
+    record.validationIssues = [record.validationIssues, 'Sinkronisasi tab workbook gagal: ' + String(syncError.message || syncError)].filter(Boolean).join('; ');
+    record.auditReadiness = 'INCOMPLETE';
+    const currentRow = getDocumentRegisterRow_(sheet, id);
+    if (currentRow) sheet.getRange(currentRow, 27, 1, 2).setValues([[record.auditReadiness, record.validationIssues]]);
+    workbookSync = { status: 'ERROR', sheet: record.registerSheet, message: String(syncError.message || syncError) };
+  }
+  SpreadsheetApp.flush();
   appendDocumentRegisterHistory_(id, eventType || 'UPSERT', actor, record.companyCode,
-    before ? { row: before } : null, record, reason || '');
-  return record;
+    before ? { row: before } : null, Object.assign({}, record, { workbookSync: workbookSync }), reason || '');
+  return Object.assign({}, record, { workbookSync: workbookSync });
 }
 
 function backfillDocumentAuditRegister() {
