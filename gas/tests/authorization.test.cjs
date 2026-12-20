@@ -14,6 +14,23 @@ const syncDbSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'co
 const authStateSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'auth-state.ts'), 'utf8');
 const apiSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'api.ts'), 'utf8');
 
+test('approved/effective SOPs remain visible to every tenant after client-side repository filtering', () => {
+  const start = picaStoreSource.indexOf('function isLocalRecordVisible(');
+  const end = picaStoreSource.indexOf('function getFormVisibilityRecord(', start);
+  assert.ok(start >= 0 && end > start);
+  const helper = picaStoreSource.slice(start, end);
+  const context = { AuthState: { getUser: () => null }, String, Set };
+  vm.createContext(context);
+  vm.runInContext(helper, context);
+  const visible = context.isLocalRecordVisible;
+  const contractorUser = { id: 'u-sls', companyCode: 'SLS', roles: ['Employee'] };
+  assert.equal(visible({ id: 'sop-1', category: 'SOP', status: 'EFFECTIVE', companyCode: 'CGG' }, contractorUser), true);
+  assert.equal(visible({ id: 'sop-2', category: 'SOP', status: 'APPROVED', companyCode: 'VIP' }, contractorUser), true);
+  assert.equal(visible({ id: 'sop-3', category: 'SOP', status: 'DRAFT', companyCode: 'VIP' }, contractorUser), false);
+  assert.equal(visible({ id: 'form-1', category: 'Form', status: 'EFFECTIVE', companyCode: 'VIP' }, contractorUser), false);
+  assert.equal(visible({ id: 'form-2', category: 'Form', status: 'EFFECTIVE', companyCode: 'SLS' }, contractorUser), true);
+});
+
 test('stale login responses cannot replace a newer active session or undo its logout', () => {
   assert.match(apiSource, /let sessionMutationGeneration = 0/);
   assert.match(apiSource, /function beginSessionMutation\(\): number/);
