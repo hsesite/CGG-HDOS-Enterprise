@@ -28,6 +28,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const [open, setOpen] = useState(false);
   const [menuRect, setMenuRect] = useState<{top:number;left:number;width:number;maxHeight:number} | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const selected = options.find(option => option.value === value);
   const normalized = query.trim().toLocaleLowerCase('id-ID');
   const filtered = useMemo(() => options.filter(option =>
@@ -48,7 +49,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     if (!open) return;
     updateMenuPosition();
     const close = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     window.addEventListener('resize', updateMenuPosition);
     window.addEventListener('scroll', updateMenuPosition, true);
@@ -76,7 +79,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-rose-100/55 hover:text-white" aria-label="Hapus pilihan"><X size={13}/></button>}
     </div>
     {open && menuRect && typeof document !== 'undefined' && createPortal(
-      <div role="listbox" style={{ position:'fixed', top:menuRect.top, left:menuRect.left, width:menuRect.width, maxHeight:menuRect.maxHeight, zIndex:2147483000 }}
+      <div ref={menuRef} role="listbox" style={{ position:'fixed', top:menuRect.top, left:menuRect.left, width:menuRect.width, maxHeight:menuRect.maxHeight, zIndex:2147483000 }}
         className="overflow-y-auto rounded-xl border border-rose-200/25 bg-[#24131d] text-rose-50 shadow-[0_18px_55px_rgba(0,0,0,0.75)] ring-1 ring-black/40 backdrop-blur-xl">
         {filtered.length ? filtered.map(option => <button type="button" role="option" aria-selected={option.value === value} key={option.value}
           onClick={() => { onChange(option.value); setQuery(''); setOpen(false); }}
