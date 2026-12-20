@@ -4469,6 +4469,9 @@ function isDepartmentForemanOrAbove_(record, user) {
 
 function isRecordVisibleToUser_(record, user) {
   if (!record) return false;
+  // Approved/effective SOPs are controlled company-wide references, not tenant-owned operational records.
+  // Keep drafts and review documents private to their owning company.
+  if (String(record.category || '').trim().toUpperCase() === 'SOP' && ['APPROVED', 'EFFECTIVE'].indexOf(String(record.status || '').trim().toUpperCase()) >= 0) return true;
   if (isAdminCGG_(user)) return true;
   if (!isCompanyScopedRole_(user)) return false;
   const ownCompany = String(user.companyCode || '').trim().toUpperCase();
