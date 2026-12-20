@@ -15,6 +15,10 @@ function isLocalRecordVisible(
   if (!user) return false;
   const roles = user.roles || [];
   if (roles.includes('Admin CGG')) return true;
+  // Match the GAS contract: approved/effective SOPs are controlled shared references
+  // and must survive the client-side tenant filter on every device and account.
+  if (String(record.category || '').trim().toUpperCase() === 'SOP' &&
+      ['APPROVED', 'EFFECTIVE'].includes(String(record.status || '').trim().toUpperCase())) return true;
   const isHSEWide = String(user.department || '').trim().toLowerCase() === 'hse' || (user.roleVerified === true && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role)));
   if (!isHSEWide && (record.picDepartment !== undefined || record.department !== undefined)) {
     const userDepartment = String(user.department || '').trim().toLowerCase();
