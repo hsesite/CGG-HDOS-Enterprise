@@ -3953,3 +3953,15 @@ test('Repository preview opens its loading shell immediately and skips unused DO
   assert.match(preview, /previewRequestRef\.current !== requestId/);
   assert.match(moduleSource, /originalFileLoadingMessage/);
 });
+
+
+test('Repository preview and download reuse one Drive byte read for validation and base64 response', () => {
+  const previewStart = source.indexOf('const repositoryPreviewMatch = path.match');
+  const previewEnd = source.indexOf('const repositoryFileMatch = path.match', previewStart);
+  const downloadEnd = source.indexOf('// CENTRAL MINING AREA MASTER', previewEnd);
+  assert.ok(previewStart >= 0 && previewEnd > previewStart && downloadEnd > previewEnd);
+  const routes = source.slice(previewStart, downloadEnd);
+  assert.equal((routes.match(/const fileBytes = blob\.getBytes\(\)/g) || []).length, 2);
+  assert.doesNotMatch(routes, /getRepositoryFileMetadata_\(doc\.fileName \|\| file\.getName\(\), blob\.getBytes\(\)\)/);
+  assert.match(routes, /base64: Utilities\.base64Encode\(fileBytes\)/);
+});
