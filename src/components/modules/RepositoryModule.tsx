@@ -116,6 +116,8 @@ const fileToBase64 = (file: Blob): Promise<string> => new Promise((resolve, reje
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const DOCUMENT_FILE_PREFIX = 'document-file-';
+const getDocumentFileCacheId = (documentId: string, userId: string): string =>
+  `${DOCUMENT_FILE_PREFIX}${encodeURIComponent(userId)}-${documentId}`;
 
 const getFileType = (fileName: string): DocumentItem['fileType'] | null => {
   const extension = fileName.split('.').pop()?.toLowerCase();
@@ -312,7 +314,7 @@ const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({
             const canvas = document.createElement('canvas');
             const context = canvas.getContext('2d');
             if (!context) throw new Error('Browser tidak mendukung tampilan PDF.');
-            const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+            const ratio = Math.min(window.devicePixelRatio || 1, 2);
             canvas.width = Math.floor(viewport.width * ratio);
             canvas.height = Math.floor(viewport.height * ratio);
             canvas.style.width = '100%';
@@ -980,7 +982,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         if (blob.size > 0 && blob.size <= MAX_FILE_SIZE) {
           try {
             await hdosDB.put('photos', {
-              id: `${DOCUMENT_FILE_PREFIX}${doc.id}`, documentId: doc.id,
+              id: getDocumentFileCacheId(doc.id, sessionSnapshot.userId), documentId: doc.id,
               ownerUserId: sessionSnapshot.userId, ownerCompanyCode: sessionSnapshot.companyCode,
               blob, fileName, mimeType: remote.mimeType || blob.type || 'application/octet-stream',
               size: blob.size, savedAt: new Date().toISOString(),
@@ -994,7 +996,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         const db = await hdosDB.init();
         assertRepositorySessionCurrent(sessionSnapshot);
         if (!db) throw new Error('Penyimpanan offline browser tidak tersedia.');
-        const storedFile = await hdosDB.getById<StoredDocumentFile>('photos', `${DOCUMENT_FILE_PREFIX}${doc.id}`);
+        const storedFile = await hdosDB.getById<StoredDocumentFile>('photos', getDocumentFileCacheId(doc.id, sessionSnapshot.userId));
         assertRepositorySessionCurrent(sessionSnapshot);
         if (!canUseCachedRepositoryFile(storedFile, doc, sessionUser)) {
           throw new Error('Dokumen ini belum tersimpan di perangkat. Buka sekali saat online agar dapat dibaca kembali tanpa internet.');
@@ -1005,7 +1007,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         fileName = storedFile.fileName || fileName;
       }
       let html = '';
-      if (doc.fileType === 'XLSX') {
+      if (doc.fileType === 'XLSX' || doc.fileType === 'DOCX') {
         html = await renderDocumentPreviewHtml(blob, fileName);
         assertRepositorySessionCurrent(sessionSnapshot);
       }
@@ -1836,7 +1838,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
               ) : originalFileHtml ? (
                 <div className="h-full overflow-auto rounded-lg bg-white text-neutral-900 p-5 sm:p-8">
                   <style>{`
-                    .original-office-preview { font-family: Arial, sans-serif; font-size: 14px; line-height: 1.55; }
+                    .original-office-preview { font-family: Arial, sans-serif; font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }\n                    .original-office-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
                     .original-office-preview h1,.original-office-preview h2,.original-office-preview h3 { font-weight: 700; margin: 1em 0 .5em; }
                     .original-office-preview p { margin: .5em 0; }
                     .original-office-preview table { border-collapse: collapse; width: 100%; margin: 1em 0; }
