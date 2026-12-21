@@ -1,6 +1,6 @@
 const CACHE_PREFIX = 'cgg-hdos-shell-';
 // Bump this value when changing the shell/cache strategy; activate removes older HDOS caches.
-const CACHE_NAME = CACHE_PREFIX + 'v11';
+const CACHE_NAME = CACHE_PREFIX + 'v12';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -19,30 +19,11 @@ self.addEventListener('install', event => {
         .map(match => match[1])
     );
 
-    // Vite's build manifest includes lazy-loaded modules that are not linked
-    // from index.html. Precache all emitted JS/CSS/image assets so every HSE
-    // module can open offline after the first online installation.
-    const buildManifestUrl = new URL('manifest.json', scopeUrl).href;
-    try {
-      const buildManifestResponse = await fetch(buildManifestUrl, { cache: 'reload' });
-      if (buildManifestResponse.ok) {
-        await cache.put(buildManifestUrl, buildManifestResponse.clone());
-        const buildManifest = await buildManifestResponse.json();
-        for (const entry of Object.values(buildManifest)) {
-          if (!entry || typeof entry !== 'object') continue;
-          const assetEntry = entry;
-          if (typeof assetEntry.file === 'string') assetPaths.add(assetEntry.file);
-          if (Array.isArray(assetEntry.css)) assetEntry.css.forEach(path => {
-            if (typeof path === 'string') assetPaths.add(path);
-          });
-          if (Array.isArray(assetEntry.assets)) assetEntry.assets.forEach(path => {
-            if (typeof path === 'string') assetPaths.add(path);
-          });
-        }
-      }
-    } catch {
-      // Fall back to the initial HTML asset list if the build manifest is unavailable.
-    }
+    // Cache only assets referenced by index.html. Lazy module chunks are
+    // cached by the fetch handler when a user opens that module, avoiding a
+    // large first-install download on low-memory / low-bandwidth field phones.
+    // The Vite manifest remains available for build validation, not precaching.
+
 
     await Promise.all([...assetPaths].map(async path => {
       try {
