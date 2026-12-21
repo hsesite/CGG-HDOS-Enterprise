@@ -562,8 +562,6 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
     if (!companyCode) return false;
     const docCompany = String(doc.companyCode || '').trim().toUpperCase();
     const docParent = String(doc.parentCompanyCode || '').trim().toUpperCase();
-    const isSharedPublishedSop = doc.category === 'SOP' && ['APPROVED', 'EFFECTIVE'].includes(String(doc.status || '').trim().toUpperCase());
-    if (isSharedPublishedSop) return true;
     const isGlobalDocument = !docCompany && !docParent;
     const isOversightAccount = sessionUser?.roleVerified === true && roles.some((role) => ['KTT', 'SPT', 'SPV', 'Project Manager', 'PJO', 'SPV HSE', 'Foreman Safety'].includes(role));
     if (isOversightAccount) {
@@ -571,11 +569,11 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
       return allowedCompanyCodes.has(docCompany) || allowedCompanyCodes.has(docParent);
     }
     if (isBasicReadOnlyAccount) {
-      if (isGlobalDocument || docCompany === companyCode) return true;
+      if (docCompany === companyCode) return true;
       return !parentCompanyCode && docParent === companyCode;
     }
     if (parentCompanyCode) return docCompany === companyCode;
-    return isGlobalDocument || docCompany === companyCode || docParent === companyCode;
+    return docCompany === companyCode || docParent === companyCode;
   }).filter((doc) => {
     const matchCategory = activeCategory === 'ALL' || doc.category === activeCategory;
     const query = searchQuery.toLowerCase();
