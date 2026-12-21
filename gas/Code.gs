@@ -2098,13 +2098,16 @@ function handleRoute_(
     const file = DriveApp.getFileById(fileId);
     if (!isRepositoryDriveFile_(file)) return error_(403, 'Berkas tidak berada di folder Repository HDOS yang terdaftar.');
     const blob = file.getBlob();
-    const fileMetadata = getRepositoryFileMetadata_(doc.fileName || file.getName(), blob.getBytes());
+    // Read the Drive binary once; reuse the same byte array for signature
+    // validation and base64 transport instead of allocating it twice.
+    const fileBytes = blob.getBytes();
+    const fileMetadata = getRepositoryFileMetadata_(doc.fileName || file.getName(), fileBytes);
     blob.setContentType(fileMetadata.mimeType);
     logAudit_(user, 'REPOSITORY_DOCUMENT_PREVIEWED', 'repository', doc.id, {
       fileName: file.getName(),
       mimeType: fileMetadata.mimeType
     });
-    return success_({ fileName: file.getName(), mimeType: fileMetadata.mimeType, base64: Utilities.base64Encode(blob.getBytes()) });
+    return success_({ fileName: file.getName(), mimeType: fileMetadata.mimeType, base64: Utilities.base64Encode(fileBytes) });
   }
 
   const repositoryFileMatch = path.match(/^\/api\/repository\/([^/]+)\/file$/);
@@ -2118,13 +2121,15 @@ function handleRoute_(
     const file = DriveApp.getFileById(fileId);
     if (!isRepositoryDriveFile_(file)) return error_(403, 'Berkas tidak berada di folder Repository HDOS yang terdaftar.');
     const blob = file.getBlob();
-    const fileMetadata = getRepositoryFileMetadata_(doc.fileName || file.getName(), blob.getBytes());
+    // Reuse one byte array for validation and download serialization.
+    const fileBytes = blob.getBytes();
+    const fileMetadata = getRepositoryFileMetadata_(doc.fileName || file.getName(), fileBytes);
     blob.setContentType(fileMetadata.mimeType);
     logAudit_(user, 'REPOSITORY_DOCUMENT_DOWNLOADED', 'repository', doc.id, {
       fileName: file.getName(),
       mimeType: fileMetadata.mimeType
     });
-    return success_({ fileName: file.getName(), mimeType: fileMetadata.mimeType, base64: Utilities.base64Encode(blob.getBytes()) });
+    return success_({ fileName: file.getName(), mimeType: fileMetadata.mimeType, base64: Utilities.base64Encode(fileBytes) });
   }
 
   // ----------------------------------------------------------
