@@ -28,6 +28,7 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
 test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
   assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=10"/);
   assert.match(html, /apple-mobile-web-app-capable/);
+  assert.doesNotMatch(html, /leaflet\\.css/);
   assert.match(html, /rel="apple-touch-icon"/);
   assert.ok(html.includes("rel=\"icon\" type=\"image/jpeg\" href=\"./logo-cgg.jpeg?v=10\""));
   assert.match(html, /theme-color/);
@@ -49,21 +50,21 @@ test('production frontend registers the service worker relative to the deployed 
   assert.match(main, /updateViaCache: 'none'/);
 });
 
-test('service worker precaches app shell and built entry assets for offline reopening', () => {
+test('service worker precaches only the app shell and caches lazy assets on demand', () => {
   assert.match(worker, /fetch\(indexUrl, \{ cache: 'reload' \}\)/);
   assert.match(worker, /cache\.put\(indexUrl, response\.clone\(\)\)/);
   assert.match(worker, /const assetPaths = new Set/);
-  assert.match(worker, /new URL\('manifest\.json', scopeUrl\)/);
-  assert.match(worker, /assetPaths\.add\(assetEntry\.file\)/);
   assert.match(worker, /cache\.put\(assetUrl\.href, assetResponse\)/);
+  assert.match(worker, /if \(!\['script', 'style', 'image', 'font'\]\.includes\(request\.destination\)\) return/);
+  assert.doesNotMatch(worker, /assetPaths\.add\(assetEntry\.file\)/);
+  assert.doesNotMatch(worker, /new URL\('manifest\.json', scopeUrl\)/);
   assert.match(worker, /self\.clients\.claim\(\)/);
   assert.ok(worker.includes("new URL('logo-cgg.jpeg?v=10', scopeUrl)"));
 });
 
-test('Vite exposes the complete build graph for lazy-module offline precaching', () => {
+test('Vite build manifest remains enabled for production artifact validation', () => {
   assert.match(vite, /manifest: 'manifest.json'/);
-  assert.match(worker, /Array\.isArray\(assetEntry\.css\)/);
-  assert.match(worker, /Array\.isArray\(assetEntry\.assets\)/);
+  assert.match(buildValidator, /manifest\.json/);
 });
 
 test('production artifact validator checks the PWA shell and every manifest asset', () => {
