@@ -15,10 +15,6 @@ function isLocalRecordVisible(
   if (!user) return false;
   const roles = user.roles || [];
   if (roles.includes('Admin CGG')) return true;
-  // Match the GAS contract: approved/effective SOPs are controlled shared references
-  // and must survive the client-side tenant filter on every device and account.
-  if (String(record.category || '').trim().toUpperCase() === 'SOP' &&
-      ['APPROVED', 'EFFECTIVE'].includes(String(record.status || '').trim().toUpperCase())) return true;
   const isHSEWide = String(user.department || '').trim().toLowerCase() === 'hse' || (user.roleVerified === true && roles.some(role => ['Foreman Safety', 'SPV HSE'].includes(role)));
   if (!isHSEWide && (record.picDepartment !== undefined || record.department !== undefined)) {
     const userDepartment = String(user.department || '').trim().toLowerCase();
@@ -355,19 +351,11 @@ export class HDOSCentralStore {
   setCentralRepositoryDocuments(documents: DocumentItem[]): void {
     const user = AuthState.getUser();
     const allowedCompanyCodes = this.getAllowedCompanyCodes();
-    // The API already applies tenant authorization, but keep a second boundary
-    // before publishing its snapshot into the shared client store. Global
-    // controlled documents remain readable by every authenticated tenant.
-    this.documents = documents.filter(document => {
-      const companyCode = String(document.companyCode || '').trim();
-      const parentCompanyCode = String(document.parentCompanyCode || '').trim();
-      const isGlobalDocument = !companyCode && !parentCompanyCode;
-      return Boolean(user) && (isGlobalDocument || isLocalRecordVisible(
-        document as unknown as Record<string, unknown>,
-        user,
-        allowedCompanyCodes
-      ));
-    });
+    // Re-apply the same company boundary on the client; published SOPs are
+    // visible to every account in their owning company, never globally.
+    this.documents = documents.filter(document => Boolean(user) && isLocalRecordVisible(
+      document as unknown as Record<string, unknown>, user, allowedCompanyCodes
+    ));
     this.notify();
   }
 
