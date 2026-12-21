@@ -51,20 +51,20 @@ test('production frontend registers the service worker relative to the deployed 
 });
 
 test('service worker precaches app shell and built entry assets for offline reopening', () => {
-  assert.match(worker, /fetch\\(indexUrl, \\{ cache: 'reload' \\}\\)/);
-  assert.match(worker, /cache\\.put\\(indexUrl, response\\.clone\\(\\)\\)/);
-  assert.match(worker, /const assetPaths = new Set/);
-  assert.match(worker, /new URL\\('manifest\\.json', scopeUrl\\)/);
-  assert.match(worker, /assetPaths\\.add\\(assetEntry\\.file\\)/);
-  assert.match(worker, /cache\\.put\\(assetUrl\\.href, assetResponse\\)/);
-  assert.match(worker, /self\\.clients\\.claim\\(\\)/);
+  assert.match(worker, /fetch\(indexUrl, \{ cache: 'reload' \}\)/);
+  assert.match(worker, /cache\.put\(indexUrl, response\.clone\(\)\)/);
+  assert.ok(worker.includes('const assetPaths = new Set'));
+  assert.ok(worker.includes("new URL('manifest.json', scopeUrl)"));
+  assert.ok(worker.includes('assetPaths.add(assetEntry.file)'));
+  assert.ok(worker.includes('cache.put(assetUrl.href, assetResponse)'));
+  assert.ok(worker.includes('self.clients.claim()'));
   assert.ok(worker.includes("new URL('logo-cgg.jpeg?v=10', scopeUrl)"));
 });
 
 test('Vite exposes the complete build graph for lazy-module offline precaching', () => {
-  assert.match(vite, /manifest: 'manifest.json'/);
-  assert.match(worker, /Array\\.isArray\\(assetEntry\\.css\\)/);
-  assert.match(worker, /Array\\.isArray\\(assetEntry\\.assets\\)/);
+  assert.ok(vite.includes("manifest: 'manifest.json'"));
+  assert.ok(worker.includes('Array.isArray(assetEntry.css)'));
+  assert.ok(worker.includes('Array.isArray(assetEntry.assets)'));
 });
 test('Vite build manifest remains enabled for production artifact validation', () => {
   assert.match(vite, /manifest: 'manifest.json'/);
@@ -81,14 +81,13 @@ test('production artifact validator checks the PWA shell and every manifest asse
 
 test('repository document cache is isolated by authenticated user and preserves readable previews', () => {
   const repository = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'RepositoryModule.tsx'), 'utf8');
-  assert.match(repository, /getDocumentFileCacheId = \\(documentId: string, userId: string\\)/);
-  assert.match(repository, /encodeURIComponent\\(userId\\)/);
-  assert.match(repository, /getDocumentFileCacheId\\(doc\\.id, sessionSnapshot\\.userId\\)/);
-  assert.match(repository, /window\\.devicePixelRatio \\|\\| 1, 2\\)/);
-  assert.match(repository, /doc\\.fileType === 'XLSX' \\|\\| doc\\.fileType === 'DOCX'/);
-  assert.match(repository, /original-office-preview pre \\{/);
+  assert.ok(repository.includes('getDocumentFileCacheId = (documentId: string, userId: string)'));
+  assert.ok(repository.includes('encodeURIComponent(userId)'));
+  assert.ok(repository.includes('getDocumentFileCacheId(doc.id, sessionSnapshot.userId)'));
+  assert.ok(repository.includes('window.devicePixelRatio || 1, 2'));
+  assert.ok(repository.includes("doc.fileType === 'XLSX' || doc.fileType === 'DOCX'"));
+  assert.ok(repository.includes('original-office-preview pre {'));
 });
-
 test('PWA cache upgrades remove stale HDOS shell versions', () => {
   assert.match(worker, /CACHE_NAME = CACHE_PREFIX \+ 'v13'/);
   assert.match(worker, /key\.startsWith\(CACHE_PREFIX\) && key !== CACHE_NAME/);
