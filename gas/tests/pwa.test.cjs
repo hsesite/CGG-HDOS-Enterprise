@@ -50,18 +50,22 @@ test('production frontend registers the service worker relative to the deployed 
   assert.match(main, /updateViaCache: 'none'/);
 });
 
-test('service worker precaches only the app shell and caches lazy assets on demand', () => {
-  assert.match(worker, /fetch\(indexUrl, \{ cache: 'reload' \}\)/);
-  assert.match(worker, /cache\.put\(indexUrl, response\.clone\(\)\)/);
+test('service worker precaches app shell and built entry assets for offline reopening', () => {
+  assert.match(worker, /fetch\\(indexUrl, \\{ cache: 'reload' \\}\\)/);
+  assert.match(worker, /cache\\.put\\(indexUrl, response\\.clone\\(\\)\\)/);
   assert.match(worker, /const assetPaths = new Set/);
-  assert.match(worker, /cache\.put\(assetUrl\.href, assetResponse\)/);
-  assert.match(worker, /if \(!\['script', 'style', 'image', 'font'\]\.includes\(request\.destination\)\) return/);
-  assert.doesNotMatch(worker, /assetPaths\.add\(assetEntry\.file\)/);
-  assert.doesNotMatch(worker, /new URL\('manifest\.json', scopeUrl\)/);
-  assert.match(worker, /self\.clients\.claim\(\)/);
+  assert.match(worker, /new URL\\('manifest\\.json', scopeUrl\\)/);
+  assert.match(worker, /assetPaths\\.add\\(assetEntry\\.file\\)/);
+  assert.match(worker, /cache\\.put\\(assetUrl\\.href, assetResponse\\)/);
+  assert.match(worker, /self\\.clients\\.claim\\(\\)/);
   assert.ok(worker.includes("new URL('logo-cgg.jpeg?v=10', scopeUrl)"));
 });
 
+test('Vite exposes the complete build graph for lazy-module offline precaching', () => {
+  assert.match(vite, /manifest: 'manifest.json'/);
+  assert.match(worker, /Array\\.isArray\\(assetEntry\\.css\\)/);
+  assert.match(worker, /Array\\.isArray\\(assetEntry\\.assets\\)/);
+});
 test('Vite build manifest remains enabled for production artifact validation', () => {
   assert.match(vite, /manifest: 'manifest.json'/);
   assert.match(buildValidator, /manifest\.json/);
@@ -73,6 +77,16 @@ test('production artifact validator checks the PWA shell and every manifest asse
   assert.match(buildValidator, /entry\.isEntry/);
   assert.match(buildValidator, /existsSync\(absolutePath\)/);
   assert.match(buildValidator, /out-of-scope asset/);
+});
+
+test('repository document cache is isolated by authenticated user and preserves readable previews', () => {
+  const repository = fs.readFileSync(path.join(root, 'src', 'components', 'modules', 'RepositoryModule.tsx'), 'utf8');
+  assert.match(repository, /getDocumentFileCacheId = \\(documentId: string, userId: string\\)/);
+  assert.match(repository, /encodeURIComponent\\(userId\\)/);
+  assert.match(repository, /getDocumentFileCacheId\\(doc\\.id, sessionSnapshot\\.userId\\)/);
+  assert.match(repository, /window\\.devicePixelRatio \\|\\| 1, 2\\)/);
+  assert.match(repository, /doc\\.fileType === 'XLSX' \\|\\| doc\\.fileType === 'DOCX'/);
+  assert.match(repository, /original-office-preview pre \\{/);
 });
 
 test('PWA cache upgrades remove stale HDOS shell versions', () => {
