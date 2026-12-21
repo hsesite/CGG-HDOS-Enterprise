@@ -85,7 +85,7 @@ test('repository document cache is isolated by authenticated user and preserves 
   assert.ok(repository.includes('encodeURIComponent(userId)'));
   assert.ok(repository.includes('getDocumentFileCacheId(doc.id, sessionSnapshot.userId)'));
   assert.ok(repository.includes('window.devicePixelRatio || 1, 2'));
-  assert.ok(repository.includes("doc.fileType === 'XLSX' || doc.fileType === 'DOCX'"));
+  assert.ok(repository.includes("if (doc.fileType === 'XLSX')"));
   assert.ok(repository.includes('original-office-preview pre {'));
 });
 test('PWA cache upgrades remove stale HDOS shell versions', () => {
