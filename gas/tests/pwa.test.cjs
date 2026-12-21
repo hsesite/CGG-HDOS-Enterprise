@@ -192,7 +192,7 @@ test('glass UI remains enabled on mobile and desktop wallpaper supports visible 
   assert.match(styles, /backdrop-filter: blur\(34px\) saturate\(175%\)/);
   assert.match(styles, /backdrop-filter: blur\(24px\) saturate\(165%\)/);
   assert.match(styles, /backdrop-filter: blur\(18px\) saturate\(155%\)/);
-  assert.doesNotMatch(styles, /backdrop-filter: none/);
+  assert.match(styles, /html\.hdos-low-end \.apple-glass-card[\s\S]*?backdrop-filter: none !important/);
   assert.match(styles, /rgba\(255,255,255,\.22\)/);
   assert.match(app, /className="hdos-desktop-wallpaper fixed inset-0 pointer-events-none z-0" \/>/);
   assert.doesNotMatch(app, /hdos-desktop-wallpaper[\s\S]{0,180}style=\{\{/);
@@ -220,4 +220,16 @@ test('contractor and subcontractor comparison chart is available within each ten
 test('navigation falls back to the cached app shell for server errors but preserves client errors', () => {
   assert.match(worker, /if \(response\.status >= 500\)[\s\S]*?cache\.match\(new URL\('index\.html', scopeUrl\)\.href\)[\s\S]*?\|\| response/);
   assert.match(worker, /if \(response\.status >= 500\)[\s\S]*?return response;/);
+});
+
+
+test('constrained devices receive a lightweight visual profile without changing normal-device styling', () => {
+  const styles = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
+  assert.match(main, /navigator\.hardwareConcurrency/);
+  assert.match(main, /deviceMemory/);
+  assert.match(main, /hdos-low-end/);
+  assert.match(styles, /html\.hdos-low-end/);
+  assert.match(styles, /backdrop-filter: none !important/);
+  assert.match(styles, /transition: none !important/);
+  assert.match(styles, /\.hdos-low-end \.hdos-window/);
 });
