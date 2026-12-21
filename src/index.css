@@ -2054,3 +2054,63 @@
     box-shadow: none !important;
   }
 }
+
+
+/* Low-end device profile: reduce GPU-heavy decoration without changing layout,
+   readability, controls, workflows, data, or the normal profile on faster devices. */
+html.hdos-low-end .apple-glass,
+html.hdos-low-end .apple-glass-card,
+html.hdos-low-end .apple-glass-dock,
+html.hdos-low-end .apple-menubar,
+html.hdos-low-end .hdos-window,
+html.hdos-low-end .hdos-field-more-menu {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-image: none !important;
+  background-color: rgba(19, 23, 31, .96) !important;
+}
+
+html.hdos-low-end .apple-glass,
+html.hdos-low-end .apple-glass-dock,
+html.hdos-low-end .apple-menubar,
+html.hdos-low-end .hdos-window {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .24) !important;
+}
+
+html.hdos-low-end .apple-glass-card {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .18) !important;
+  transition: none !important;
+}
+
+html.hdos-low-end .apple-glass-card:hover,
+html.hdos-low-end .apple-glass-card:active {
+  transform: none !important;
+}
+
+html.hdos-low-end .hdos-window {
+  animation: none !important;
+  filter: none !important;
+}
+
+html.hdos-low-end .hdos-desktop-wallpaper {
+  background: linear-gradient(145deg, #101722, #090d14) !important;
+}
+
+html.hdos-low-end .hdos-desktop-wallpaper::before,
+html.hdos-low-end .hdos-desktop-wallpaper::after,
+html.hdos-low-end .hdos-dashboard-header::after {
+  display: none !important;
+}
+
+html.hdos-low-end .hdos-traffic-light {
+  transition: none !important;
+}
+
+html.hdos-low-end .animate-pulse,
+html.hdos-low-end .animate-ping {
+  animation-duration: 2.5s !important;
+}
+
+html.hdos-low-end .hdos-iphone-stage {
+  background: #090909 !important;
+}
