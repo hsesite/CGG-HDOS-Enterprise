@@ -28,7 +28,7 @@ test('mobile web app manifest declares installable standalone HDOS scope', () =>
 test('HTML exposes manifest, mobile install metadata, and touch icon', () => {
   assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest\?v=10"/);
   assert.match(html, /apple-mobile-web-app-capable/);
-  assert.doesNotMatch(html, /leaflet\\.css/);
+  assert.doesNotMatch(html, /leaflet\.css/);
   assert.match(html, /rel="apple-touch-icon"/);
   assert.ok(html.includes("rel=\"icon\" type=\"image/jpeg\" href=\"./logo-cgg.jpeg?v=10\""));
   assert.match(html, /theme-color/);
