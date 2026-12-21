@@ -15,22 +15,46 @@ type Props = { locations: GISLocation[] };
 const ATTRIBUTION = '<a href="https://dataspace.copernicus.eu/" target="_blank" rel="noreferrer">Copernicus Data Space Ecosystem</a> — Sentinel-2';
 
 function loadLeaflet(): Promise<any> {
-  if (window.L) return Promise.resolve(window.L);
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-hdos-leaflet]');
+  const loadStylesheet = (): Promise<void> => new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLLinkElement>('link[data-hdos-leaflet-style]');
     if (existing) {
-      existing.addEventListener('load', () => window.L ? resolve(window.L) : reject(new Error('Leaflet gagal dimuat.')), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Leaflet gagal dimuat.')), { once: true });
+      if (existing.dataset.loaded === 'true' || existing.sheet) {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Style peta gagal dimuat.')), { once: true });
       return;
     }
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    script.async = true;
-    script.dataset.hdosLeaflet = 'true';
-    script.onload = () => window.L ? resolve(window.L) : reject(new Error('Leaflet gagal diinisialisasi.'));
-    script.onerror = () => reject(new Error('Library peta tidak dapat diakses.'));
-    document.head.appendChild(script);
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    link.dataset.hdosLeafletStyle = 'true';
+    link.onload = () => { link.dataset.loaded = 'true'; resolve(); };
+    link.onerror = () => reject(new Error('Style peta tidak dapat diakses.'));
+    document.head.appendChild(link);
   });
+
+  const loadScript = (): Promise<any> => {
+    if (window.L) return Promise.resolve(window.L);
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-hdos-leaflet]');
+      if (existing) {
+        existing.addEventListener('load', () => window.L ? resolve(window.L) : reject(new Error('Leaflet gagal dimuat.')), { once: true });
+        existing.addEventListener('error', () => reject(new Error('Leaflet gagal dimuat.')), { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.async = true;
+      script.dataset.hdosLeaflet = 'true';
+      script.onload = () => window.L ? resolve(window.L) : reject(new Error('Leaflet gagal diinisialisasi.'));
+      script.onerror = () => reject(new Error('Library peta tidak dapat diakses.'));
+      document.head.appendChild(script);
+    });
+  };
+
+  return loadStylesheet().then(loadScript);
 }
 
 export const SatelliteMap: React.FC<Props> = ({ locations }) => {
