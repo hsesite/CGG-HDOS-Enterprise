@@ -4,6 +4,18 @@ import App from './App.tsx';
 import { HDOSRuntimeBoundary } from './components/layout/HDOSRuntimeBoundary';
 import './index.css';
 
+// Apply a conservative visual profile only on devices with limited hardware.
+// This changes presentation effects, not business logic, data, permissions, or sync.
+const hdosNavigator = navigator as Navigator & { deviceMemory?: number };
+const hdosCoreCount = Number(navigator.hardwareConcurrency || 0);
+const hdosMemoryGb = Number(hdosNavigator.deviceMemory || 0);
+const hdosCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+const hdosLowEndDevice =
+  (hdosMemoryGb > 0 && hdosMemoryGb <= 4) ||
+  (hdosCoreCount > 0 && hdosCoreCount <= 4) ||
+  (hdosCoarsePointer && hdosCoreCount > 0 && hdosCoreCount <= 6);
+document.documentElement.classList.toggle('hdos-low-end', hdosLowEndDevice);
+
 // Cache the mobile-first application shell for offline reopening. API requests
 // remain network-only; only same-origin app assets are handled by the worker.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
