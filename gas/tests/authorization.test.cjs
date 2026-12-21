@@ -14,7 +14,7 @@ const syncDbSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'co
 const authStateSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'auth-state.ts'), 'utf8');
 const apiSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'api.ts'), 'utf8');
 
-test('approved/effective SOPs remain visible to every tenant after client-side repository filtering', () => {
+test('SOP visibility is shared within the owning company and isolated across companies', () => {
   const start = picaStoreSource.indexOf('function isLocalRecordVisible(');
   const end = picaStoreSource.indexOf('function getFormVisibilityRecord(', start);
   assert.ok(start >= 0 && end > start);
@@ -23,12 +23,14 @@ test('approved/effective SOPs remain visible to every tenant after client-side r
   vm.createContext(context);
   vm.runInContext(helper, context);
   const visible = context.isLocalRecordVisible;
-  const contractorUser = { id: 'u-sls', companyCode: 'SLS', roles: ['Employee'] };
-  assert.equal(visible({ id: 'sop-1', category: 'SOP', status: 'EFFECTIVE', companyCode: 'CGG' }, contractorUser), true);
-  assert.equal(visible({ id: 'sop-2', category: 'SOP', status: 'APPROVED', companyCode: 'VIP' }, contractorUser), true);
-  assert.equal(visible({ id: 'sop-3', category: 'SOP', status: 'DRAFT', companyCode: 'VIP' }, contractorUser), false);
-  assert.equal(visible({ id: 'form-1', category: 'Form', status: 'EFFECTIVE', companyCode: 'VIP' }, contractorUser), false);
-  assert.equal(visible({ id: 'form-2', category: 'Form', status: 'EFFECTIVE', companyCode: 'SLS' }, contractorUser), true);
+  const cggUser = { id: 'u-cgg', companyCode: 'CGG', roles: ['Employee'] };
+  const slsUser = { id: 'u-sls', companyCode: 'SLS', roles: ['Employee'] };
+  const sop = { id: 'sop-1', category: 'SOP', status: 'EFFECTIVE', companyCode: 'SLS' };
+  assert.equal(visible(sop, slsUser), true);
+  assert.equal(visible(sop, { id: 'u-sls-2', companyCode: 'SLS', roles: ['Employee'] }), true);
+  assert.equal(visible(sop, cggUser), false);
+  assert.equal(visible({ ...sop, status: 'DRAFT' }, cggUser), false);
+  assert.equal(visible({ id: 'form-1', category: 'Form', status: 'EFFECTIVE', companyCode: 'SLS' }, cggUser), false);
 });
 
 test('stale login responses cannot replace a newer active session or undo its logout', () => {
