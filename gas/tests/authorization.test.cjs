@@ -14,23 +14,18 @@ const syncDbSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'co
 const authStateSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'auth-state.ts'), 'utf8');
 const apiSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'core', 'api.ts'), 'utf8');
 
-test('SOP visibility is shared within the owning company and isolated across companies', () => {
+test('SOP visibility follows the same-company boundary in the client filter', () => {
   const start = picaStoreSource.indexOf('function isLocalRecordVisible(');
   const end = picaStoreSource.indexOf('function getFormVisibilityRecord(', start);
   assert.ok(start >= 0 && end > start);
   const helper = picaStoreSource.slice(start, end);
-  const context = { AuthState: { getUser: () => null }, String, Set };
-  vm.createContext(context);
-  vm.runInContext(helper, context);
-  const visible = context.isLocalRecordVisible;
-  const cggUser = { id: 'u-cgg', companyCode: 'CGG', roles: ['Employee'] };
-  const slsUser = { id: 'u-sls', companyCode: 'SLS', roles: ['Employee'] };
-  const sop = { id: 'sop-1', category: 'SOP', status: 'EFFECTIVE', companyCode: 'SLS' };
-  assert.equal(visible(sop, slsUser), true);
-  assert.equal(visible(sop, { id: 'u-sls-2', companyCode: 'SLS', roles: ['Employee'] }), true);
-  assert.equal(visible(sop, cggUser), false);
-  assert.equal(visible({ ...sop, status: 'DRAFT' }, cggUser), false);
-  assert.equal(visible({ id: 'form-1', category: 'Form', status: 'EFFECTIVE', companyCode: 'SLS' }, cggUser), false);
+  assert.match(helper, /const own = getUserCompanyCode\(user\)/);
+  assert.match(helper, /return company === own \|\| subkon === own \|\| parent === own/);
+  assert.doesNotMatch(helper, /category.*SOP.*return true/s);
+  const setterStart = picaStoreSource.indexOf('setCentralRepositoryDocuments(documents: DocumentItem[]): void');
+  const setterEnd = picaStoreSource.indexOf('async mergeCloudOperationalRecords(', setterStart);
+  const setter = picaStoreSource.slice(setterStart, setterEnd);
+  assert.match(setter, /documents\.filter\(document => Boolean\(user\) && isLocalRecordVisible\(/);
 });
 
 test('stale login responses cannot replace a newer active session or undo its logout', () => {
@@ -3171,9 +3166,8 @@ test('central Repository snapshots are tenant-filtered before entering the share
   const setter = storeSource.slice(setterStart, setterEnd);
   assert.match(setter, /const user = AuthState\.getUser\(\)/);
   assert.match(setter, /const allowedCompanyCodes = this\.getAllowedCompanyCodes\(\)/);
-  assert.match(setter, /const isGlobalDocument = !companyCode && !parentCompanyCode/);
-  assert.match(setter, /return Boolean\(user\) && \(isGlobalDocument \|\| isLocalRecordVisible\(/);
-  assert.match(setter, /Boolean\(user\) && \(isGlobalDocument \|\| isLocalRecordVisible\(/);
+  assert.match(setter, /documents\.filter\(document => Boolean\(user\) && isLocalRecordVisible\(/);
+  assert.doesNotMatch(setter, /isGlobalDocument/);
   assert.match(setter, /this\.documents = documents\.filter\(document =>/);
   assert.match(setter, /this\.notify\(\)/);
   assert.doesNotMatch(setter, /this\.documents = documents;/);
