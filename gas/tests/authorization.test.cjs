@@ -3938,3 +3938,18 @@ test('dashboard consumes the authorized HSE statistics API and presents the comp
   assert.match(dashboard, /Ringkasan Data Operasional & Statistik HSE/);
   assert.match(dashboard, /isOwnerAdmin && Object\.keys\(hseSummary\.companies\)/);
 });
+
+
+test('Repository preview opens its loading shell immediately and skips unused DOCX parsing', () => {
+  const moduleSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'components', 'modules', 'RepositoryModule.tsx'), 'utf8');
+  const start = moduleSource.indexOf('const handlePreviewOriginal = async');
+  const end = moduleSource.indexOf('const handleDownloadDoc = async', start);
+  assert.ok(start >= 0 && end > start);
+  const preview = moduleSource.slice(start, end);
+  assert.ok(preview.indexOf('setPreviewingOriginal(true)') < preview.indexOf('await hseApi.previewRepositoryFile(doc.id)'));
+  assert.match(preview, /setOriginalFileLoading\(true\)/);
+  assert.match(preview, /if \(doc\.fileType === 'XLSX'\)/);
+  assert.doesNotMatch(preview, /doc\.fileType === 'DOCX'/);
+  assert.match(preview, /previewRequestRef\.current !== requestId/);
+  assert.match(moduleSource, /originalFileLoadingMessage/);
+});
