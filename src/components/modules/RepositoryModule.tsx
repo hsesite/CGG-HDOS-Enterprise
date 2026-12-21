@@ -399,6 +399,7 @@ export const RepositoryModule: React.FC = () => {
   const currentUser = hdosAuth.getCurrentUser();
   const sessionUser = getSessionUser() as ApiUser | null;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewRequestRef = useRef(0);
 
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -427,6 +428,8 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [originalFileType, setOriginalFileType] = useState<DocumentItem['fileType'] | null>(null);
   const [originalFileHtml, setOriginalFileHtml] = useState('');
   const [originalFileError, setOriginalFileError] = useState('');
+  const [originalFileLoading, setOriginalFileLoading] = useState(false);
+  const [originalFileLoadingMessage, setOriginalFileLoadingMessage] = useState('Mengambil file dari penyimpanan pusat...');
   const [generatingForm, setGeneratingForm] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -523,6 +526,8 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
     setOriginalFileHtml('');
     setOriginalFileType(null);
     setOriginalFileError('');
+    setOriginalFileLoading(false);
+    previewRequestRef.current += 1;
     setPreviewingOriginal(false);
     setRegisterPreview(null);
     setOfficialDocumentNumber('');
@@ -951,25 +956,33 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
   };
 
   const closeOriginalPreview = () => {
+    previewRequestRef.current += 1;
     if (originalFileUrl) URL.revokeObjectURL(originalFileUrl);
     setOriginalFileUrl('');
     setOriginalFileName('');
     setOriginalFileType(null);
     setOriginalFileHtml('');
     setOriginalFileError('');
+    setOriginalFileLoading(false);
     setPreviewingOriginal(false);
   };
 
   const handlePreviewOriginal = async (doc: DocumentItem) => {
     const sessionSnapshot = captureRepositorySession();
-    // Prepare the complete file before mounting the fullscreen portal. Mounting
-    // the portal first caused a separate loading render followed by a content
-    // replacement, which can visibly flash on mobile browsers.
+    const requestId = ++previewRequestRef.current;
+    // Show the preview shell immediately. Network retrieval and Office parsing
+    // continue behind the loading state instead of leaving the user with no feedback.
+    if (originalFileUrl) URL.revokeObjectURL(originalFileUrl);
     setOriginalFileError('');
     setOriginalFileUrl('');
-    setOriginalFileName('');
+    setOriginalFileName(`${doc.docNumber}.${doc.fileType.toLowerCase()}`);
     setOriginalFileHtml('');
     setOriginalFileType(doc.fileType);
+    setOriginalFileLoading(true);
+    setOriginalFileLoadingMessage(navigator.onLine
+      ? 'Mengambil file dari penyimpanan pusat...'
+      : 'Membuka salinan offline perangkat...');
+    setPreviewingOriginal(true);
     try {
       let blob: Blob;
       let fileName = `${doc.docNumber}.${doc.fileType.toLowerCase()}`;
@@ -977,6 +990,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         // Server authorization and preview audit remain mandatory before local caching.
         const remote = await hseApi.previewRepositoryFile(doc.id);
         assertRepositorySessionCurrent(sessionSnapshot);
+        if (previewRequestRef.current !== requestId) return;
         blob = base64ToBlob(remote.base64, remote.mimeType);
         fileName = remote.fileName || fileName;
         if (blob.size > 0 && blob.size <= MAX_FILE_SIZE) {
@@ -995,9 +1009,11 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         // Offline access is limited to a copy previously authorized for this exact account/company.
         const db = await hdosDB.init();
         assertRepositorySessionCurrent(sessionSnapshot);
+        if (previewRequestRef.current !== requestId) return;
         if (!db) throw new Error('Penyimpanan offline browser tidak tersedia.');
         const storedFile = await hdosDB.getById<StoredDocumentFile>('photos', getDocumentFileCacheId(doc.id, sessionSnapshot.userId));
         assertRepositorySessionCurrent(sessionSnapshot);
+        if (previewRequestRef.current !== requestId) return;
         if (!canUseCachedRepositoryFile(storedFile, doc, sessionUser)) {
           throw new Error('Dokumen ini belum tersimpan di perangkat. Buka sekali saat online agar dapat dibaca kembali tanpa internet.');
         }
@@ -1006,21 +1022,26 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         blob = rawFile instanceof Blob ? rawFile : new Blob([rawFile as BlobPart], { type: storedFile.mimeType || 'application/octet-stream' });
         fileName = storedFile.fileName || fileName;
       }
-      let html = '';
-      if (doc.fileType === 'XLSX' || doc.fileType === 'DOCX') {
-        html = await renderDocumentPreviewHtml(blob, fileName);
-        assertRepositorySessionCurrent(sessionSnapshot);
-      }
       assertRepositorySessionCurrent(sessionSnapshot);
+      if (previewRequestRef.current !== requestId) return;
+      const objectUrl = URL.createObjectURL(blob);
       setOriginalFileName(fileName);
-      setOriginalFileUrl(URL.createObjectURL(blob));
-      setOriginalFileHtml(html);
-      // Open once, after all preview data is ready, to avoid portal mount/unmount flashes.
-      setPreviewingOriginal(true);
+      setOriginalFileUrl(objectUrl);
+
+      // DOCX is intentionally offered as the original file for Microsoft Word;
+      // parsing it here was wasted work and delayed the visible preview window.
+      if (doc.fileType === 'XLSX') {
+        setOriginalFileLoadingMessage('Menyusun pratinjau Excel...');
+        const html = await renderDocumentPreviewHtml(blob, fileName);
+        assertRepositorySessionCurrent(sessionSnapshot);
+        if (previewRequestRef.current !== requestId) return;
+        setOriginalFileHtml(html);
+      }
+      setOriginalFileLoading(false);
     } catch (error) {
-      if (isRepositorySessionCurrent(sessionSnapshot)) {
+      if (isRepositorySessionCurrent(sessionSnapshot) && previewRequestRef.current === requestId) {
         setOriginalFileError(getErrorMessage(error));
-        setPreviewingOriginal(true);
+        setOriginalFileLoading(false);
       }
     }
   };
@@ -1818,8 +1839,13 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
                   <AlertCircle className="w-8 h-8 text-amber-300" />
                   <p className="text-sm text-amber-100">{originalFileError}</p>
                 </div>
+              ) : originalFileLoading ? (
+                <div className="h-full min-h-48 flex flex-col items-center justify-center gap-3 text-sm text-neutral-300">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-[#A855F7]" />
+                  <p>{originalFileLoadingMessage}</p>
+                </div>
               ) : !originalFileUrl ? (
-                <div className="h-full min-h-48 flex items-center justify-center text-sm text-neutral-300">Memuat file asli dari penyimpanan lokal...</div>
+                <div className="h-full min-h-48 flex items-center justify-center text-sm text-neutral-300">Menyiapkan file asli...</div>
               ) : originalFileType === 'PDF' ? (
                 <MobileSafePdfPreview fileUrl={originalFileUrl} fileName={originalFileName} />
               ) : originalFileType === 'DOCX' ? (
