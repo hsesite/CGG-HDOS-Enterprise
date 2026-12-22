@@ -498,6 +498,10 @@ export const hseApi = {
     return request<ApiUser[]>('GET', '/api/users');
   },
 
+  async listPicaAssignees(): Promise<ApiUser[]> {
+    return request<ApiUser[]>('GET', '/api/pica/assignees');
+  },
+
   async updateUserAccess(id: string, updates: { role?: 'Admin CGG' | 'Company Admin' | 'Contractor' | 'Subkon' | 'KTT' | 'SPT' | 'SPV' | 'Project Manager' | 'Superintendent' | 'Supervisor' | 'Foreman' | 'PJO' | 'SPV HSE' | 'Foreman Safety' | 'Safety Officer' | 'Paramedis' | 'Contractor PIC' | 'Employee'; status?: 'ACTIVE' | 'INACTIVE'; companyCode?: string; parentCompanyCode?: string; roleVerified?: boolean; position?: string }): Promise<ApiUser> {
     return request<ApiUser>('PATCH', `/api/users/${encodeURIComponent(id)}`, updates);
   },
