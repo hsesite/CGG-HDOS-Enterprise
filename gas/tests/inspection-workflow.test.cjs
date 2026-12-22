@@ -22,17 +22,22 @@ test('built-in and Repository inspection flows require an evidence photo saved f
   assert.match(storeSource, /!inspection\.localPhotoId && !\(inspection\.photoFileId && inspection\.photoUrl\)/);
 });
 
-test('failed inspection findings require PICA department, PIC name, and target date without email input', () => {
+test('failed inspection findings require a department-filtered HDOS PIC account selection', () => {
   assert.ok(moduleSource.includes('if (failedItems.length > 0 &&'));
   assert.ok(moduleSource.includes('picaDepartment.trim()'));
   assert.ok(moduleSource.includes('picaPicName.trim()'));
+  assert.ok(moduleSource.includes('picaPicEmail.trim().toLowerCase()'));
+  assert.ok(moduleSource.includes('picaPicUserId.trim()'));
+  assert.ok(moduleSource.includes('hseApi.listPicaAssignees()'));
+  assert.ok(moduleSource.includes('<SearchableSelect'));
   assert.ok(moduleSource.includes('!picaTargetDate'));
-  assert.doesNotMatch(moduleSource, /picaPicEmail|Email akun PIC|email akun PIC/);
+  assert.doesNotMatch(moduleSource, /type=[\"']email[\"']/i);
   const addInspection = storeSource.slice(storeSource.indexOf('async addInspection'), storeSource.indexOf('async addHazard'));
   assert.ok(addInspection.includes('inspection.picaDepartment'));
   assert.ok(addInspection.includes('inspection.picaPicName'));
+  assert.ok(addInspection.includes('inspection.picaPicEmail'));
+  assert.ok(addInspection.includes('inspection.picaPicUserId'));
   assert.ok(addInspection.includes('inspection.picaTargetDate'));
-  assert.doesNotMatch(addInspection, /email akun PIC/i);
   assert.doesNotMatch(storeSource, /PIC Belum Ditentukan/);
 });
 test('default inspection submit is duplicate guarded and always releases its submitting state', () => {
