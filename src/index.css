@@ -2201,3 +2201,112 @@ html.hdos-low-end .hdos-iphone-stage {
   border-color: #e6c6cd !important;
   color: #713d48 !important;
 }
+
+
+/* MOBILE NEUTRAL GLASS SYSTEM — REMOVE RED SELECTION TINT ACROSS PHONE UI */
+/* Apply to the complete phone interface, not only the inspection module. */
+@media (max-width: 767px) {
+  .hdos-field-theme .hdos-mobile-content {
+    color: #302d2a !important;
+  }
+
+  /* Selected navigation, tabs, filters and controls use neutral frosted glass. */
+  .hdos-field-theme .hdos-mobile-content :is(
+    button[aria-pressed="true"],
+    button[aria-current="page"],
+    [role="button"][aria-pressed="true"],
+    [role="tab"][aria-selected="true"],
+    [aria-selected="true"],
+    [data-state="active"]
+  ):not([class*="bg-red-"]):not([class*="bg-rose-"]) {
+    background: rgba(255,255,255,.58) !important;
+    background-color: rgba(255,255,255,.58) !important;
+    border: 1px solid rgba(255,255,255,.92) !important;
+    color: #302d2a !important;
+    -webkit-backdrop-filter: blur(12px) saturate(115%) !important;
+    backdrop-filter: blur(12px) saturate(115%) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 3px 10px rgba(70,58,44,.09) !important;
+  }
+  .hdos-field-theme .hdos-mobile-content :is(
+    button[aria-pressed="true"],
+    button[aria-current="page"],
+    [role="button"][aria-pressed="true"],
+    [role="tab"][aria-selected="true"],
+    [aria-selected="true"],
+    [data-state="active"]
+  ):not([class*="bg-red-"]):not([class*="bg-rose-"]) * {
+    color: #302d2a !important;
+  }
+
+  /* Neutralize legacy red/rose selection fills without recoloring hazard statuses. */
+  .hdos-field-theme .hdos-mobile-content :is(
+    button[aria-pressed="true"],
+    button[aria-current="page"],
+    [role="button"][aria-pressed="true"],
+    [role="tab"][aria-selected="true"],
+    [aria-selected="true"],
+    [data-state="active"]
+  )[class*="bg-red-"],
+  .hdos-field-theme .hdos-mobile-content :is(
+    button[aria-pressed="true"],
+    button[aria-current="page"],
+    [role="button"][aria-pressed="true"],
+    [role="tab"][aria-selected="true"],
+    [aria-selected="true"],
+    [data-state="active"]
+  )[class*="bg-rose-"] {
+    background: rgba(255,255,255,.58) !important;
+    background-color: rgba(255,255,255,.58) !important;
+    border: 1px solid rgba(255,255,255,.92) !important;
+    color: #302d2a !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 3px 10px rgba(70,58,44,.09) !important;
+  }
+  .hdos-field-theme .hdos-mobile-content :is(
+    button[aria-pressed="true"],
+    button[aria-current="page"],
+    [role="button"][aria-pressed="true"],
+    [role="tab"][aria-selected="true"],
+    [aria-selected="true"],
+    [data-state="active"]
+  )[class*="bg-red-"] *,
+  .hdos-field-theme .hdos-mobile-content :is(
+    button[aria-pressed="true"],
+    button[aria-current="page"],
+    [role="button"][aria-pressed="true"],
+    [role="tab"][aria-selected="true"],
+    [aria-selected="true"],
+    [data-state="active"]
+  )[class*="bg-rose-"] * {
+    color: #302d2a !important;
+  }
+
+  /* Bottom navigation active item follows the same neutral glass treatment. */
+  .hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] {
+    background: rgba(255,255,255,.68) !important;
+    background-color: rgba(255,255,255,.68) !important;
+    border: 1px solid rgba(255,255,255,.95) !important;
+    color: #302d2a !important;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 9px rgba(70,58,44,.09) !important;
+  }
+  .hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] span,
+  .hdos-field-theme .hdos-iphone-tabbar button[aria-current="page"] svg {
+    color: #302d2a !important;
+    stroke: currentColor !important;
+  }
+
+  /* Neutral focus feedback; do not tint an entire form red. */
+  .hdos-field-theme .hdos-mobile-content :is(button,[role="button"],[role="tab"]):focus-visible,
+  .hdos-field-theme .hdos-mobile-content :is(input,select,textarea):focus {
+    outline-color: rgba(92,83,72,.42) !important;
+    border-color: rgba(125,113,98,.42) !important;
+    box-shadow: 0 0 0 3px rgba(92,83,72,.09) !important;
+  }
+
+  /* Re-enable a restrained frosted-glass finish on phone surfaces.
+     Keep blur modest for readability and mobile GPU performance. */
+  .hdos-field-theme .hdos-mobile-content :is(.apple-glass,.apple-glass-card,.hdos-module-heading,section,article),
+  .hdos-field-theme .hdos-iphone-tabbar {
+    -webkit-backdrop-filter: blur(12px) saturate(118%) !important;
+    backdrop-filter: blur(12px) saturate(118%) !important;
+  }
+}
