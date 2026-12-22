@@ -64,6 +64,10 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
   // Every primary navigation action must close the More menu in the same
   // event, rather than relying on a later effect or a second tap.
   const navigateToTab = (tab: typeof activeTab) => {
+    // Navigation inside the phone workspace must never switch the global
+    // display mode. Persist the mobile choice before changing the active tab.
+    window.localStorage.setItem('hdos_display_mode', 'mobile');
+    if (!store.isMobileMode) store.setMobileMode(true);
     setMoreOpen(false);
     setActiveTab(tab);
   };
@@ -262,7 +266,8 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
           </button>}
 
           {canAccessModule(currentUser, 'pica') && <button
-            onClick={() => navigateToTab('pica')}
+            type="button"
+            onClick={(event) => { event.preventDefault(); event.stopPropagation(); navigateToTab('pica'); }}
             aria-current={activeTab === 'pica' ? 'page' : undefined}
             aria-label="Buka PICA"
             className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl cursor-pointer transition-colors ${activeTab === 'pica' ? 'bg-[#B3262D]/10 text-[#A51F2B] font-semibold' : 'hover:bg-white/5 hover:text-white'}`}
