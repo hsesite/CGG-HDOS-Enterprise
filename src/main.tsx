@@ -11,9 +11,11 @@ const hdosCoreCount = Number(navigator.hardwareConcurrency || 0);
 const hdosMemoryGb = Number(hdosNavigator.deviceMemory || 0);
 const hdosCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
 const hdosLowEndDevice =
-  (hdosMemoryGb > 0 && hdosMemoryGb <= 4) ||
-  (hdosCoreCount > 0 && hdosCoreCount <= 4) ||
-  (hdosCoarsePointer && hdosCoreCount > 0 && hdosCoreCount <= 6);
+  // Treat touch-first phones as constrained devices by default: Android browsers
+  // often hide deviceMemory or report optimistic CPU counts on entry-level phones.
+  hdosCoarsePointer ||
+  (hdosMemoryGb > 0 && hdosMemoryGb <= 8) ||
+  (hdosCoreCount > 0 && hdosCoreCount <= 6);
 document.documentElement.classList.toggle('hdos-low-end', hdosLowEndDevice);
 
 // Cache the mobile-first application shell for offline reopening. API requests
