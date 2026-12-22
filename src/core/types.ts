@@ -82,6 +82,7 @@ export interface Inspection {
   picaDepartment?: string;
   picaPicName?: string;
   picaPicEmail?: string;
+  picaPicUserId?: string;
   picaTargetDate?: string;
   createdAt: string;
 }
