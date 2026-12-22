@@ -1653,6 +1653,19 @@ function handleRoute_(
     const users = listPublicUsers_();
     return success_(isAdminCGG_(user) ? users : users.filter(function(account) { return canManageCompany_(user, account.companyCode); }));
   }
+  if (path === '/api/pica/assignees' && method === 'GET') {
+    const companyCode = String(user.companyCode || (isAdminCGG_(user) ? 'CGG' : '')).trim().toUpperCase();
+    if (!companyCode) return error_(403, 'Akun belum memiliki perusahaan untuk memilih PIC.');
+    const eligibleRoles = ['Foreman', 'Supervisor', 'Superintendent', 'SPV', 'SPT', 'KTT', 'Project Manager'];
+    const assignees = listPublicUsers_().filter(function(account) {
+      return String(account.status || '').toUpperCase() === 'ACTIVE' && account.roleVerified === true &&
+        String(account.companyCode || '').trim().toUpperCase() === companyCode && String(account.department || '').trim() &&
+        (account.roles || []).some(function(role) { return eligibleRoles.indexOf(String(role || '').trim()) >= 0; });
+    }).map(function(account) {
+      return { id: account.id, email: account.email, displayName: account.displayName, roles: account.roles, position: account.position, department: account.department, section: account.section };
+    });
+    return success_(assignees);
+  }
   // ----------------------------------------------------------
   // HSE OPERATIONAL STATISTICS — TENANT SCOPED
   // ----------------------------------------------------------
@@ -4037,14 +4050,16 @@ function validateOperationalPicaAssignee_(payload) {
   if (!String(payload && payload.picDepartment || '').trim() || !String(payload && payload.picName || '').trim()) {
     return error_(400, 'PICA hasil Hazard/Inspeksi wajib memiliki departemen dan nama PIC.');
   }
-  // Email akun PIC bersifat opsional. Jika tersedia, tetap validasi akun dan tenant-nya.
-  if (assignedEmail) {
-    const assignedUser = findUserByEmail_(assignedEmail);
-    if (!assignedUser || assignedUser.status !== 'ACTIVE') return error_(400, 'Akun PIC tidak ditemukan atau tidak aktif.');
-    if (String(assignedUser.companyCode || '').trim().toUpperCase() !== String(payload.companyCode || '').trim().toUpperCase()) {
-      return error_(403, 'PIC harus berasal dari perusahaan yang sama dengan pemilik PICA.');
-    }
-  }
+  // PICA operasional wajib terhubung ke akun Foreman ke atas yang aktif dan terverifikasi.
+  if (!assignedEmail) return error_(400, 'Pilih PIC dari daftar akun HDOS yang tersedia.');
+  const assignedUser = findUserByEmail_(assignedEmail);
+  if (!assignedUser || String(assignedUser.status || '').toUpperCase() !== 'ACTIVE') return error_(400, 'Akun PIC tidak ditemukan atau tidak aktif.');
+  if (String(assignedUser.companyCode || '').trim().toUpperCase() !== String(payload.companyCode || '').trim().toUpperCase()) return error_(403, 'PIC harus berasal dari perusahaan yang sama dengan pemilik PICA.');
+  const eligibleRoles = ['Foreman', 'Supervisor', 'Superintendent', 'SPV', 'SPT', 'KTT', 'Project Manager'];
+  if (assignedUser.roleVerified !== true || !(assignedUser.roles || []).some(function(role) { return eligibleRoles.indexOf(String(role || '').trim()) >= 0; })) return error_(403, 'PIC harus merupakan akun Foreman ke atas yang telah diverifikasi.');
+  if (String(assignedUser.department || '').trim().toLowerCase() !== String(payload.picDepartment || '').trim().toLowerCase()) return error_(403, 'Departemen akun PIC tidak sesuai dengan departemen tujuan PICA.');
+  if (String(payload.picName || '').trim() !== String(assignedUser.displayName || '').trim()) return error_(400, 'Nama PIC tidak cocok dengan akun yang dipilih. Pilih ulang PIC dari daftar.');
+  payload.assignedToUserId = String(assignedUser.id || '').trim();
   return null;
 }
 
