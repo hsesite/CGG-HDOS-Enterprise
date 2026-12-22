@@ -248,32 +248,21 @@ test('local Hazard register mirrors the linked PICA final-closure state without 
   assert.doesNotMatch(block, /action: 'UPDATE', entity: 'hazard'/);
 });
 
-test('Hazard-origin PICA accepts a named PIC without email and validates email when supplied', () => {
+test('Hazard-origin PICA requires a selected active verified Foreman-up account in its department and tenant', () => {
   const helper = extractFunction('validateOperationalPicaAssignee_', 'enforcePicaClosureRules_');
   const users = {
-    'pic@cgg.co.id': { status: 'ACTIVE', companyCode: 'CGG' },
-    'pic@sls.co.id': { status: 'ACTIVE', companyCode: 'SLS' },
-    'inactive@cgg.co.id': { status: 'INACTIVE', companyCode: 'CGG' }
+    'pic@cgg.co.id': { id: 'u-cgg', displayName: 'PIC CGG', status: 'ACTIVE', companyCode: 'CGG', department: 'Operations', roleVerified: true, roles: ['Foreman'] },
+    'pic@sls.co.id': { id: 'u-sls', displayName: 'PIC SLS', status: 'ACTIVE', companyCode: 'SLS', department: 'Operations', roleVerified: true, roles: ['Foreman'] },
+    'inactive@cgg.co.id': { id: 'u-inactive', displayName: 'PIC nonaktif', status: 'INACTIVE', companyCode: 'CGG', department: 'Operations', roleVerified: true, roles: ['Foreman'] }
   };
-  const context = {
-    error_: (status, message) => ({ status, message }),
-    findUserByEmail_: email => users[email] || null,
-    String
-  };
+  const context = { error_: (status, message) => ({ status, message }), findUserByEmail_: email => users[email] || null, String };
   vm.createContext(context);
   vm.runInContext(helper, context);
-  assert.equal(context.validateOperationalPicaAssignee_({
-    picDepartment: 'Operations', picName: 'PIC CGG', assignedToEmail: 'PIC@CGG.CO.ID', companyCode: 'CGG'
-  }), null);
-  assert.equal(context.validateOperationalPicaAssignee_({
-    picDepartment: 'Operations', picName: 'PIC SLS', assignedToEmail: 'pic@sls.co.id', companyCode: 'CGG'
-  }).status, 403);
-  assert.equal(context.validateOperationalPicaAssignee_({
-    picDepartment: 'Operations', picName: 'PIC nonaktif', assignedToEmail: 'inactive@cgg.co.id', companyCode: 'CGG'
-  }).status, 400);
-  assert.equal(context.validateOperationalPicaAssignee_({
-    picDepartment: 'Operations', picName: 'Tanpa email', companyCode: 'CGG'
-  }), null);
+  assert.equal(context.validateOperationalPicaAssignee_({ picDepartment: 'Operations', picName: 'PIC CGG', assignedToEmail: 'PIC@CGG.CO.ID', companyCode: 'CGG' }), null);
+  assert.equal(context.validateOperationalPicaAssignee_({ picDepartment: 'Operations', picName: 'PIC SLS', assignedToEmail: 'pic@sls.co.id', companyCode: 'CGG' }).status, 403);
+  assert.equal(context.validateOperationalPicaAssignee_({ picDepartment: 'Operations', picName: 'PIC nonaktif', assignedToEmail: 'inactive@cgg.co.id', companyCode: 'CGG' }).status, 400);
+  assert.equal(context.validateOperationalPicaAssignee_({ picDepartment: 'Operations', picName: 'Tanpa PIC', companyCode: 'CGG' }).status, 400);
+  assert.equal(context.validateOperationalPicaAssignee_({ picDepartment: 'Plant', picName: 'PIC CGG', assignedToEmail: 'pic@cgg.co.id', companyCode: 'CGG' }).status, 403);
 });
 
 test('Hazard reporting requires and maps the assigned PICA owner before queueing', () => {
