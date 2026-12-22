@@ -24,7 +24,7 @@ const DEPARTMENTS = ['HSE', 'Produksi', 'Plant', 'Engineering', 'Geology', 'Ware
 const DIVISIONS: Record<string, string[]> = {
   HSE: ['Safety', 'Enviro', 'Paramedic', 'Compliance'],
   QAQC: ['Stockpile', 'QC'],
-  Produksi: ['Grade Control'],
+  Produksi: ['Grade Control', 'Operation'],
 };
 const isCompanyWidePosition = (level: string) => ['KTT', 'PM', 'PJO'].includes(level);
 
