@@ -596,6 +596,14 @@ export class HDOSCentralStore {
   }
 
   openWindow(id: WindowId): void {
+    // Central navigation guard: any legacy module shortcut that still calls
+    // openWindow while the phone workspace is active must be routed to the
+    // mobile tab controller instead of opening a desktop window.
+    if (this.isMobileMode) {
+      hdosEvents.emit('mobile:navigate', { tab: id });
+      return;
+    }
+
     this.maxZIndex += 1;
 
     // HDOS uses a single active workspace: switching modules closes the
