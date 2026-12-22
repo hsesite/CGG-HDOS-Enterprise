@@ -25,6 +25,7 @@ import { saveOfflineOperationalPhoto } from '../../core/offline-photos';
 import { getCurrentUser } from '../../core/auth-utils';
 import { PhotoSourcePicker, PhotoPreviewGrid } from '../common/PhotoSourcePicker';
 import { SearchableSelect } from '../common/SearchableSelect';
+import { hseApi, type ApiUser } from '../../core/api';
 
 interface TemplateDef {
   id: 'APAR' | 'HEAVY_EQUIPMENT' | 'WORKSHOP' | 'PIT_SLOPE';
@@ -63,12 +64,29 @@ export const InspectionModule: React.FC = () => {
   const [repositoryAnswers, setRepositoryAnswers] = useState<Record<string, { result: 'PASS' | 'FAIL' | 'NA'; notes: string; hazardCode?: 'C' | 'B' | 'A' | 'AA' | '' }>>({});
   const [picaDepartment, setPicaDepartment] = useState('');
   const [picaPicName, setPicaPicName] = useState('');
+  const [picaPicEmail, setPicaPicEmail] = useState('');
+  const [picaPicUserId, setPicaPicUserId] = useState('');
+  const [picaAssignees, setPicaAssignees] = useState<ApiUser[]>([]);
+  const [picaAssigneesLoading, setPicaAssigneesLoading] = useState(false);
   const [picaTargetDate, setPicaTargetDate] = useState(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
 
+
+  React.useEffect(() => {
+    let active = true;
+    setPicaAssigneesLoading(true);
+    hseApi.listPicaAssignees().then(users => { if (active) setPicaAssignees(users); })
+      .catch(error => { console.error('[InspectionModule] Gagal memuat daftar PIC:', error); if (active) setPicaAssignees([]); })
+      .finally(() => { if (active) setPicaAssigneesLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const currentTemplate = TEMPLATES.find((t) => t.id === selectedTemplateId) || { id: 'APAR' as const, title: '', category: '', smkpElement: '', items: [] };
   const publishedRepositoryForms = store.formDefinitions.filter((form) => form.status === 'PUBLISHED' && form.fields.length > 0);
   const selectedRepositoryForm: FormDefinition | undefined = publishedRepositoryForms.find((form) => form.id === selectedRepositoryFormId);
+  const picaDepartments = Array.from(new Set(picaAssignees.map(user => String(user.department || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id'));
+  const effectivePicaDepartment = picaDepartment || String(selectedRepositoryForm?.department || '').trim();
+  const picaDepartmentAssignees = picaAssignees.filter(user => String(user.department || '').trim().toLowerCase() === effectivePicaDepartment.trim().toLowerCase());
+  const picaPicOptions = picaDepartmentAssignees.map(user => ({ value: user.id, label: user.displayName, keywords: `${user.position || ''} ${(user.roles || []).join(' ')} ${user.section || ''}` }));
 
   const handleResultChange = (index: number, result: 'PASS' | 'FAIL' | 'NA') => {
     setAnswers((prev) => ({
@@ -120,7 +138,7 @@ export const InspectionModule: React.FC = () => {
 
     const failedItems = items.filter((item) => item.result === 'FAIL');
     const missingFindingNotes = items.some((item) => item.result === 'FAIL' && !item.notes?.trim());
-    if (failedItems.length > 0 && (!(picaDepartment.trim() || selectedRepositoryForm.department?.trim()) || !picaPicName.trim() || !picaTargetDate)) {
+    if (failedItems.length > 0 && (!(picaDepartment.trim() || selectedRepositoryForm.department?.trim()) || !picaPicName.trim() || !picaPicEmail.trim() || !picaPicUserId.trim() || !picaTargetDate)) {
       window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, dan target penyelesaian.');
       return;
     }
@@ -172,6 +190,8 @@ export const InspectionModule: React.FC = () => {
         notes: generalNotes,
         picaDepartment: picaDepartment.trim() || String(selectedRepositoryForm.department || '').trim(),
         picaPicName: picaPicName.trim(),
+        picaPicEmail: picaPicEmail.trim().toLowerCase(),
+        picaPicUserId: picaPicUserId.trim(),
         picaTargetDate,
         ...(gpsCoordinates ? { gpsCoordinates } : {}),
       });
@@ -186,7 +206,7 @@ export const InspectionModule: React.FC = () => {
       setRepositoryAnswers({});
       setGeneralNotes('');
       setInspectionPhotos([]);
-      setPicaDepartment(''); setPicaPicName(''); setPicaTargetDate(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+      setPicaDepartment(''); setPicaPicName(''); setPicaPicEmail(''); setPicaPicUserId(''); setPicaTargetDate(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
     } catch (error) {
       console.error('[InspectionModule] Gagal menyimpan pemeriksaan formulir Repository:', error);
       setSuccessMessage('Pemeriksaan gagal disimpan. Silakan coba lagi.');
@@ -264,7 +284,7 @@ export const InspectionModule: React.FC = () => {
       return;
     }
     if (failedItems.length > 0 &&
-        (!picaDepartment.trim() || !picaPicName.trim() || !picaTargetDate)) {
+        (!picaDepartment.trim() || !picaPicName.trim() || !picaPicEmail.trim() || !picaPicUserId.trim() || !picaTargetDate)) {
       window.alert('Temuan Tidak Sesuai wajib memiliki departemen tujuan, nama PIC, dan target penyelesaian.');
       return;
     }
@@ -316,6 +336,8 @@ export const InspectionModule: React.FC = () => {
         ...(failedItems.length > 0 ? {
           picaDepartment: picaDepartment.trim(),
           picaPicName: picaPicName.trim(),
+          picaPicEmail: picaPicEmail.trim().toLowerCase(),
+          picaPicUserId: picaPicUserId.trim(),
           picaTargetDate,
         } : {}),
         ...(gpsCoordinates ? { gpsCoordinates } : {}),
@@ -327,6 +349,8 @@ export const InspectionModule: React.FC = () => {
       setInspectionPhotos([]);
       setPicaDepartment('');
       setPicaPicName('');
+      setPicaPicEmail('');
+      setPicaPicUserId('');
      
       setPicaTargetDate(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
       setActiveTab('history');
@@ -430,10 +454,13 @@ export const InspectionModule: React.FC = () => {
                 <p className="text-[11px] text-neutral-400">Wajib diisi bila terdapat temuan Tidak Sesuai. PICA akan masuk ke departemen dan PIC yang ditentukan.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <label className="text-neutral-400">Departemen tujuan
-                    <input required value={picaDepartment || selectedRepositoryForm.department || ''} onChange={(event) => setPicaDepartment(event.target.value)} placeholder="Contoh: Plant, Mining, HSE" className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
+                    <select required value={effectivePicaDepartment} onChange={(event) => { setPicaDepartment(event.target.value); setPicaPicName(''); setPicaPicEmail(''); setPicaPicUserId(''); }} className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white">
+                      <option value="">Pilih departemen</option>{picaDepartments.map(department => <option key={department} value={department}>{department}</option>)}
+                    </select>
                   </label>
                   <label className="text-neutral-400">Nama PIC
-                    <input required value={picaPicName} onChange={(event) => setPicaPicName(event.target.value)} placeholder="Nama penanggung jawab" className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
+                    <div className="mt-1"><SearchableSelect value={picaPicUserId} options={picaPicOptions} onChange={id => { const person = picaDepartmentAssignees.find(user => user.id === id); setPicaPicUserId(id); setPicaPicName(person?.displayName || ''); setPicaPicEmail(person?.email || ''); }} placeholder={picaAssigneesLoading ? 'Memuat akun PIC...' : 'Cari dan pilih nama PIC'} searchPlaceholder="Cari nama Foreman ke atas..." disabled={picaAssigneesLoading || !effectivePicaDepartment} required ariaLabel="Pilih PIC PICA" /></div>
+                    {!picaAssigneesLoading && effectivePicaDepartment && picaPicOptions.length === 0 && <span className="mt-1 block text-[10px] text-amber-300">Tidak ada akun Foreman ke atas yang aktif dan terverifikasi di departemen ini.</span>}
                   </label>
                   <label className="text-neutral-400">Target penyelesaian
                     <input required type="date" value={picaTargetDate} onChange={(event) => setPicaTargetDate(event.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-white" />
@@ -501,7 +528,7 @@ export const InspectionModule: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {publishedRepositoryForms.filter((form) => `${form.title} ${form.formNumber || ''}`.toLocaleLowerCase('id-ID').includes(formSearch.trim().toLocaleLowerCase('id-ID'))).map((form) => (
-                  <button key={form.id} type="button" onClick={() => { setSelectedRepositoryFormId(form.id); setRepositoryAnswers({}); setPicaDepartment(form.department || ''); setPicaPicName(''); setSuccessMessage(''); }} className="text-left p-3 rounded-xl border border-[#42A5F5]/25 bg-[#42A5F5]/5 hover:bg-[#42A5F5]/10">
+                  <button key={form.id} type="button" onClick={() => { setSelectedRepositoryFormId(form.id); setRepositoryAnswers({}); setPicaDepartment(form.department || ''); setPicaPicName(''); setPicaPicEmail(''); setPicaPicUserId(''); setSuccessMessage(''); }} className="text-left p-3 rounded-xl border border-[#42A5F5]/25 bg-[#42A5F5]/5 hover:bg-[#42A5F5]/10">
                     <span className="flex items-center gap-2 text-xs font-bold text-white"><FileText className="w-4 h-4 text-[#42A5F5]" />{form.title}</span>
                     <span className="block text-[10px] text-neutral-400 mt-1">{form.formNumber || form.id} · {form.fields.length} pertanyaan</span>
                     <span className="block text-[10px] text-emerald-300 mt-1">PUBLISHED · Siap diperiksa</span>
@@ -599,10 +626,13 @@ export const InspectionModule: React.FC = () => {
                 <p className="text-[11px] text-neutral-400">Setiap temuan Tidak Sesuai akan dibuat sebagai PICA dan ditugaskan ke PIC aktif di perusahaan yang sama.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <label className="text-neutral-300">Departemen tujuan *
-                    <input required value={picaDepartment} onChange={event => setPicaDepartment(event.target.value)} placeholder="Operations / Plant / HSE" className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white"/>
+                    <select required value={picaDepartment} onChange={event => { setPicaDepartment(event.target.value); setPicaPicName(''); setPicaPicEmail(''); setPicaPicUserId(''); }} className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white">
+                      <option value="">Pilih departemen</option>{picaDepartments.map(department => <option key={department} value={department}>{department}</option>)}
+                    </select>
                   </label>
                   <label className="text-neutral-300">Nama PIC *
-                    <input required value={picaPicName} onChange={event => setPicaPicName(event.target.value)} placeholder="Nama penanggung jawab" className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white"/>
+                    <div className="mt-1"><SearchableSelect value={picaPicUserId} options={picaPicOptions} onChange={id => { const person = picaDepartmentAssignees.find(user => user.id === id); setPicaPicUserId(id); setPicaPicName(person?.displayName || ''); setPicaPicEmail(person?.email || ''); }} placeholder={picaAssigneesLoading ? 'Memuat akun PIC...' : 'Cari dan pilih nama PIC'} searchPlaceholder="Cari nama Foreman ke atas..." disabled={picaAssigneesLoading || !picaDepartment} required ariaLabel="Pilih PIC PICA" /></div>
+                    {!picaAssigneesLoading && picaDepartment && picaPicOptions.length === 0 && <span className="mt-1 block text-[10px] text-amber-300">Tidak ada akun Foreman ke atas yang aktif dan terverifikasi di departemen ini.</span>}
                   </label>
                   <label className="text-neutral-300">Target penyelesaian *
                     <input required type="date" value={picaTargetDate} onChange={event => setPicaTargetDate(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white"/>
