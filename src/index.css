@@ -2163,3 +2163,41 @@ html.hdos-low-end .hdos-iphone-stage {
   border-color: rgba(128,45,55,.42) !important;
   box-shadow: 0 0 0 3px rgba(165,31,43,.07) !important;
 }
+
+
+/* FINAL MOBILE SELECTED COLOR OVERRIDE
+   Use a light dusty-rose surface; keep the label dark enough for contrast. */
+.hdos-field-theme .hdos-mobile-content :is(
+  button[aria-pressed="true"],
+  [role="button"][aria-pressed="true"],
+  [role="tab"][aria-selected="true"],
+  [aria-selected="true"],
+  [data-state="active"]
+) {
+  background: #f7e9ec !important;
+  background-color: #f7e9ec !important;
+  border: 1px solid #e6c6cd !important;
+  color: #713d48 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 7px rgba(91,54,62,.06) !important;
+}
+.hdos-field-theme .hdos-mobile-content :is(
+  button[aria-pressed="true"],
+  [role="button"][aria-pressed="true"],
+  [role="tab"][aria-selected="true"],
+  [aria-selected="true"],
+  [data-state="active"]
+) * {
+  color: #713d48 !important;
+}
+.hdos-field-theme .hdos-mobile-content :is(
+  button[aria-pressed="true"],
+  [role="button"][aria-pressed="true"],
+  [role="tab"][aria-selected="true"],
+  [aria-selected="true"],
+  [data-state="active"]
+):is([class*="bg-red-"], [class*="bg-rose-"]) {
+  background: #f7e9ec !important;
+  background-color: #f7e9ec !important;
+  border-color: #e6c6cd !important;
+  color: #713d48 !important;
+}
