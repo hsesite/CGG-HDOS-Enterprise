@@ -1223,6 +1223,7 @@ export class HDOSCentralStore {
         picDepartment: String(inspection.picaDepartment || '').trim(),
         picName: String(inspection.picaPicName || '').trim(),
         assignedToEmail: String(inspection.picaPicEmail || '').trim().toLowerCase(),
+        assignedToUserId: String(inspection.picaPicUserId || '').trim(),
         targetDate: String(inspection.picaTargetDate || '').trim(),
         status: 'OPEN', daysAging: 0,
         approvalStages: { foreman: false, spvHse: false }, createdAt: now,
@@ -1279,6 +1280,7 @@ export class HDOSCentralStore {
       picDepartment: String(hazard.picaDepartment || '').trim(),
       picName: String(hazard.picaPicName || '').trim(),
       assignedToEmail: String(hazard.picaPicEmail || '').trim().toLowerCase(),
+      assignedToUserId: String(hazard.picaPicUserId || '').trim(),
       targetDate: picaTarget.toISOString().split('T')[0], status: 'OPEN', daysAging: 0,
       approvalStages: { foreman: false, spvHse: false }, createdAt: now,
     };
