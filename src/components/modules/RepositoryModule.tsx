@@ -278,44 +278,129 @@ const inferDocumentType = (category: DocumentItem['category'], title: string): s
 
 
 const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({ fileUrl, fileName }) => {
-  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pdfRef = useRef<any>(null);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [pageCount, setPageCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // Android Chrome/PWA often cannot render Blob PDFs inside a nested iframe.
-  // Keep the in-app popup usable and hand the already-authorized Blob URL to
-  // the browser's native PDF viewer on mobile instead.
-  if (isMobile) {
-    return (
-      <div className="flex h-full min-h-64 flex-col items-center justify-center gap-4 rounded-xl bg-[#202124] p-5 text-center">
-        <FileText className="h-12 w-12 text-sky-300" />
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-white">PDF siap dibuka</p>
-          <p className="break-words text-xs text-neutral-300">{fileName}</p>
-          <p className="text-xs leading-relaxed text-neutral-400">Penampil PDF di dalam popup tidak didukung dengan stabil oleh browser HP. Buka file melalui penampil PDF bawaan browser agar dokumen dapat dibaca.</p>
-        </div>
-        <a
-          href={fileUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 w-full max-w-xs items-center justify-center rounded-xl bg-sky-600 px-4 py-3 text-sm font-bold text-white"
-        >
-          Buka PDF di Browser HP
-        </a>
-      </div>
-    );
-  }
+  // Render the PDF page into a canvas instead of relying on Android's
+  // inconsistent Blob URL / iframe hand-off. Only one page is rendered at a
+  // time to keep memory and CPU use bounded on low-spec phones.
+  useEffect(() => {
+    let cancelled = false;
+    let pdfDocument: any = null;
+    setLoading(true);
+    setError('');
+    setPageNumber(1);
+    setPageCount(0);
+
+    const loadPdf = async () => {
+      try {
+        const [pdfjsLib, pdfWorker, response] = await Promise.all([
+          import('pdfjs-dist'),
+          import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+          fetch(fileUrl),
+        ]);
+        if (!response.ok) throw new Error('File PDF tidak dapat dibaca dari penyimpanan perangkat.');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker.default;
+        const data = new Uint8Array(await response.arrayBuffer());
+        const loadingTask = pdfjsLib.getDocument({ data });
+        pdfDocument = await loadingTask.promise;
+        if (cancelled) {
+          await pdfDocument.destroy();
+          return;
+        }
+        pdfRef.current = pdfDocument;
+        setPageCount(pdfDocument.numPages);
+        setLoading(false);
+      } catch (cause) {
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : 'PDF gagal ditampilkan.');
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadPdf();
+    return () => {
+      cancelled = true;
+      pdfRef.current = null;
+      if (pdfDocument) void pdfDocument.destroy();
+    };
+  }, [fileUrl]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let renderTask: { cancel: () => void } | null = null;
+    const renderPage = async () => {
+      const pdf = pdfRef.current;
+      const canvas = canvasRef.current;
+      const container = containerRef.current;
+      if (!pdf || !canvas || !container || !pageCount) return;
+      setLoading(true);
+      try {
+        const page = await pdf.getPage(pageNumber);
+        if (cancelled) return;
+        const baseViewport = page.getViewport({ scale: 1 });
+        const availableWidth = Math.max(240, container.clientWidth - 24);
+        const scale = Math.min(1.5, availableWidth / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+        const outputScale = Math.min(window.devicePixelRatio || 1, 1.5);
+        canvas.width = Math.floor(viewport.width * outputScale);
+        canvas.height = Math.floor(viewport.height * outputScale);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas PDF tidak tersedia pada browser ini.');
+        renderTask = page.render({
+          canvasContext: context,
+          viewport,
+          transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined,
+        });
+        await (renderTask as any).promise;
+        if (!cancelled) setLoading(false);
+      } catch (cause) {
+        if (!cancelled && (cause as any)?.name !== 'RenderingCancelledException') {
+          setError(cause instanceof Error ? cause.message : 'Halaman PDF gagal dirender.');
+          setLoading(false);
+        }
+      }
+    };
+    void renderPage();
+    return () => {
+      cancelled = true;
+      renderTask?.cancel();
+    };
+  }, [pageNumber, pageCount]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-[#202124]">
-      <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-300">
-        <span className="truncate">{fileName}</span>
-        <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg border border-white/15 px-2 py-1 text-sky-200">Buka terpisah</a>
+    <div className="flex h-full min-h-64 min-w-0 flex-col overflow-hidden rounded-xl bg-[#202124]">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-200">
+        <span className="min-w-0 truncate">{fileName}</span>
+        <span className="shrink-0 text-neutral-400">{pageCount ? `${pageNumber} / ${pageCount}` : 'PDF'}</span>
       </div>
-      <iframe
-        title={`Pratinjau PDF ${fileName}`}
-        src={fileUrl}
-        className="min-h-0 w-full flex-1 border-0 bg-white"
-        allow="fullscreen"
-      />
+      <div ref={containerRef} className="relative min-h-0 flex-1 overflow-auto bg-[#303238] p-3">
+        {loading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124]/80 text-sm text-neutral-200">
+            Memuat halaman PDF...
+          </div>
+        )}
+        {error ? (
+          <div className="flex min-h-48 items-center justify-center p-4 text-center text-sm text-amber-200">{error}</div>
+        ) : (
+          <div className="flex min-w-full justify-center">
+            <canvas ref={canvasRef} className="max-w-full bg-white shadow-lg" />
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-3 py-2">
+        <button type="button" onClick={() => setPageNumber((page) => Math.max(1, page - 1))} disabled={pageNumber <= 1 || loading} className="rounded-lg border border-white/15 px-4 py-2 text-sm text-white disabled:opacity-40">Sebelumnya</button>
+        <span className="text-xs text-neutral-400">{pageCount ? `Halaman ${pageNumber} dari ${pageCount}` : 'Menyiapkan dokumen'}</span>
+        <button type="button" onClick={() => setPageNumber((page) => Math.min(pageCount, page + 1))} disabled={!pageCount || pageNumber >= pageCount || loading} className="rounded-lg border border-white/15 px-4 py-2 text-sm text-white disabled:opacity-40">Berikutnya</button>
+      </div>
     </div>
   );
 };
