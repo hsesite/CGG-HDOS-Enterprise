@@ -19,7 +19,7 @@ import { createHazardAction } from '../../core/module-actions';
 import { getCurrentUser } from '../../core/auth-utils';
 import { saveOfflineOperationalPhoto, OfflineOperationalPhoto } from '../../core/offline-photos';
 import { hdosDB } from '../../core/db';
-import { hseApi } from '../../core/api';
+import { hseApi, type ApiUser } from '../../core/api';
 import { PhotoSourcePicker, PhotoPreviewGrid } from '../common/PhotoSourcePicker';
 import { SearchableSelect } from '../common/SearchableSelect';
 
@@ -35,6 +35,10 @@ export const HazardModule: React.FC = () => {
   const [actionTaken, setActionTaken] = useState('');
   const [picaDepartment, setPicaDepartment] = useState('');
   const [picaPicName, setPicaPicName] = useState('');
+  const [picaPicEmail, setPicaPicEmail] = useState('');
+  const [picaPicUserId, setPicaPicUserId] = useState('');
+  const [picaAssignees, setPicaAssignees] = useState<ApiUser[]>([]);
+  const [picaAssigneesLoading, setPicaAssigneesLoading] = useState(false);
   const [hazardPhotos, setHazardPhotos] = useState<File[]>([]);
   const [severity, setSeverity] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [likelihood, setLikelihood] = useState<1 | 2 | 3 | 4 | 5>(3);
@@ -45,6 +49,15 @@ export const HazardModule: React.FC = () => {
   const [detailPhoto, setDetailPhoto] = useState<string>('');
   const [photoZoomOpen, setPhotoZoomOpen] = useState(false);
   const submittingRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    setPicaAssigneesLoading(true);
+    hseApi.listPicaAssignees().then(users => { if (active) setPicaAssignees(users); })
+      .catch(error => { console.error('[HazardModule] Gagal memuat daftar PIC:', error); if (active) setPicaAssignees([]); })
+      .finally(() => { if (active) setPicaAssigneesLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let objectUrl = '';
@@ -80,12 +93,16 @@ export const HazardModule: React.FC = () => {
   else if (riskScore >= 5) riskLevel = 'MEDIUM';
   else riskLevel = 'LOW';
 
+  const picaDepartments = Array.from(new Set(picaAssignees.map(user => String(user.department || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id'));
+  const picaDepartmentAssignees = picaAssignees.filter(user => String(user.department || '').trim().toLowerCase() === picaDepartment.trim().toLowerCase());
+  const picaPicOptions = picaDepartmentAssignees.map(user => ({ value: user.id, label: user.displayName, keywords: `${user.position || ''} ${(user.roles || []).join(' ')} ${user.section || ''}` }));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingRef.current) return;
     if (!title.trim() || !specificLocation.trim()) return;
-    if (!picaDepartment.trim() || !picaPicName.trim()) {
-      window.alert('Departemen tujuan dan nama PIC wajib diisi.');
+    if (!picaDepartment.trim() || !picaPicName.trim() || !picaPicEmail.trim() || !picaPicUserId.trim()) {
+      window.alert('Pilih departemen dan nama PIC dari daftar akun HDOS.');
       return;
     }
     if (hazardPhotos.length === 0) {
@@ -116,6 +133,8 @@ export const HazardModule: React.FC = () => {
         actionTaken,
         picaDepartment: picaDepartment.trim(),
         picaPicName: picaPicName.trim(),
+        picaPicEmail: picaPicEmail.trim().toLowerCase(),
+        picaPicUserId: picaPicUserId.trim(),
         localPhotoId: localPhotoIds[0],
         localPhotoIds,
         aiDetected: false,
@@ -128,6 +147,8 @@ export const HazardModule: React.FC = () => {
       setActionTaken('');
       setPicaDepartment('');
       setPicaPicName('');
+      setPicaPicEmail('');
+      setPicaPicUserId('');
       setHazardPhotos([]);
       setTimeout(() => { setSuccessMsg(''); setActiveTab('register'); }, 2000);
     } catch (error) {
@@ -276,13 +297,16 @@ export const HazardModule: React.FC = () => {
 
                 <div className="pt-3 border-t border-white/10 space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-300">Penanggung Jawab Tindak Lanjut PICA *</h4>
-                  <p className="text-[10px] text-neutral-500">Isi departemen dan nama penanggung jawab tindak lanjut.</p>
+                  <p className="text-[10px] text-neutral-500">Pilih departemen, lalu pilih PIC dari akun HDOS aktif dengan role Foreman ke atas.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label className="block text-xs font-medium text-neutral-300">Departemen tujuan *
-                      <input required value={picaDepartment} onChange={(e) => setPicaDepartment(e.target.value)} placeholder="Contoh: Operations / Plant" className="mt-1 w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs placeholder-neutral-500" />
+                      <select required value={picaDepartment} onChange={(e) => { setPicaDepartment(e.target.value); setPicaPicName(''); setPicaPicEmail(''); setPicaPicUserId(''); }} className="mt-1 w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs">
+                        <option value="">Pilih departemen</option>{picaDepartments.map(department => <option key={department} value={department}>{department}</option>)}
+                      </select>
                     </label>
                     <label className="block text-xs font-medium text-neutral-300">Nama PIC *
-                      <input required value={picaPicName} onChange={(e) => setPicaPicName(e.target.value)} placeholder="Nama penanggung jawab" className="mt-1 w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white text-xs placeholder-neutral-500" />
+                      <div className="mt-1"><SearchableSelect value={picaPicUserId} options={picaPicOptions} onChange={id => { const person = picaDepartmentAssignees.find(user => user.id === id); setPicaPicUserId(id); setPicaPicName(person?.displayName || ''); setPicaPicEmail(person?.email || ''); }} placeholder={picaAssigneesLoading ? 'Memuat akun PIC...' : 'Cari dan pilih nama PIC'} searchPlaceholder="Cari nama Foreman ke atas..." disabled={picaAssigneesLoading || !picaDepartment} required ariaLabel="Pilih PIC PICA" /></div>
+                      {!picaAssigneesLoading && picaDepartment && picaPicOptions.length === 0 && <span className="mt-1 block text-[10px] text-amber-300">Tidak ada akun Foreman ke atas yang aktif dan terverifikasi di departemen ini.</span>}
                     </label>
                   </div>
                 </div>
