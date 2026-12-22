@@ -921,6 +921,19 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
         blob = rawFile instanceof Blob ? rawFile : new Blob([rawFile as BlobPart], { type: storedFile.mimeType || 'application/octet-stream' });
         fileName = storedFile.fileName || fileName;
       }
+      // Google Drive/GAS may return an empty or generic MIME type even when
+      // the stored file is a PDF. Android's native PDF viewer can render that
+      // Blob as a blank/black frame, so validate the PDF signature and normalize
+      // the Blob MIME before creating the object URL.
+      if (doc.fileType === 'PDF') {
+        const headerBytes = new Uint8Array(await blob.slice(0, 1024).arrayBuffer());
+        const headerText = new TextDecoder('latin1').decode(headerBytes);
+        if (!headerText.includes('%PDF-')) {
+          throw new Error('File yang diterima bukan data PDF yang valid. Periksa file sumber di Repository atau unggah ulang dokumen PDF tersebut.');
+        }
+        blob = new Blob([blob], { type: 'application/pdf' });
+      }
+
       assertRepositorySessionCurrent(sessionSnapshot);
       if (previewRequestRef.current !== requestId) return;
       const objectUrl = URL.createObjectURL(blob);
