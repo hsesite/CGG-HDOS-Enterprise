@@ -2314,3 +2314,43 @@ html.hdos-low-end .hdos-iphone-stage {
     box-shadow: 0 2px 6px rgba(70,58,44,.07) !important;
   }
 }
+
+
+/* LOW-END PHONE PERFORMANCE PROFILE — FINAL OVERRIDE
+   Earlier dashboard-specific rules reintroduced 26–30px backdrop blur after
+   the general low-end profile. This scoped override wins on constrained phones. */
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content *,
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content *::before,
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content *::after,
+html.hdos-low-end .hdos-field-theme .hdos-iphone-tabbar,
+html.hdos-low-end .hdos-field-theme .hdos-dynamic-island {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content .apple-glass,
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content .apple-glass-card,
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content .hdos-dashboard-kpi,
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content .hdos-dashboard-weather,
+html.hdos-low-end .hdos-field-theme .hdos-iphone-tabbar,
+html.hdos-low-end .hdos-field-theme .hdos-dynamic-island {
+  background-image: none !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,.10) !important;
+}
+
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content .hdos-dashboard-kpi,
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content .hdos-dashboard-weather {
+  background-color: rgba(255,255,255,.92) !important;
+  border-color: rgba(80,70,60,.14) !important;
+}
+
+html.hdos-low-end .hdos-field-theme .hdos-iphone-tabbar {
+  background-color: rgba(250,247,240,.98) !important;
+}
+
+html.hdos-low-end .hdos-field-theme .hdos-mobile-content img {
+  content-visibility: auto;
+}
