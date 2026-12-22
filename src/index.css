@@ -2223,9 +2223,10 @@ html.hdos-low-end .hdos-iphone-stage {
     background-color: rgba(255,255,255,.58) !important;
     border: 1px solid rgba(255,255,255,.92) !important;
     color: #302d2a !important;
-    -webkit-backdrop-filter: blur(12px) saturate(115%) !important;
-    backdrop-filter: blur(12px) saturate(115%) !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 3px 10px rgba(70,58,44,.09) !important;
+    /* Avoid backdrop-filter on mobile: it forces expensive GPU compositing. */
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 2px 5px rgba(70,58,44,.06) !important;
   }
   .hdos-field-theme .hdos-mobile-content :is(
     button[aria-pressed="true"],
@@ -2304,9 +2305,12 @@ html.hdos-low-end .hdos-iphone-stage {
 
   /* Re-enable a restrained frosted-glass finish on phone surfaces.
      Keep blur modest for readability and mobile GPU performance. */
-  .hdos-field-theme .hdos-mobile-content :is(.apple-glass,.apple-glass-card,.hdos-module-heading,section,article),
+  /* Keep glass-like surfaces lightweight: translucent fills and borders,
+     without per-section backdrop blur or full-screen GPU compositing. */
+  .hdos-field-theme .hdos-mobile-content :is(.apple-glass,.apple-glass-card,.hdos-module-heading),
   .hdos-field-theme .hdos-iphone-tabbar {
-    -webkit-backdrop-filter: blur(12px) saturate(118%) !important;
-    backdrop-filter: blur(12px) saturate(118%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: 0 2px 6px rgba(70,58,44,.07) !important;
   }
 }
