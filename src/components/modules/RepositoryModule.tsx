@@ -277,20 +277,48 @@ const inferDocumentType = (category: DocumentItem['category'], title: string): s
 };
 
 
-const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({ fileUrl, fileName }) => (
-  <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-[#202124]">
-    <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-300">
-      <span className="truncate">{fileName}</span>
-      <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg border border-white/15 px-2 py-1 text-sky-200">Buka terpisah</a>
+const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({ fileUrl, fileName }) => {
+  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+
+  // Android Chrome/PWA often cannot render Blob PDFs inside a nested iframe.
+  // Keep the in-app popup usable and hand the already-authorized Blob URL to
+  // the browser's native PDF viewer on mobile instead.
+  if (isMobile) {
+    return (
+      <div className="flex h-full min-h-64 flex-col items-center justify-center gap-4 rounded-xl bg-[#202124] p-5 text-center">
+        <FileText className="h-12 w-12 text-sky-300" />
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-white">PDF siap dibuka</p>
+          <p className="break-words text-xs text-neutral-300">{fileName}</p>
+          <p className="text-xs leading-relaxed text-neutral-400">Penampil PDF di dalam popup tidak didukung dengan stabil oleh browser HP. Buka file melalui penampil PDF bawaan browser agar dokumen dapat dibaca.</p>
+        </div>
+        <a
+          href={fileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 w-full max-w-xs items-center justify-center rounded-xl bg-sky-600 px-4 py-3 text-sm font-bold text-white"
+        >
+          Buka PDF di Browser HP
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-[#202124]">
+      <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-300">
+        <span className="truncate">{fileName}</span>
+        <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg border border-white/15 px-2 py-1 text-sky-200">Buka terpisah</a>
+      </div>
+      <iframe
+        title={`Pratinjau PDF ${fileName}`}
+        src={fileUrl}
+        className="min-h-0 w-full flex-1 border-0 bg-white"
+        allow="fullscreen"
+      />
     </div>
-    <iframe
-      title={`Pratinjau PDF ${fileName}`}
-      src={fileUrl}
-      className="min-h-0 w-full flex-1 border-0 bg-white"
-      allow="fullscreen"
-    />
-  </div>
-);
+  );
+};
 
 export const RepositoryModule: React.FC = () => {
   const store = useHDOSStore();
