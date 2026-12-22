@@ -84,11 +84,15 @@ test('repository document cache is isolated by authenticated user and preserves 
   assert.ok(repository.includes('getDocumentFileCacheId = (documentId: string, userId: string)'));
   assert.ok(repository.includes('encodeURIComponent(userId)'));
   assert.ok(repository.includes('getDocumentFileCacheId(doc.id, sessionSnapshot.userId)'));
-  // Mobile PDF rendering uses the browser's native viewer; do not require
-  // the removed PDF.js canvas devicePixelRatio path.
-  assert.match(repository, /const MobileSafePdfPreview[\s\S]*?<iframe/);
-  assert.match(repository, /title=\{\`Pratinjau PDF/);
-  assert.match(repository, /href=\{fileUrl\} target="_blank"/);
+  // PDF preview renders the original PDF in-app with PDF.js canvas pages.
+  // Keep rendering paginated so mobile devices do not allocate canvases for every page.
+  assert.match(repository, /const MobileSafePdfPreview[\s\S]*?import\('pdfjs-dist'\)/);
+  assert.match(repository, /canvasRef = useRef<HTMLCanvasElement>/);
+  assert.match(repository, /pdf\.getPage\(pageNumber\)/);
+  assert.match(repository, /page\.render\(/);
+  assert.match(repository, /Sebelumnya/);
+  assert.match(repository, /Berikutnya/);
+  assert.doesNotMatch(repository, /const MobileSafePdfPreview[\s\S]*?<iframe/);
   assert.ok(repository.includes("if (doc.fileType === 'XLSX')"));
   assert.ok(repository.includes('original-office-preview pre {'));
 });
