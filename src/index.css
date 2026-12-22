@@ -2114,3 +2114,52 @@ html.hdos-low-end .animate-ping {
 html.hdos-low-end .hdos-iphone-stage {
   background: #090909 !important;
 }
+
+
+/* MOBILE SELECTION + CROSS-MODULE COLOR HARMONY
+   Selected controls use a muted burgundy tint on the ivory field surface.
+   Keep destructive/status colors separate from selection feedback. */
+.hdos-field-theme .hdos-mobile-content :is(
+  button[aria-pressed="true"],
+  [role="button"][aria-pressed="true"],
+  [role="tab"][aria-selected="true"],
+  [aria-selected="true"],
+  [data-state="active"]
+):not([class*="bg-red-"]) {
+  background-color: rgba(165,31,43,.09) !important;
+  border-color: rgba(128,45,55,.28) !important;
+  color: #60313a !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.82), 0 2px 8px rgba(92,48,54,.06) !important;
+}
+.hdos-field-theme .hdos-mobile-content :is(
+  button[aria-pressed="true"],
+  [role="button"][aria-pressed="true"],
+  [role="tab"][aria-selected="true"],
+  [aria-selected="true"],
+  [data-state="active"]
+):not([class*="bg-red-"]) * {
+  color: inherit !important;
+}
+/* Tone down red selection surfaces instead of allowing saturated red against black. */
+.hdos-field-theme .hdos-mobile-content [class*="bg-red-"][aria-pressed="true"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-red-"][aria-selected="true"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-rose-"][aria-pressed="true"],
+.hdos-field-theme .hdos-mobile-content [class*="bg-rose-"][aria-selected="true"] {
+  background: rgba(165,31,43,.10) !important;
+  border-color: rgba(128,45,55,.30) !important;
+  color: #60313a !important;
+}
+.hdos-field-theme .hdos-mobile-content [class*="bg-red-"][aria-pressed="true"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-red-"][aria-selected="true"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-rose-"][aria-pressed="true"] *,
+.hdos-field-theme .hdos-mobile-content [class*="bg-rose-"][aria-selected="true"] * {
+  color: #60313a !important;
+}
+.hdos-field-theme .hdos-mobile-content :is(button, [role="button"], [role="tab"]):focus-visible {
+  outline-color: rgba(128,45,55,.42) !important;
+  box-shadow: 0 0 0 3px rgba(165,31,43,.08) !important;
+}
+.hdos-field-theme .hdos-mobile-content :is(input, select, textarea):focus {
+  border-color: rgba(128,45,55,.42) !important;
+  box-shadow: 0 0 0 3px rgba(165,31,43,.07) !important;
+}
