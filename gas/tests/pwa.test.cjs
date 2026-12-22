@@ -86,7 +86,7 @@ test('repository document cache is isolated by authenticated user and preserves 
   assert.ok(repository.includes('getDocumentFileCacheId(doc.id, sessionSnapshot.userId)'));
   // Mobile PDF rendering uses the browser's native viewer; do not require
   // the removed PDF.js canvas devicePixelRatio path.
-  assert.match(repository, /const MobileSafePdfPreview[\\s\\S]*?<iframe/);
+  assert.match(repository, /const MobileSafePdfPreview[\s\S]*?<iframe/);
   assert.match(repository, /title=\{\`Pratinjau PDF/);
   assert.match(repository, /href=\{fileUrl\} target="_blank"/);
   assert.ok(repository.includes("if (doc.fileType === 'XLSX')"));
