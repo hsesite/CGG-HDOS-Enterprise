@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Compass, MapPin, Settings2, Crosshair } from 'lucide-react';
 import { useHDOSStore } from '../../core/store';
 import { SatelliteMap } from './SatelliteMap';
+import { hdosEvents } from '../../core/events';
 
 export const MapModule: React.FC = () => {
   const store = useHDOSStore();
@@ -63,7 +64,10 @@ export const MapModule: React.FC = () => {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex justify-end">
-        <button onClick={() => store.openWindow('settings')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#b3262d]/20 bg-[#b3262d]/[0.06] px-3 py-2 text-xs font-semibold text-[#a51f2b] transition-colors hover:bg-[#b3262d]/[0.12]">
+        <button type="button" onClick={() => {
+          if (store.isMobileMode) hdosEvents.emit('mobile:navigate', { tab: 'settings' });
+          else store.openWindow('settings');
+        }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#b3262d]/20 bg-[#b3262d]/[0.06] px-3 py-2 text-xs font-semibold text-[#a51f2b] transition-colors hover:bg-[#b3262d]/[0.12]">
           <Settings2 size={15}/> Kelola Master Area
         </button>
       </div>
