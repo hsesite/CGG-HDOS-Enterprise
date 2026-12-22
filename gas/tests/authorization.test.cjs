@@ -370,15 +370,29 @@ test('Admin CGG photo uploads use the CGG Drive tenant folder even when profile 
   assert.match(source, /const companyCode = isAdminCGG_\(user\) \? 'CGG' : String\(user\.companyCode \|\| ''\)\.trim\(\)\.toUpperCase\(\);/);
 });
 
-test('PICA assignee email remains optional while department and PIC name are mandatory', () => {
+test('PICA assignee must be an active verified Foreman-up account in the same company and department', () => {
   const start=source.indexOf('function validateOperationalPicaAssignee_(');
   const end=source.indexOf('function enforcePicaClosureRules_(',start);
   assert.ok(start>=0 && end>start);
   const validator=source.slice(start,end);
   assert.match(validator,/picDepartment/);
   assert.match(validator,/picName/);
-  assert.match(validator,/if \(assignedEmail\)/);
-  assert.doesNotMatch(validator,/email akun PIC wajib/i);
+  assert.match(validator,/if \(!assignedEmail\)/);
+  assert.match(validator,/assignedUser\.roleVerified !== true/);
+  assert.match(validator,/assignedUser\.department/);
+  assert.match(validator,/eligibleRoles/);
+});
+
+test('PICA assignee directory is tenant-scoped and only lists active verified Foreman-up users', () => {
+  const start=source.indexOf("if (path === '/api/pica/assignees' && method === 'GET')");
+  const end=source.indexOf('// HSE OPERATIONAL STATISTICS',start);
+  assert.ok(start>=0 && end>start);
+  const route=source.slice(start,end);
+  assert.match(route,/account\.status/);
+  assert.match(route,/account\.roleVerified === true/);
+  assert.match(route,/account\.companyCode/);
+  assert.match(route,/account\.department/);
+  assert.match(route,/eligibleRoles/);
 });
 test('Company Admin retains company-scoped write policy when Employee is a secondary role', () => {
   const user={roles:['Employee','Company Admin'],companyCode:'SLS',parentCompanyCode:'',roleVerified:true};
