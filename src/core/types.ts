@@ -123,6 +123,7 @@ export interface Hazard {
   picaDepartment?: string;
   picaPicName?: string;
   picaPicEmail?: string;
+  picaPicUserId?: string;
   createdAt: string;
   /** Server-maintained version timestamp used by the offline snapshot cache. */
   updatedAt?: string;
@@ -233,6 +234,7 @@ export interface PICA {
   picDepartment: string;
   picName: string;
   assignedToEmail?: string;
+  assignedToUserId?: string;
   targetDate: string;
   completionDate?: string;
   status: 'OPEN' | 'PROGRESS' | 'WAITING_HSE' | 'CLOSED' | 'OVERDUE';
