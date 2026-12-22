@@ -389,7 +389,7 @@ const MobileSafePdfPreview: React.FC<{ fileUrl: string; fileName: string }> = ({
     <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-xs text-neutral-300">
       <span className="truncate">{fileName}</span><span className="shrink-0">{loading ? 'Menyiapkan PDF...' : error ? 'Gagal' : 'Pratinjau PDF · halaman dimuat saat digulir'}</span>
     </div>
-    {error && <div className="p-4 text-center text-sm text-amber-200">{error}</div>}
+    {error && <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-center text-sm text-amber-200"><p>{error}</p><iframe title={`Pratinjau PDF ${fileName}`} src={fileUrl} className="min-h-[65vh] w-full flex-1 rounded-lg border-0 bg-white" /></div>}
     <div ref={containerRef} className="min-h-0 flex-1 overflow-auto overscroll-contain p-2" style={{ WebkitOverflowScrolling: 'touch' }} />
   </div>;
 };
@@ -405,6 +405,7 @@ export const RepositoryModule: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
   const [mobileActionDoc, setMobileActionDoc] = useState<DocumentItem | null>(null);
+  const [mobileDetailDoc, setMobileDetailDoc] = useState<DocumentItem | null>(null);
   const [modalNewDocOpen, setModalNewDocOpen] = useState(false);
   const [modalBulkUploadOpen, setModalBulkUploadOpen] = useState(false);
   const [bulkItems, setBulkItems] = useState<Array<{ id: string; file: File; title: string; category: DocumentItem['category']; number: string; preview: DocumentRegisterPreview; status: 'READY' | 'UPLOADING' | 'SUCCESS' | 'FAILED' | 'DUPLICATE'; message?: string }>>([]);
@@ -1782,7 +1783,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
               className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-left text-sm font-semibold text-sky-100"
             >
               <FileText className="h-5 w-5 shrink-0" />
-              <span><span className="block">Buka File Asli</span><span className="mt-0.5 block text-[10px] font-normal text-sky-200/70">Tampilkan dokumen tanpa mencari tombol di bawah</span></span>
+              <span>Buka File Asli</span>
             </button>
             {isCGGAccount && (
               <button
@@ -1803,6 +1804,7 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
             <button
               type="button"
               onClick={() => {
+                setMobileDetailDoc(mobileActionDoc);
                 setSelectedDoc(mobileActionDoc);
                 setReviewContentConfirmed(false);
                 setReviewReferencesConfirmed(false);
@@ -1817,6 +1819,47 @@ const [selectedFile, setSelectedFile] = useState<File | null>(null);
             <button type="button" onClick={() => setMobileActionDoc(null)} className="min-h-11 w-full rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-neutral-400">
               Batal
             </button>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {mobileDetailDoc && createPortal(
+        <div className="fixed inset-0 z-[115] flex items-center justify-center bg-black/75 p-3" role="dialog" aria-modal="true" aria-label="Detail dokumen SMKP" onClick={(event) => { if (event.target === event.currentTarget) setMobileDetailDoc(null); }}>
+          <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#171b21] p-4 text-white shadow-2xl" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div className="mb-3 flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#A855F7]">Detail Dokumen SMKP</p>
+                <h3 className="mt-1 text-sm font-bold leading-snug">{mobileDetailDoc.title}</h3>
+                <p className="mt-1 text-[11px] text-neutral-400">{mobileDetailDoc.docNumber} · Rev {mobileDetailDoc.revision}</p>
+              </div>
+              <button type="button" onClick={() => setMobileDetailDoc(null)} className="rounded-lg p-2 text-neutral-400" aria-label="Tutup detail dokumen"><X className="h-5 w-5"/></button>
+            </div>
+            <p className="mb-3 text-xs leading-relaxed text-neutral-300">{mobileDetailDoc.summary || 'Tidak ada ringkasan dokumen.'}</p>
+            <div className="grid grid-cols-2 gap-3 text-[11px]">
+              {([
+                ['Departemen', mobileDetailDoc.documentControl?.department || '-'],
+                ['Nomor Register', mobileDetailDoc.documentControl?.registerNo || '-'],
+                ['Level Dokumen', mobileDetailDoc.documentControl?.documentLevel || inferDocumentLevel(mobileDetailDoc.category, mobileDetailDoc.title)],
+                ['Jenis Dokumen', mobileDetailDoc.documentControl?.documentType || inferDocumentType(mobileDetailDoc.category, mobileDetailDoc.title)],
+                ['Nomor Sumber', mobileDetailDoc.documentControl?.sourceDocumentNumber || '-'],
+                ['Status Revisi', mobileDetailDoc.documentControl?.revisionStatus || '-'],
+                ['Tanggal Pengesahan', mobileDetailDoc.documentControl?.approvalDate || '-'],
+                ['Elemen SMKP', mobileDetailDoc.smkpElement || '-'],
+                ['Pemilik Dokumen', mobileDetailDoc.owner || '-'],
+                ['Status Dokumen', mobileDetailDoc.status || '-'],
+                ['Ukuran Berkas', mobileDetailDoc.size || '-'],
+                ['Total Unduhan', String(mobileDetailDoc.downloadCount ?? 0)],
+                ['Keterangan', mobileDetailDoc.documentControl?.remarks || '-'],
+                ['User', mobileDetailDoc.documentControl?.user || '-'],
+              ] as Array<[string, string]>).map(([label, value]) => (
+                <div key={label} className="min-w-0 rounded-lg border border-white/10 bg-white/5 p-2">
+                  <p className="text-[9px] text-neutral-500">{label}</p>
+                  <p className="mt-1 break-words font-semibold text-neutral-100">{value}</p>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => setMobileDetailDoc(null)} className="mt-4 min-h-11 w-full rounded-xl border border-white/10 bg-white/5 text-xs font-semibold text-neutral-200">Tutup Detail</button>
           </div>
         </div>,
         document.body
