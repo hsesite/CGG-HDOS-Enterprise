@@ -94,8 +94,10 @@ export const IOSMobileSimulator: React.FC<IOSMobileSimulatorProps> = ({ onLogout
     const unsubscribe = hdosEvents.on<{ tab?: HDOSModule }>('mobile:navigate', (payload) => {
       const tab = payload?.tab;
       if (!tab || !canAccessModule(getCurrentUser(), tab)) return;
-      setActiveTab(tab as typeof activeTab);
-      setMoreOpen(false);
+      // Route every in-app module shortcut through the same mobile-preserving
+      // navigation path. Dashboard cards and repository/PICA shortcuts must
+      // not bypass the selected phone workspace.
+      navigateToTab(tab as typeof activeTab);
     });
     return unsubscribe;
   }, []);
